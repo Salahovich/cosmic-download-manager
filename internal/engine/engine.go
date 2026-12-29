@@ -36,6 +36,7 @@ var saveEvery = 5 * time.Second
 type State struct {
 	Number    int64            `json:"number"`
 	Downloads []model.Download `json:"downloads"`
+	Groups    []model.Group    `json:"groups"`
 	Settings  model.Settings   `json:"settings"`
 	Tools     tools.Status     `json:"tools"`
 }
@@ -45,8 +46,10 @@ type Change struct {
 	Number    int64            `json:"number"`
 	Downloads []model.Download `json:"downloads"`
 	Removed   []string         `json:"removed"`
-	Settings  *model.Settings  `json:"settings,omitempty"`
-	Tools     *tools.Status    `json:"tools,omitempty"`
+	// Groups are all groups, when anything about them changed.
+	Groups   *[]model.Group  `json:"groups,omitempty"`
+	Settings *model.Settings `json:"settings,omitempty"`
+	Tools    *tools.Status   `json:"tools,omitempty"`
 }
 
 // Events are called one after another, never at the same time.
@@ -70,11 +73,15 @@ type Engine struct {
 	// saving keeps writes to the database in the same order as the changes.
 	saving sync.Mutex
 
+	// reporting keeps changes in the order of their numbers.
+	reporting sync.Mutex
+
 	// running counts jobs until their very last step, longer than jobs does.
 	running sync.WaitGroup
 
 	mu       sync.Mutex
 	list     []*model.Download
+	groups   []*model.Group
 	jobs     map[string]*job
 	settings model.Settings
 	// global is the limit shared by all downloads without their own.
@@ -84,6 +91,7 @@ type Engine struct {
 	number          int64
 	changed         map[string]bool
 	removed         []string
+	groupsChanged   bool
 	settingsChanged bool
 	toolsChanged    bool
 	justEnded       []model.Download
@@ -115,7 +123,9 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 		settings: model.DefaultSettings(downloadsFolder),
 	}
 	e.list, err = db.Downloads()
-	if err = errors.Join(err, db.Settings(&e.settings)); err != nil {
+	var problem error
+	e.groups, problem = db.Groups()
+	if err = errors.Join(err, problem, db.Settings(&e.settings)); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -129,6 +139,7 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 	}
 	go e.loop()
 	e.mu.Lock()
+	e.tidyGroups()
 	e.schedule()
 	e.mu.Unlock()
 	return e, nil
@@ -190,18 +201,31 @@ func (e *Engine) loop() {
 	}
 }
 
+// Sync reports what is new at once, and returns the number of the last change.
+func (e *Engine) Sync() int64 {
+	e.report()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.number
+}
+
 func (e *Engine) report() {
+	e.reporting.Lock()
+	defer e.reporting.Unlock()
 	e.mu.Lock()
 	ended := e.justEnded
 	e.justEnded = nil
 	var change *Change
-	if len(e.changed) > 0 || len(e.removed) > 0 || e.settingsChanged || e.toolsChanged {
+	if len(e.changed) > 0 || len(e.removed) > 0 || e.groupsChanged || e.settingsChanged || e.toolsChanged {
 		e.number++
 		change = &Change{Number: e.number, Downloads: []model.Download{}, Removed: append([]string{}, e.removed...)}
 		for _, d := range e.list {
 			if e.changed[d.ID] {
 				change.Downloads = append(change.Downloads, *d)
 			}
+		}
+		if e.groupsChanged {
+			change.Groups = new(e.copyGroups())
 		}
 		if e.settingsChanged {
 			change.Settings = new(e.settings)
@@ -210,7 +234,7 @@ func (e *Engine) report() {
 			change.Tools = new(e.tools.Status())
 		}
 		clear(e.changed)
-		e.removed, e.settingsChanged, e.toolsChanged = nil, false, false
+		e.removed, e.groupsChanged, e.settingsChanged, e.toolsChanged = nil, false, false, false
 	}
 	e.mu.Unlock()
 	if change != nil && e.events.Changed != nil {
@@ -292,14 +316,15 @@ func (e *Engine) save(ids ...string) error {
 func (e *Engine) State() State {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	state := State{Number: e.number, Downloads: make([]model.Download, 0, len(e.list)), Settings: e.settings, Tools: e.tools.Status()}
+	state := State{Number: e.number, Downloads: make([]model.Download, 0, len(e.list)), Groups: e.copyGroups(), Settings: e.settings, Tools: e.tools.Status()}
 	for _, d := range e.list {
 		state.Downloads = append(state.Downloads, *d)
 	}
 	return state
 }
 
-func (e *Engine) Add(entries []model.NewDownload) error {
+// Add puts downloads at the end of the queue. With a name for a group, they are kept together.
+func (e *Engine) Add(entries []model.NewDownload, group string) error {
 	e.mu.Lock()
 	settings := e.settings
 	e.mu.Unlock()
@@ -329,17 +354,30 @@ func (e *Engine) Add(entries []model.NewDownload) error {
 		}
 		added = append(added, d)
 	}
+	var together *model.Group
+	if group = strings.TrimSpace(group); group != "" && len(added) > 1 {
+		together = newGroup(group)
+		for _, d := range added {
+			d.Group = together.ID
+		}
+	}
 	if err := e.store.Add(added); err != nil {
 		return err
 	}
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	e.list = append(e.list, added...)
 	for _, d := range added {
 		e.touch(d)
 	}
+	if together != nil {
+		e.groups, e.groupsChanged = append(e.groups, together), true
+	}
 	e.schedule()
-	return nil
+	e.mu.Unlock()
+	if together == nil {
+		return nil
+	}
+	return e.saveGroups()
 }
 
 func checkLink(link string) error {
@@ -426,6 +464,7 @@ func (e *Engine) Remove(ids []string, deleteFiles bool) error {
 		}
 	}
 	e.list = slices.DeleteFunc(e.list, func(d *model.Download) bool { return gone[d.ID] })
+	loose := e.tidyGroups()
 	e.nudge()
 	e.schedule()
 	e.mu.Unlock()
@@ -434,7 +473,7 @@ func (e *Engine) Remove(ids []string, deleteFiles bool) error {
 	for id := range gone {
 		removed = append(removed, id)
 	}
-	err := e.store.Remove(removed)
+	err := errors.Join(e.store.Remove(removed), e.saveLoose(loose))
 	for _, j := range jobs {
 		<-j.done
 	}

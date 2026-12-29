@@ -366,10 +366,11 @@ func (e *Engine) finish(j *job, id, path string, err error) {
 		e.justEnded = append(e.justEnded, over)
 	}
 	e.touch(d)
+	loose := e.tidyGroups()
 	e.mu.Unlock()
 
 	removeUnfinished(leftover)
-	if err := e.save(id); err != nil {
+	if err := errors.Join(e.save(id), e.saveLoose(loose)); err != nil {
 		log.Println("could not save a download:", err)
 	}
 	if err == nil {

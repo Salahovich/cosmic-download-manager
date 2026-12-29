@@ -143,7 +143,7 @@ func (f *fixture) add(paths ...string) []string {
 	for _, path := range paths {
 		entries = append(entries, model.NewDownload{URL: f.site.URL + path})
 	}
-	f.check(f.Add(entries))
+	f.check(f.Add(entries, ""))
 	ids := []string{}
 	for _, d := range f.State().Downloads[len(f.State().Downloads)-len(paths):] {
 		ids = append(ids, d.ID)
@@ -387,7 +387,7 @@ func TestOwnLimitReplacesTheGlobalOne(t *testing.T) {
 	f.check(f.UpdateSettings(map[string]json.RawMessage{"speedLimit": json.RawMessage("1048576")}))
 	f.check(f.Add([]model.NewDownload{
 		{URL: f.site.URL + "/1.bin"}, {URL: f.site.URL + "/2.bin"}, {URL: f.site.URL + "/3.bin", SpeedLimit: new(int64(4 * megabyte))},
-	}))
+	}, ""))
 	time.Sleep(3 * time.Second)
 	list := f.State().Downloads
 	shared, own := list[0].Received+list[1].Received, list[2].Received
@@ -400,7 +400,7 @@ func TestSortsIntoFolders(t *testing.T) {
 	t.Parallel()
 	f := setup(t, serve(t, 1000, 0))
 	f.check(f.UpdateSettings(map[string]json.RawMessage{"sortByKind": json.RawMessage("true")}))
-	f.check(f.Add([]model.NewDownload{{URL: f.site.URL + "/1.bin", Name: "song.mp3"}, {URL: f.site.URL + "/2.bin"}}))
+	f.check(f.Add([]model.NewDownload{{URL: f.site.URL + "/1.bin", Name: "song.mp3"}, {URL: f.site.URL + "/2.bin"}}, ""))
 	list := f.State().Downloads
 	f.is(list[0].ID, model.Finished)
 	f.is(list[1].ID, model.Finished)
@@ -413,7 +413,7 @@ func TestRefusesOtherLinks(t *testing.T) {
 	t.Parallel()
 	f := setup(t, serve(t, 1, 0))
 	for _, link := range []string{"file:///C:/Windows/win.ini", "ftp://a.com/b", "javascript:alert(1)", "http://", ""} {
-		if f.Add([]model.NewDownload{{URL: link}}) == nil {
+		if f.Add([]model.NewDownload{{URL: link}}, "") == nil {
 			t.Errorf("accepted %q", link)
 		}
 	}
@@ -441,7 +441,7 @@ func TestChangesAddUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Add([]model.NewDownload{{URL: s.URL + "/1.bin"}, {URL: s.URL + "/2.bin"}}); err != nil {
+	if err := e.Add([]model.NewDownload{{URL: s.URL + "/1.bin"}, {URL: s.URL + "/2.bin"}}, ""); err != nil {
 		t.Fatal(err)
 	}
 	<-done
@@ -468,7 +468,7 @@ func TestKill(t *testing.T) {
 			os.Exit(0) // it was killed right after the end
 		}
 		if len(list) == 0 {
-			if err := e.Add([]model.NewDownload{{URL: os.Getenv("COSMIC_TEST_LINK")}}); err != nil {
+			if err := e.Add([]model.NewDownload{{URL: os.Getenv("COSMIC_TEST_LINK")}}, ""); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -516,5 +516,15 @@ func TestKill(t *testing.T) {
 	}
 	if !bytes.Equal(got, s.data("/1.bin")) {
 		t.Error("wrong bytes")
+	}
+}
+
+func TestRefusedConnectionIsExplained(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	link := server.URL + "/file.bin"
+	server.Close()
+	_, err := http.Get(link)
+	if got := explain(err, link, 1).Message; got != "127.0.0.1 does not accept connections." {
+		t.Errorf("got %q for %v", got, err)
 	}
 }

@@ -83,7 +83,20 @@ func (s *Service) Inspect(ctx context.Context, url string) (model.LinkInfo, erro
 	return s.engine.Inspect(ctx, url)
 }
 
-func (s *Service) Add(downloads []model.NewDownload) error { return s.engine.Add(downloads) }
+// Sync returns the number of the last change, which is on its way to the window by then.
+func (s *Service) Sync() int64 { return s.engine.Sync() }
+
+func (s *Service) Add(downloads []model.NewDownload, group string) error {
+	return s.engine.Add(downloads, group)
+}
+
+func (s *Service) Group(ids []string, name string) error { return s.engine.Group(ids, name) }
+
+func (s *Service) Ungroup(ids []string) error { return s.engine.Ungroup(ids) }
+
+func (s *Service) EditGroup(id string, changes engine.GroupChanges) error {
+	return s.engine.EditGroup(id, changes)
+}
 
 func (s *Service) Edit(ids []string, changes engine.Changes) error {
 	return s.engine.Edit(ids, changes)

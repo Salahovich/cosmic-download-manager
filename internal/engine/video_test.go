@@ -98,7 +98,7 @@ func (f *fixture) reopen() {
 
 func (f *fixture) addVideo(name, quality string) string {
 	f.t.Helper()
-	f.check(f.Add([]model.NewDownload{{URL: f.site.URL + "/watch", Name: name, Quality: quality}}))
+	f.check(f.Add([]model.NewDownload{{URL: f.site.URL + "/watch", Name: name, Quality: quality}}, ""))
 	list := f.State().Downloads
 	return list[len(list)-1].ID
 }
@@ -197,7 +197,7 @@ func TestVideoChangesQualityAndGoes(t *testing.T) {
 func TestVideoFailures(t *testing.T) {
 	t.Parallel()
 	f := setupVideos(t, newChannel(t, 0))
-	f.check(f.Add([]model.NewDownload{{URL: f.site.URL + "/private", Quality: "best"}}))
+	f.check(f.Add([]model.NewDownload{{URL: f.site.URL + "/private", Quality: "best"}}, ""))
 	id := f.State().Downloads[0].ID
 	f.is(id, model.Failed)
 	if d := f.get(id); !strings.Contains(d.Failure.Message, "private") || d.Step != "" {
@@ -218,7 +218,7 @@ func TestVideoWithoutTools(t *testing.T) {
 	if err != nil || !info.Video || !info.NeedsTools {
 		t.Errorf("%+v, %v", info, err)
 	}
-	f.check(f.Add([]model.NewDownload{{URL: link}}))
+	f.check(f.Add([]model.NewDownload{{URL: link}}, ""))
 	d := f.State().Downloads[0]
 	if d.Quality != "1080" || d.Name != "watch.mp4" {
 		t.Errorf("added %+v", d)

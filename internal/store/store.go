@@ -70,6 +70,13 @@ CREATE TABLE hours (
 ) STRICT;
 `, `
 ALTER TABLE downloads ADD COLUMN quality TEXT NOT NULL DEFAULT '';
+`, `
+ALTER TABLE downloads ADD COLUMN group_id TEXT NOT NULL DEFAULT '';
+CREATE TABLE groups (
+	id TEXT PRIMARY KEY,
+	name TEXT NOT NULL,
+	collapsed INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
 `}
 
 type Store struct{ db *sql.DB }
@@ -129,7 +136,7 @@ func (s *Store) change(work func(*sql.Tx) error) error {
 // Downloads returns the whole list, oldest first.
 func (s *Store) Downloads() ([]*model.Download, error) {
 	rows, err := s.db.Query(`SELECT id, url, name, folder, path, status, size, received, resumable, etag,
-		last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, finished_at, quality
+		last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, finished_at, quality, group_id
 		FROM downloads ORDER BY added_at, id`)
 	if err != nil {
 		return nil, err
@@ -142,7 +149,7 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 		var failure model.Failure
 		if err := rows.Scan(&d.ID, &d.URL, &d.Name, &d.Folder, &d.Path, &d.Status, &d.Size, &d.Received, &d.Resumable, &d.ETag,
 			&d.LastModified, &d.Connections, &d.SpeedLimit, &d.Seconds, &d.PeakSpeed, &failure.Message, &failure.Advice,
-			&d.AddedAt, &d.FinishedAt, &d.Quality); err != nil {
+			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group); err != nil {
 			return nil, err
 		}
 		if failure.Message != "" {
@@ -182,9 +189,9 @@ func (s *Store) Add(downloads []*model.Download) error {
 	return s.change(func(tx *sql.Tx) error {
 		for _, d := range downloads {
 			result, err := tx.Exec(`INSERT INTO downloads (url, name, folder, path, status, received, resumable, etag,
-				last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, quality)
-				VALUES (?, ?, ?, '', ?, 0, ?, '', '', ?, ?, 0, 0, '', '', ?, ?)`,
-				d.URL, d.Name, d.Folder, d.Status, d.Resumable, d.Connections, d.SpeedLimit, d.AddedAt, d.Quality)
+				last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, quality, group_id)
+				VALUES (?, ?, ?, '', ?, 0, ?, '', '', ?, ?, 0, 0, '', '', ?, ?, ?)`,
+				d.URL, d.Name, d.Folder, d.Status, d.Resumable, d.Connections, d.SpeedLimit, d.AddedAt, d.Quality, d.Group)
 			if err != nil {
 				return err
 			}
@@ -209,9 +216,9 @@ func (s *Store) Save(downloads ...model.Download) error {
 			}
 			result, err := tx.Exec(`UPDATE downloads SET url = ?, name = ?, folder = ?, path = ?, status = ?, size = ?,
 				received = ?, resumable = ?, etag = ?, last_modified = ?, connections = ?, speed_limit = ?, seconds = ?,
-				peak_speed = ?, failure = ?, advice = ?, finished_at = ?, quality = ? WHERE id = ?`,
+				peak_speed = ?, failure = ?, advice = ?, finished_at = ?, quality = ?, group_id = ? WHERE id = ?`,
 				d.URL, d.Name, d.Folder, d.Path, d.Status, d.Size, d.Received, d.Resumable, d.ETag, d.LastModified,
-				d.Connections, d.SpeedLimit, d.Seconds, d.PeakSpeed, failure.Message, failure.Advice, d.FinishedAt, d.Quality, d.ID)
+				d.Connections, d.SpeedLimit, d.Seconds, d.PeakSpeed, failure.Message, failure.Advice, d.FinishedAt, d.Quality, d.Group, d.ID)
 			if err != nil {
 				return err
 			}
@@ -244,6 +251,39 @@ func (s *Store) Remove(ids []string) error {
 	return s.change(func(tx *sql.Tx) error {
 		for _, id := range ids {
 			if _, err := tx.Exec("DELETE FROM downloads WHERE id = ?", id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// Groups returns all groups, oldest first.
+func (s *Store) Groups() ([]*model.Group, error) {
+	rows, err := s.db.Query("SELECT id, name, collapsed FROM groups ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	groups := []*model.Group{}
+	for rows.Next() {
+		g := &model.Group{}
+		if err := rows.Scan(&g.ID, &g.Name, &g.Collapsed); err != nil {
+			return nil, err
+		}
+		groups = append(groups, g)
+	}
+	return groups, rows.Err()
+}
+
+// SaveGroups replaces all groups. There are never many.
+func (s *Store) SaveGroups(groups []model.Group) error {
+	return s.change(func(tx *sql.Tx) error {
+		if _, err := tx.Exec("DELETE FROM groups"); err != nil {
+			return err
+		}
+		for _, g := range groups {
+			if _, err := tx.Exec("INSERT INTO groups VALUES (?, ?, ?)", g.ID, g.Name, g.Collapsed); err != nil {
 				return err
 			}
 		}

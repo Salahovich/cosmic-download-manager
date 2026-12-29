@@ -67,6 +67,8 @@ type Download struct {
 	// Quality is set for a video from a page: "best", "audio", or the most lines
 	// the picture may have, such as "1080". Empty for an ordinary file.
 	Quality string `json:"quality,omitempty"`
+	// Group is the id of the group it belongs to. Empty for most downloads.
+	Group string `json:"group,omitempty"`
 	// Step is what an active video is busy with when it is not downloading.
 	Step Step `json:"step,omitempty"`
 
@@ -75,6 +77,13 @@ type Download struct {
 	// ETag and LastModified prove that the file on the server is still the same.
 	ETag         string `json:"-"`
 	LastModified string `json:"-"`
+}
+
+// Group keeps unfinished downloads together in the list.
+type Group struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Collapsed bool   `json:"collapsed"`
 }
 
 // LinkInfo is what the server said about a link before it was downloaded.
@@ -113,18 +122,22 @@ type NewDownload struct {
 }
 
 type Settings struct {
-	Folder             string `json:"folder"`
-	SortByKind         bool   `json:"sortByKind"`
-	Simultaneous       int    `json:"simultaneous"`
-	Connections        int    `json:"connections"`
-	Tries              int    `json:"tries"`
-	SpeedLimit         int64  `json:"speedLimit"`
-	Theme              string `json:"theme"`
-	Density            string `json:"density"`
-	StartWithSystem    bool   `json:"startWithSystem"`
-	OfferCopiedLinks   bool   `json:"offerCopiedLinks"`
-	NotifyWhenFinished bool   `json:"notifyWhenFinished"`
-	NotifyWhenFailed   bool   `json:"notifyWhenFailed"`
+	Folder       string `json:"folder"`
+	SortByKind   bool   `json:"sortByKind"`
+	Simultaneous int    `json:"simultaneous"`
+	Connections  int    `json:"connections"`
+	Tries        int    `json:"tries"`
+	SpeedLimit   int64  `json:"speedLimit"`
+	Theme        string `json:"theme"`
+	Density      string `json:"density"`
+	// Layout is "list" or "cards".
+	Layout string `json:"layout"`
+	// ShowSpeed puts the total speed next to the list.
+	ShowSpeed          bool `json:"showSpeed"`
+	StartWithSystem    bool `json:"startWithSystem"`
+	OfferCopiedLinks   bool `json:"offerCopiedLinks"`
+	NotifyWhenFinished bool `json:"notifyWhenFinished"`
+	NotifyWhenFailed   bool `json:"notifyWhenFailed"`
 	// VideoQuality is chosen until the person picks another one.
 	VideoQuality string `json:"videoQuality"`
 	// SignIn is where the person is signed in to video sites: empty for nowhere,
@@ -139,6 +152,8 @@ func DefaultSettings(folder string) Settings {
 		Tries:              5,
 		Theme:              "system",
 		Density:            "comfortable",
+		Layout:             "list",
+		ShowSpeed:          true,
 		OfferCopiedLinks:   true,
 		NotifyWhenFinished: true,
 		NotifyWhenFailed:   true,

@@ -20,6 +20,9 @@ import (
 
 const inspectTime = 15 * time.Second
 
+// Windows has its own number for ECONNREFUSED, and Go does not translate it.
+const windowsRefused = syscall.Errno(10061)
+
 // Inspect asks the server about a link before anything is downloaded.
 func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, error) {
 	if err := checkLink(link); err != nil {
@@ -98,7 +101,7 @@ func explain(err error, link string, tries int) *model.Failure {
 		return &model.Failure{Message: "This protected link leads to an unprotected one.", Advice: "Look for another link on the website."}
 	case errors.Is(err, fetch.ErrChanging):
 		return &model.Failure{Message: "The file on " + host + " keeps changing.", Advice: "Try again later."}
-	case errors.Is(err, syscall.ECONNREFUSED):
+	case errors.Is(err, syscall.ECONNREFUSED), errors.Is(err, windowsRefused):
 		return &model.Failure{Message: host + " does not accept connections.", Advice: "Try again later."}
 	case errors.Is(err, fetch.ErrStalled), errors.Is(err, context.DeadlineExceeded), errors.As(err, &timeout) && timeout.Timeout():
 		return &model.Failure{Message: host + " does not answer.", Advice: "Check your internet connection, then try again."}
