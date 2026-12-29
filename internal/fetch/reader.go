@@ -1,0 +1,109 @@
+package fetch
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"time"
+)
+
+const (
+	// The end of a ZIP file tells what is in it. For most, this much is all of that.
+	firstRead = 128 << 10
+	nextRead  = 1 << 20
+	mostRead  = 64 << 20
+	readTries = 3
+)
+
+// Reader reads small pieces of a file on a server, and remembers them.
+type Reader struct {
+	ctx    context.Context
+	client *Client
+	link   string
+	info   Info
+	blocks []block
+	read   int64
+}
+
+type block struct {
+	at    int64
+	bytes []byte
+}
+
+// NewReader needs the answer of Inspect for the same link.
+func (c *Client) NewReader(ctx context.Context, link string, info Info) *Reader {
+	return &Reader{ctx: ctx, client: c, link: link, info: info}
+}
+
+func (r *Reader) ReadAt(p []byte, at int64) (int, error) {
+	done := 0
+	for done < len(p) {
+		if at >= r.info.Size {
+			return done, io.EOF
+		}
+		found := false
+		for _, b := range r.blocks {
+			if at >= b.at && at < b.at+int64(len(b.bytes)) {
+				count := copy(p[done:], b.bytes[at-b.at:])
+				done, at, found = done+count, at+int64(count), true
+				break
+			}
+		}
+		if found {
+			continue
+		}
+		if err := r.load(at, int64(len(p)-done)); err != nil {
+			return done, err
+		}
+	}
+	return done, nil
+}
+
+func (r *Reader) load(at, wanted int64) error {
+	end := min(at+max(wanted, nextRead), r.info.Size)
+	if r.blocks == nil && r.info.Size-at <= firstRead {
+		at = max(r.info.Size-firstRead, 0)
+	}
+	for _, b := range r.blocks {
+		if b.at > at {
+			end = min(end, b.at)
+		}
+	}
+	if r.read += end - at; r.read > mostRead {
+		return errors.New("too much to read")
+	}
+	var err error
+	for try := range readTries {
+		if try > 0 {
+			select {
+			case <-r.ctx.Done():
+				return context.Cause(r.ctx)
+			case <-time.After(time.Second / 2 << try):
+			}
+		}
+		var bytes []byte
+		if bytes, err = r.fetch(at, end); err == nil {
+			r.blocks = append(r.blocks, block{at, bytes})
+			return nil
+		}
+		var status *StatusError
+		if r.ctx.Err() != nil || errors.Is(err, ErrChanging) || errors.As(err, &status) && status.lasting() {
+			return err
+		}
+	}
+	return err
+}
+
+func (r *Reader) fetch(at, end int64) ([]byte, error) {
+	conn, err := r.client.connect(r.ctx, func(ctx context.Context) (*http.Response, error) {
+		return r.client.part(ctx, source{link: r.link}, r.info, at, end)
+	})
+	if err != nil {
+		return nil, err
+	}
+	defer conn.close()
+	bytes := make([]byte, end-at)
+	_, err = io.ReadFull(conn.resp.Body, bytes)
+	return bytes, err
+}

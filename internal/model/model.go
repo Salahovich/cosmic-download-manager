@@ -23,6 +23,8 @@ const (
 	Offline Step = "offline"
 	// Checking is for a finished one that is compared with its checksum.
 	Checking Step = "checking"
+	// Unpacking is for files out of a ZIP file.
+	Unpacking Step = "unpacking"
 )
 
 // Part is one stretch of a file, fetched by one connection.
@@ -87,6 +89,8 @@ type Download struct {
 	Verdict string `json:"verdict,omitempty"`
 	// Torrent is set for a download that comes from other people.
 	Torrent *Torrent `json:"torrent,omitempty"`
+	// Inside is set when only some files of a ZIP file are wanted.
+	Inside *Inside `json:"inside,omitempty"`
 
 	// Path is where the bytes are now: the .cosmic file, later the finished one.
 	Path string `json:"-"`
@@ -101,6 +105,9 @@ type Download struct {
 func (d *Download) FindKind() Kind {
 	if d.Torrent != nil && (d.Torrent.Many || d.Torrent.Files == 0) {
 		return d.Torrent.Kind
+	}
+	if d.Inside != nil && d.Inside.Many {
+		return d.Inside.Kind
 	}
 	return KindOf(d.Name)
 }
@@ -129,12 +136,46 @@ type Torrent struct {
 	UploadSpeed float64 `json:"uploadSpeed"`
 }
 
-// TorrentFile is one file in a torrent.
+// Inside is what a download has on top when it is a choice of the files in a ZIP
+// file. It never changes.
+type Inside struct {
+	// Files is how many were chosen, and All how many there are.
+	Files int `json:"files"`
+	All   int `json:"all"`
+	// Many is true when the result is a folder.
+	Many bool `json:"many"`
+	// Kind is what most of the bytes are.
+	Kind Kind `json:"kind"`
+	// Plan is long, and the interface does not need it.
+	Plan Plan `json:"-"`
+}
+
+// Plan says how to get the chosen files.
+type Plan struct {
+	// Pick are the numbers of the files, and Paths where they go in the folder.
+	Pick  []int    `json:"pick"`
+	Paths []string `json:"paths"`
+	// Ranges are the stretches of the ZIP file that are needed, in order.
+	Ranges []Range `json:"ranges"`
+	// Total is the size of the ZIP file, and Unpacked that of the chosen files.
+	Total    int64 `json:"total"`
+	Unpacked int64 `json:"unpacked"`
+}
+
+// Range has the bytes from Start up to End, without End.
+type Range struct {
+	Start int64 `json:"start"`
+	End   int64 `json:"end"`
+}
+
+// TorrentFile is one file in a torrent, or in a ZIP file.
 type TorrentFile struct {
 	Index int `json:"index"`
 	// Path is inside the folder of the torrent, with / between the parts.
 	Path string `json:"path"`
 	Size int64  `json:"size"`
+	// Packed is how much of a ZIP file it takes.
+	Packed int64 `json:"packed,omitempty"`
 	// Received is only known for a download in the list.
 	Received int64 `json:"received"`
 }
@@ -255,6 +296,8 @@ type NewDownload struct {
 	Checksum string `json:"checksum"`
 	// Skip are the numbers of the files in a torrent that are not wanted.
 	Skip []int `json:"skip"`
+	// Inside is true when Skip is about the files in a ZIP file.
+	Inside bool `json:"inside"`
 }
 
 type Settings struct {

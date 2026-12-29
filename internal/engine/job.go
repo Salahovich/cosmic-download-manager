@@ -59,7 +59,7 @@ func (e *Engine) start(d *model.Download) {
 	j := &job{cancel: cancel, done: make(chan struct{}), counted: d.Received, moved: time.Now()}
 	j.safe = fetch.Progress{Received: d.Received, Parts: d.Parts}
 	d.Status, d.Failure, d.StartAt, d.Step = model.Active, nil, nil, ""
-	if d.Quality == "" && d.Path == "" && d.Torrent == nil && video.IsPage(d.URL) {
+	if d.Quality == "" && d.Path == "" && d.Torrent == nil && d.Inside == nil && video.IsPage(d.URL) {
 		// It was added by a Cosmic that did not know video sites, or got a new link.
 		d.Quality = video.CleanQuality(e.settings.VideoQuality)
 		d.Name = disk.CleanName(videoName(d.Name, d.Quality))
@@ -95,6 +95,9 @@ func (e *Engine) download(ctx context.Context, j *job, d model.Download) (string
 	}
 	if d.Torrent != nil {
 		return e.downloadTorrent(ctx, j, d)
+	}
+	if d.Inside != nil {
+		return e.downloadInside(ctx, j, d)
 	}
 	options := fetch.Options{URL: d.URL, Open: func(info fetch.Info) (io.WriterAt, error) { return e.open(j, d.ID, info) }}
 	if file := reopen(d); file != nil {
@@ -355,6 +358,10 @@ func (e *Engine) finish(j *job, id, path string, err error) {
 		// A small file can be done before its speed was ever measured.
 		d.Seconds = max(d.Seconds, 0.001)
 		d.PeakSpeed = max(d.PeakSpeed, float64(d.Received)/d.Seconds)
+		if d.Inside != nil {
+			// What came over the internet was packed.
+			d.Size = new(d.Inside.Plan.Unpacked)
+		}
 		if d.Torrent != nil {
 			d.Path = path
 			e.shareFinished(d)

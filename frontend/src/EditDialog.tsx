@@ -123,7 +123,7 @@ export function EditDialog({ download, globalLimit, run, onClose }: Props) {
               )}
             </>
           )}
-          {unfinished && !quality && !torrent && (
+          {unfinished && !quality && !torrent && !download.inside && (
             <label className="field">
               Checksum
               <input

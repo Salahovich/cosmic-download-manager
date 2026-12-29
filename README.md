@@ -21,6 +21,9 @@ Downloads can also wait. The clock in the new download window, or Snooze in the 
 time you choose, such as at night. The list icon next to the clock queues several downloads, so that they run one
 after another when nothing else does. Cosmic has to be running then, in the tray is enough.
 
+A ZIP file does not have to come as a whole. **Choose files inside** shows what is in it before the download, and only the
+files you tick are fetched and unpacked.
+
 The computer stays awake while something is downloading. When the internet is gone, downloads wait and go on by
 themselves. The power icon at the top puts the computer to sleep or shuts it down when everything is done. Paste
 the checksum of a file in the new download window, or later under Checksum in its menu, and Cosmic compares it.

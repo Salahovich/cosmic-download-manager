@@ -80,6 +80,14 @@ func Unreachable(err error) bool {
 		!errors.As(err, &failure) && !errors.Is(err, ErrInsecure) && !errors.Is(err, ErrChanging)
 }
 
+// IsAnswer tells whether an error is about the server or the way to it.
+func IsAnswer(err error) bool {
+	var status *StatusError
+	var proxy *ProxyError
+	var network net.Error
+	return errors.As(err, &status) || errors.As(err, &proxy) || errors.As(err, &network) || errors.Is(err, ErrChanging) || errors.Is(err, ErrStalled)
+}
+
 // Info is what a server says about a file.
 type Info struct {
 	Name        string

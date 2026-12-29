@@ -14,7 +14,7 @@ import { Bar } from './Progress'
 import { beneathOf, StateLabel, stateOf } from './Row'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
-import type { StagedLink } from './staged'
+import { isZip, type StagedLink } from './staged'
 import { complain, Toast } from './Toast'
 import { useLanding } from './useLanding'
 import { useStaged } from './useStaged'
@@ -37,7 +37,7 @@ const run = async (action: () => Promise<unknown>): Promise<boolean> => {
 /**
  * The window of one download that came from a browser. It asks, shows the
  * progress, and says when the file is there, always in the same place and size.
- * Only a torrent has more to choose from, so its question is taller.
+ * Only a torrent or an opened ZIP file has more to choose from, so its question is taller.
  */
 export function SmallWindow({ id }: { id: string }) {
   const [state, setState] = useState<SmallState>()
@@ -66,6 +66,8 @@ export function SmallWindow({ id }: { id: string }) {
     [id],
   )
 
+  const [tall, setTall] = useState(false)
+  const grow = useCallback(() => setTall(true), [])
   const isReady = useRef(false)
   const ready = useCallback(async () => {
     if (isReady.current) return
@@ -110,7 +112,10 @@ export function SmallWindow({ id }: { id: string }) {
   const openInCosmic = (): void => void run(() => backend.openInCosmic(id, []))
 
   return (
-    <div className="small" data-tall={(state && !download && isMagnet(state.link.url)) || undefined}>
+    <div
+      className="small"
+      data-tall={(state && !download && (tall || isMagnet(state.link.url))) || undefined}
+    >
       <header className="small-bar">
         <Logo size={16} />
         <h1>{title}</h1>
@@ -126,7 +131,7 @@ export function SmallWindow({ id }: { id: string }) {
         (download ? (
           <Running download={download} first={first.current === shows} />
         ) : (
-          <Asking id={id} state={state} onAdded={load} onReady={ready} />
+          <Asking id={id} state={state} onAdded={load} onReady={ready} onTall={grow} />
         ))}
       <Toast />
     </div>
@@ -155,15 +160,24 @@ function Asking(props: {
   onAdded: () => Promise<void>
   /** Called when the form says what the file is, or when that takes too long to wait for. */
   onReady: () => Promise<void>
+  /** Called when there are files to choose from after all. */
+  onTall: () => void
 }) {
-  const { id, state, onAdded, onReady } = props
-  const { staged, stage, change, unstage, askQualities } = useStaged(() => false, state.link)
+  const { id, state, onAdded, onReady, onTall } = props
+  const { staged, stage, change, unstage, askQualities, lookInside } = useStaged(() => false, state.link)
   const known = staged.some(({ info, problem }) => info || problem)
   const [knowsTorrents, setKnowsTorrents] = useState(state.settings.knowsTorrents)
   useEffect(() => {
     const timer = setTimeout(() => void onReady(), known ? 0 : PATIENCE)
     return () => clearTimeout(timer)
   }, [known, onReady])
+
+  const hasZip = staged.some((link) => isZip(link) && link.info?.files)
+  useEffect(() => {
+    if (!hasZip) return
+    onTall()
+    void backend.growSmall(id)
+  }, [hasZip, id, onTall])
 
   // Several files need room to choose from, and the video tools are set up in Cosmic.
   const large = staged.length > 1 || staged.some(({ info }) => info?.needsTools)
@@ -190,6 +204,7 @@ function Asking(props: {
           onChange={change}
           onUnstage={unstage}
           onOpen={askQualities}
+          onLookInside={lookInside}
           onPickFolder={(current) => backend.pickFolder(current)}
           onDownload={async ([entry]) =>
             (await run(() => backend.addFromSmall(id, entry!))) ? [] : undefined
@@ -243,7 +258,12 @@ function Running({ download, first }: { download: Download; first: boolean }) {
     <div className="small-body" data-first={first || undefined}>
       <div className="add-one">
         <span className="add-icon small-icon">
-          <FileIcon name={name} kind={download.kind} torrent={download.torrent} size={52} />
+          <FileIcon
+            name={name}
+            kind={download.kind}
+            torrent={download.torrent ?? download.inside}
+            size={52}
+          />
           {finished && <Check className="small-check" size={18} strokeWidth={3} aria-hidden />}
         </span>
         <h3 title={name}>{name}</h3>

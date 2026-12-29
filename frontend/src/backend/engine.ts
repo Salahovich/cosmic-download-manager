@@ -20,6 +20,7 @@ import type {
   Stats,
   Swarm,
   TorrentApp,
+  TorrentFile,
   UpdateStatus,
 } from './types'
 
@@ -263,6 +264,14 @@ export class GoEngine implements Backend {
 
   installUpdate(): Promise<void> {
     return call('InstallUpdate')
+  }
+
+  lookInside(url: string): Promise<TorrentFile[]> {
+    return call('LookInside', url)
+  }
+
+  growSmall(id: string): Promise<void> {
+    return call('GrowSmall', id)
   }
 
   /** The new state is there when the action resolves. */

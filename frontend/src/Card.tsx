@@ -44,7 +44,12 @@ export const Card = memo(function Card(props: ItemProps) {
       <button className="card-main" onClick={clickOf(props)} title={failure ? failure.message : name}>
         <Ring download={download}>
           <span className="card-icon" data-icon>
-            <FileIcon name={name} kind={download.kind} torrent={download.torrent} size={56} />
+            <FileIcon
+              name={name}
+              kind={download.kind}
+              torrent={download.torrent ?? download.inside}
+              size={56}
+            />
           </span>
         </Ring>
         <span className="card-name">{name}</span>

@@ -89,7 +89,24 @@ ALTER TABLE downloads ADD COLUMN checksum TEXT NOT NULL DEFAULT '';
 ALTER TABLE downloads ADD COLUMN verdict TEXT NOT NULL DEFAULT '';
 `, `
 ALTER TABLE downloads ADD COLUMN torrent TEXT NOT NULL DEFAULT '';
+`, `
+ALTER TABLE downloads ADD COLUMN inside TEXT NOT NULL DEFAULT '';
 `}
+
+// inside is everything about a choice of files in a ZIP file. It never changes,
+// so it is only written once.
+type inside struct {
+	*model.Inside
+	Plan model.Plan `json:"plan"`
+}
+
+func insideOf(d *model.Download) (string, error) {
+	if d.Inside == nil {
+		return "", nil
+	}
+	text, err := json.Marshal(inside{d.Inside, d.Inside.Plan})
+	return string(text), err
+}
 
 type Store struct{ db *sql.DB }
 
@@ -149,7 +166,7 @@ func (s *Store) change(work func(*sql.Tx) error) error {
 func (s *Store) Downloads() ([]*model.Download, error) {
 	rows, err := s.db.Query(`SELECT id, url, name, folder, path, status, size, received, resumable, etag,
 		last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, finished_at, quality, group_id,
-		start_at, one_by_one, access, checksum, verdict, torrent FROM downloads ORDER BY added_at, id`)
+		start_at, one_by_one, access, checksum, verdict, torrent, inside FROM downloads ORDER BY added_at, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -160,10 +177,10 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 		d := &model.Download{Parts: []model.Part{}}
 		var failure model.Failure
 		var access []byte
-		var torrent string
+		var torrent, chosen string
 		if err := rows.Scan(&d.ID, &d.URL, &d.Name, &d.Folder, &d.Path, &d.Status, &d.Size, &d.Received, &d.Resumable, &d.ETag,
 			&d.LastModified, &d.Connections, &d.SpeedLimit, &d.Seconds, &d.PeakSpeed, &failure.Message, &failure.Advice,
-			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group, &d.StartAt, &d.OneByOne, &access, &d.Checksum, &d.Verdict, &torrent); err != nil {
+			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group, &d.StartAt, &d.OneByOne, &access, &d.Checksum, &d.Verdict, &torrent, &chosen); err != nil {
 			return nil, err
 		}
 		if failure.Message != "" {
@@ -174,6 +191,14 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 			if err := json.Unmarshal([]byte(torrent), &d.Torrent); err != nil {
 				return nil, err
 			}
+		}
+		if chosen != "" {
+			all := inside{Inside: &model.Inside{}}
+			if err := json.Unmarshal([]byte(chosen), &all); err != nil {
+				return nil, err
+			}
+			d.Inside = all.Inside
+			d.Inside.Plan = all.Plan
 		}
 		d.Kind = d.FindKind()
 		list = append(list, d)
@@ -208,12 +233,16 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 func (s *Store) Add(downloads []*model.Download) error {
 	return s.change(func(tx *sql.Tx) error {
 		for _, d := range downloads {
+			chosen, err := insideOf(d)
+			if err != nil {
+				return err
+			}
 			result, err := tx.Exec(`INSERT INTO downloads (url, name, folder, path, status, size, received, resumable, etag,
 				last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, quality, group_id,
-				start_at, one_by_one, access, checksum, torrent)
-				VALUES (?, ?, ?, '', ?, ?, 0, ?, '', '', ?, ?, 0, 0, '', '', ?, ?, ?, ?, ?, ?, ?, ?)`,
-				d.URL, d.Name, d.Folder, d.Status, d.Size, d.Resumable, d.Connections, d.SpeedLimit, d.AddedAt, d.Quality, d.Group,
-				d.StartAt, d.OneByOne, seal(d.Access), d.Checksum, noteOf(d.Torrent))
+				start_at, one_by_one, access, checksum, torrent, inside)
+				VALUES (?, ?, ?, '', ?, ?, 0, ?, ?, ?, ?, ?, 0, 0, '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				d.URL, d.Name, d.Folder, d.Status, d.Size, d.Resumable, d.ETag, d.LastModified, d.Connections, d.SpeedLimit, d.AddedAt, d.Quality, d.Group,
+				d.StartAt, d.OneByOne, seal(d.Access), d.Checksum, noteOf(d.Torrent), chosen)
 			if err != nil {
 				return err
 			}

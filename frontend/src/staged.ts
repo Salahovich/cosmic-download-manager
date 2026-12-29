@@ -22,12 +22,14 @@ export interface StagedLink {
   chosen: boolean
   /** The options that differ from those for all links. */
   own: Partial<Options>
-  /** The numbers of the files in a torrent that are not wanted. */
+  /** The numbers of the files in a torrent, or in a ZIP file, that are not wanted. */
   skip?: number[]
   /** The name of the list it came from. */
   list?: string
   /** True while a video of a list is asked which qualities it has. */
   asking?: boolean
+  /** True while a ZIP file is asked what is in it. */
+  looking?: boolean
   info?: LinkInfo
   problem?: string
 }
@@ -90,8 +92,17 @@ export const isUsable = ({ name, info, problem }: StagedLink): boolean =>
 /** Whether it comes from other people instead of a website. */
 export const isTorrent = ({ url, info }: StagedLink): boolean => isMagnet(url) || Boolean(info?.torrent)
 
-export const chosenFiles = (files: TorrentFile[], skip: number[] = []): TorrentFile[] =>
-  files.filter(({ index }) => !skip.includes(index))
+/** Whether somebody can choose from what is inside. The server has to send any part of the file. */
+export const isZip = (link: StagedLink): boolean =>
+  !isTorrent(link) && Boolean(link.info?.resumable && link.info.size && /\.zip$/i.test(link.info.name))
+
+/** Whether only some files of a ZIP file are wanted. All of them are the ZIP file itself. */
+export const takesSome = (link: StagedLink): boolean => isZip(link) && Boolean(link.skip?.length)
+
+export function chosenFiles(files: TorrentFile[], skip: number[] = []): TorrentFile[] {
+  const skipped = new Set(skip)
+  return files.filter(({ index }) => !skipped.has(index))
+}
 
 /** False when every file of a torrent was left out. */
 export const hasFiles = ({ info, skip }: StagedLink): boolean =>
@@ -112,6 +123,7 @@ export function toDownload(link: StagedLink, common: Options): NewDownload {
     ...options,
     ...(link.info?.video && { quality: fitQuality(link.info.qualities, quality) }),
     ...(link.skip?.length && { skip: link.skip }),
+    ...(takesSome(link) && { inside: true }),
   }
 }
 
@@ -127,8 +139,11 @@ export function suggestGroup(links: { url: string; list?: string }[]): string {
 }
 
 /** About how large the download will be. Only a file has an exact size before it starts. */
-export function sizeOf({ info, skip }: StagedLink, quality: QualityId): number | undefined {
-  if (info?.files) return chosenFiles(info.files, skip).reduce((total, { size }) => total + size, 0)
+export function sizeOf(link: StagedLink, quality: QualityId): number | undefined {
+  const { info, skip } = link
+  if (info?.files && (!isZip(link) || takesSome(link))) {
+    return chosenFiles(info.files, skip).reduce((total, { size, packed }) => total + (packed ?? size), 0)
+  }
   if (!info?.video) return info?.size
   const fitting = fitQuality(info.qualities, quality)
   return info.qualities?.find(({ id }) => id === fitting)?.size
@@ -143,6 +158,12 @@ export function fileOf(
   if (isTorrent(link)) {
     const files = info?.files?.length ?? 0
     return { name, kind: info?.kind ?? 'other', torrent: { files, many: files > 1 } }
+  }
+  if (takesSome(link)) {
+    const files = chosenFiles(info!.files!, link.skip)
+    const [largest] = files.toSorted((a, b) => b.size - a.size)
+    if (files.length === 1) return { name: largest!.path, kind: kindOf(largest!.path) }
+    if (largest) return { name, kind: kindOf(largest.path), torrent: { files: files.length, many: true } }
   }
   if (!info?.video) return { name, kind: kindOf(name) }
   return quality === 'audio' ? { name: `${name}.m4a`, kind: 'audio' } : { name: `${name}.mp4`, kind: 'video' }

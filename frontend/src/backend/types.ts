@@ -72,6 +72,8 @@ export interface TorrentFile {
   size: number
   /** Only known for a download in the list. */
   received: number
+  /** How much of a ZIP file it takes. */
+  packed?: number
 }
 
 /** Somebody else with the same torrent. */
@@ -127,7 +129,7 @@ export interface Download {
    * files, a queued one can wait for the internet, and a finished one can be
    * compared with its checksum.
    */
-  step?: 'preparing' | 'joining' | 'looking' | 'offline' | 'checking'
+  step?: 'preparing' | 'joining' | 'looking' | 'offline' | 'checking' | 'unpacking'
   /** When a snoozed download starts. It is queued until then. */
   startAt?: number
   /** Waits until nothing else runs, so that such downloads go one after another. */
@@ -138,6 +140,19 @@ export interface Download {
   verdict?: 'matches' | 'differs'
   /** Only for a download that comes from other people. */
   torrent?: Torrent
+  /** Only when some files of a ZIP file are downloaded. */
+  inside?: Inside
+}
+
+/** The choice of the files in a ZIP file. They come unpacked. */
+export interface Inside {
+  /** How many were chosen, and how many there are. */
+  files: number
+  all: number
+  /** True when the result is a folder. */
+  many: boolean
+  /** What most of the bytes are. */
+  kind: Kind
 }
 
 /** Keeps unfinished downloads together in the list. It ends when all of them are finished. */
@@ -168,7 +183,7 @@ export interface LinkInfo {
   total?: number
   /** True for files that come from other people. */
   torrent?: boolean
-  /** The files in the torrent. Left out while nobody has told. */
+  /** The files in the torrent, or in a ZIP file. Left out while nobody has told, or looked. */
   files?: TorrentFile[]
 }
 
@@ -186,6 +201,8 @@ export interface NewDownload {
   checksum?: string
   /** The numbers of the files in a torrent that are not wanted. */
   skip?: number[]
+  /** True when they are those of a ZIP file. */
+  inside?: boolean
 }
 
 /** What can still be changed after a download was added. */
@@ -500,4 +517,8 @@ export interface Backend {
   lookForUpdate(): Promise<void>
   /** Closes Cosmic and opens the new one. */
   installUpdate(): Promise<void>
+  /** The files in a ZIP file that is still on its server. */
+  lookInside(url: string): Promise<TorrentFile[]>
+  /** Makes room for them in the small window. */
+  growSmall(id: string): Promise<void>
 }

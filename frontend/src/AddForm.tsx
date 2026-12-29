@@ -9,6 +9,7 @@ import {
   ListPlus,
   LoaderCircle,
   Magnet,
+  PackageOpen,
   RotateCcw,
   SlidersHorizontal,
   X,
@@ -42,11 +43,13 @@ import {
   isTorrent,
   isUsable,
   isWaiting,
+  isZip,
   type Options,
   optionsOf,
   sizeOf,
   type StagedLink,
   suggestGroup,
+  takesSome,
   toDownload,
 } from './staged'
 import { SwipeField } from './SwipeField'
@@ -71,6 +74,8 @@ export interface AddProps {
   onUnstage: (url: string) => void
   /** The person opened the options of one link. */
   onOpen: (link: StagedLink) => void
+  /** The person wants to choose from the files in a ZIP file. */
+  onLookInside: (url: string) => void
   onPickFolder: (current: string) => Promise<string | undefined>
   /** Resolves to where the new downloads are in the window, or to nothing when it failed. */
   onDownload: (downloads: NewDownload[], group?: string) => Promise<HTMLElement[] | undefined>
@@ -138,7 +143,9 @@ export function AddForm(props: AddProps) {
     ? sizes.reduce<number>((sum, size) => sum + size!, 0)
     : 0
   /** Only one file can have it, and nobody knows it for a video. */
-  const compares = Boolean(only && isUsable(only) && only.info && !only.info.video && !isTorrent(only))
+  const compares = Boolean(
+    only && isUsable(only) && only.info && !only.info.video && !isTorrent(only) && !takesSome(only),
+  )
   const badChecksum = compares && checksum.trim() !== '' && !findChecksum(checksum)
   /** One file has nothing to wait for. */
   const inTurn = queued && chosen.length > 1
@@ -270,8 +277,29 @@ export function AddForm(props: AddProps) {
       <TorrentFiles
         files={link.info.files}
         skip={link.skip ?? []}
+        note={
+          isZip(link) ? (takesSome(link) ? 'They come unpacked' : 'The ZIP file stays as it is') : undefined
+        }
         onChange={(skip) => onChange([link.url], { skip })}
       />
+    )
+
+  const lookInside = (link: StagedLink) =>
+    isZip(link) &&
+    !link.info!.files && (
+      <button
+        type="button"
+        className="add-look"
+        disabled={link.looking}
+        onClick={() => props.onLookInside(link.url)}
+      >
+        {link.looking ? (
+          <LoaderCircle size={14} className="spin" aria-hidden />
+        ) : (
+          <PackageOpen size={14} aria-hidden />
+        )}
+        {link.looking ? 'Looking inside' : 'Choose files inside'}
+      </button>
     )
 
   const nameField = (link: StagedLink) => (
@@ -327,6 +355,7 @@ export function AddForm(props: AddProps) {
                 {siteOf(only.url).name}
               </span>
               <span>{noteFor(only, downloads)}</span>
+              {lookInside(only)}
             </p>
             {total > 0 && (
               <span className="add-size">
@@ -461,6 +490,7 @@ export function AddForm(props: AddProps) {
                             <LoaderCircle size={14} className="spin" aria-hidden /> Checking its qualities
                           </p>
                         )}
+                        {lookInside(link)}
                         {filesOf(link)}
                         {fields(link)}
                       </div>

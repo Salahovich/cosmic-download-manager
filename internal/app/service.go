@@ -169,6 +169,11 @@ func (s *Service) Remove(ids []string, deleteFiles bool) error {
 	return s.engine.Remove(ids, deleteFiles)
 }
 
+// LookInside returns the files in a ZIP file that is still on its server.
+func (s *Service) LookInside(ctx context.Context, url string) ([]model.TorrentFile, error) {
+	return s.engine.LookInside(ctx, url)
+}
+
 // Swarm returns the files of a torrent and the people it is exchanged with.
 func (s *Service) Swarm(id string) (model.Swarm, error) { return s.engine.Swarm(id) }
 

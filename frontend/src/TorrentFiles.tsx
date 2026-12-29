@@ -12,16 +12,19 @@ interface Props {
   skip: number[]
   /** Left out when there is nothing to choose any more. */
   onChange?: (skip: number[]) => void
+  /** What happens with the chosen ones. */
+  note?: string
   /** Shows how much of each file is there. */
   progress?: boolean
 }
 
-/** The files of a torrent, to choose the ones to download. */
-export function TorrentFiles({ files, skip, onChange, progress = false }: Props) {
+/** The files of a torrent or in a ZIP file, to choose the ones to download. */
+export function TorrentFiles({ files, skip, onChange, note, progress = false }: Props) {
   const last = useRef<number>(undefined)
   const now = useRef({ files, skip, onChange })
   now.current = { files, skip, onChange }
   const chosen = chosenFiles(files, skip)
+  const skipped = new Set(skip)
 
   /** With range, does the same to everything between the last box and this one. */
   const choose = useCallback((index: number, range: boolean) => {
@@ -51,6 +54,7 @@ export function TorrentFiles({ files, skip, onChange, progress = false }: Props)
             ? `${files.length} files`
             : `${chosen.length} of ${files.length} files`}
         </span>
+        {note && <span className="torrent-note">{note}</span>}
       </div>
       <ul>
         {files.map((file) => (
@@ -60,7 +64,7 @@ export function TorrentFiles({ files, skip, onChange, progress = false }: Props)
             path={file.path}
             size={file.size}
             part={progress && file.size ? Math.floor((file.received / file.size) * 100) : undefined}
-            wanted={!skip.includes(file.index)}
+            wanted={!skipped.has(file.index)}
             onChoose={onChange && choose}
           />
         ))}

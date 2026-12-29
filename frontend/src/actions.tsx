@@ -88,7 +88,7 @@ export function MoreActions({
   onRemove,
   run,
 }: Omit<ItemProps, 'open' | 'selected'>) {
-  const { id, name, url, status, torrent } = download
+  const { id, name, url, status, torrent, inside } = download
   const finished = status === 'finished'
   const items = (): MenuItem[] => [
     ...(finished
@@ -114,7 +114,9 @@ export function MoreActions({
         ]
       : []),
     // A folder has none, and a torrent was compared piece by piece already.
-    ...(finished && !torrent ? [{ label: 'Checksum', icon: ShieldCheck, onSelect: () => onCheck(id) }] : []),
+    ...(finished && !torrent && !inside?.many
+      ? [{ label: 'Checksum', icon: ShieldCheck, onSelect: () => onCheck(id) }]
+      : []),
     ...(grouped
       ? [{ label: 'Take out of the group', icon: Ungroup, onSelect: () => run(() => backend.ungroup([id])) }]
       : []),
@@ -124,7 +126,7 @@ export function MoreActions({
     ...(finished
       ? [
           {
-            label: torrent?.many ? 'Delete files' : 'Delete file',
+            label: torrent?.many || inside?.many ? 'Delete files' : 'Delete file',
             icon: Trash2,
             danger: true,
             onSelect: () => onRemove(download, true),

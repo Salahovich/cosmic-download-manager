@@ -39,6 +39,7 @@ export function stateOf(download: Download): string {
     case 'active':
       if (download.step === 'joining') return 'Joining'
       if (download.step === 'looking') return 'Looking'
+      if (download.step === 'unpacking') return 'Unpacking'
       if (download.step) return 'Preparing'
       if (download.speed) return formatSpeed(download.speed)
       return download.torrent && !download.torrent.peers ? 'Looking' : 'Connecting'
@@ -137,7 +138,7 @@ export const Row = memo(function Row(props: ItemProps) {
         <Checkbox label={`Select ${name}`} checked={selected} onChange={(range) => onSelect(id, range)} />
         <button className="row-main" aria-expanded={open} onClick={clickOf(props)}>
           <span className="row-icon" data-icon>
-            <FileIcon name={name} kind={download.kind} torrent={torrent} size={38} />
+            <FileIcon name={name} kind={download.kind} torrent={torrent ?? download.inside} size={38} />
           </span>
           <span className="row-title">
             <span className="row-name" title={name}>

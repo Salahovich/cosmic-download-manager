@@ -28,7 +28,8 @@ export function RemoveDialog({ downloads: current, deleteFiles, run, onClose }: 
   const unfinished = downloads.filter((download) => download.status !== 'finished')
   const only = downloads.length === 1 ? downloads[0]! : undefined
   const count = finished.reduce(
-    (total, { torrent }) => total + (torrent ? torrent.files - torrent.skip.length : 1),
+    (total, { torrent, inside }) =>
+      total + (torrent ? torrent.files - torrent.skip.length : (inside?.files ?? 1)),
     0,
   )
   const size = finished.reduce((total, download) => total + (download.size ?? download.received), 0)

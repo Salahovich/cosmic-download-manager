@@ -5,10 +5,12 @@ import {
   fileOf,
   hasFiles,
   isWaiting,
+  isZip,
   type Options,
   optionsOf,
   sizeOf,
   stagedLink,
+  takesSome,
   type StagedLink,
   toDownload,
 } from './staged'
@@ -104,4 +106,27 @@ test('leaves out the files of a torrent that are not wanted', () => {
   expect(toDownload(some, common).skip).toEqual([0])
   expect([hasFiles(some), hasFiles({ ...link!, skip: [0, 1, 2] })]).toEqual([true, false])
   expect(fileOf(link!, '1080').torrent).toEqual({ files: 3, many: true })
+})
+
+test('takes only some files out of a ZIP file', () => {
+  const common: Options = { folder: 'C:\\All', connections: 0, speedLimit: null, quality: '1080' }
+  const url = 'https://a.com/get?id=1'
+  const files = [30, 20, 10].map((size, index) => ({
+    index,
+    path: `Sky/${index}.mkv`,
+    size,
+    received: 0,
+    packed: size - 1,
+  }))
+  const [link] = answer([stagedLink(url, 'get')], url, info(url, { name: 'sky.ZIP', size: 100, files }))
+  expect(isZip(link!)).toBe(true)
+  // All of it is the ZIP file itself.
+  expect([takesSome(link!), sizeOf(link!, '1080')]).toEqual([false, 100])
+  expect(toDownload(link!, common)).not.toHaveProperty('inside')
+  const some = { ...link!, skip: [0] }
+  expect(sizeOf(some, '1080')).toBe(28)
+  expect(toDownload(some, common)).toMatchObject({ skip: [0], inside: true })
+  expect(fileOf(some, '1080')).toMatchObject({ kind: 'video', torrent: { files: 2, many: true } })
+  expect(fileOf({ ...link!, skip: [0, 1] }, '1080')).toEqual({ name: 'Sky/2.mkv', kind: 'video' })
+  expect(isZip({ ...link!, info: { ...link!.info!, resumable: false } })).toBe(false)
 })

@@ -384,6 +384,24 @@ Cosmic as arguments of a second start.
 
 The client only runs while something needs it, and one minute longer.
 
+## Files inside a ZIP file
+
+The end of a ZIP file lists what is in it and where ([zipped](../internal/zipped)). `LookInside` reads the last 128 KB, and
+more when the list is longer. Nothing is guessed: the server has to send any part of the file, and the ZIP file must have no
+password and use one of the two usual ways to pack. Otherwise it can only be downloaded whole.
+
+**The plan** is made once, when the download is added, and saved with it: the numbers of the chosen files, their paths, and the
+stretches of the ZIP file that are needed, with the list at its end. Stretches less than 256 KB apart become one, because a
+request costs time as well, and there are never more than 200.
+
+**The download** is the usual one, with these stretches as its first parts. So connections, pauses, limits and `If-Range` work
+as always. The unfinished file has the stretches one after another, without holes, so it is only as large as what is in it, on
+every kind of drive.
+
+**Unpacking** goes into `<name>.unpacking.cosmic`, which then moves to its place. Every file is compared with its checksum.
+Names from the ZIP file are cleaned part by part, so none can leave the folder, and two that Windows cannot tell apart get a
+number. When a finished folder is deleted, only the files that came from the ZIP file go.
+
 ## Storage
 
 SQLite in the settings folder of the user, through `modernc.org/sqlite`, which needs no C compiler.

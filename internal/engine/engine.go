@@ -24,6 +24,7 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/tools"
 	"github.com/Salahovich/cosmic-download-manager/internal/torrent"
 	"github.com/Salahovich/cosmic-download-manager/internal/video"
+	"github.com/Salahovich/cosmic-download-manager/internal/zipped"
 )
 
 const (
@@ -105,6 +106,8 @@ type Engine struct {
 	watching bool
 	// access is how a browser would ask for links it has sent.
 	access map[string]*model.Access
+	// looked are the ZIP files that somebody looked into.
+	looked map[string]looked
 	outage outage
 	// awake is what Busy was called with last. Only the loop changes it.
 	awake    bool
@@ -150,7 +153,7 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 	e := &Engine{
 		client: fetch.NewClient(), store: db, events: events,
 		asking: make(chan struct{}, inspections), wake: make(chan struct{}, 1), quit: make(chan struct{}), ended: make(chan struct{}),
-		jobs: map[string]*job{}, shares: map[string]*share{}, changed: map[string]bool{}, access: map[string]*model.Access{},
+		jobs: map[string]*job{}, shares: map[string]*share{}, changed: map[string]bool{}, access: map[string]*model.Access{}, looked: map[string]looked{},
 		settings: model.DefaultSettings(downloadsFolder), outage: outage{known: network.Offline, local: network.IsLocal},
 	}
 	e.life, e.end = context.WithCancel(context.Background())
@@ -446,6 +449,14 @@ func (e *Engine) add(entries []model.NewDownload, group string) ([]*model.Downlo
 			name = videoName(name, quality)
 		}
 		name = disk.CleanName(name)
+		if entry.Inside && len(entry.Skip) > 0 {
+			d, err := e.addInside(entry, name)
+			if err != nil {
+				return nil, err
+			}
+			added = append(added, e.fill(d, entry, settings, now+int64(index)))
+			continue
+		}
 		d := &model.Download{Name: name, Kind: model.KindOf(name), Quality: quality, Access: e.accessTo(entry.URL), Checksum: checksum}
 		added = append(added, e.fill(d, entry, settings, now+int64(index)))
 	}
@@ -554,6 +565,9 @@ func (e *Engine) Remove(ids []string, deleteFiles bool) error {
 			e.holdShare(d.ID)
 			remove = func() error { return e.removeFinished(d) }
 		}
+		if d.Inside != nil && d.Inside.Many {
+			remove = func() error { return zipped.Remove(d.Path, d.Inside.Plan) }
+		}
 		if err := remove(); err != nil && !errors.Is(err, os.ErrNotExist) {
 			kept[d.ID] = true
 			problem = errors.New("Could not delete " + d.Name + ". It may be open in another program.")
@@ -614,9 +628,15 @@ func removeUnfinished(path string) {
 		if torrent.IsFolder(path) {
 			remove = torrent.Clean
 		}
+		if zipped.IsFolder(path) {
+			remove = os.RemoveAll
+		}
 	}
 	if err := remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Println("could not remove an unfinished file:", err)
+	}
+	if !zipped.IsFolder(path) {
+		_ = os.RemoveAll(zipped.Folder(path))
 	}
 }
 
@@ -670,7 +690,7 @@ func (e *Engine) Edit(ids []string, changes Changes) error {
 		if changes.Skip != nil && d.Torrent != nil {
 			problem = errors.Join(problem, e.skip(d, *changes.Skip))
 		}
-		if changes.Checksum != nil && d.Torrent == nil {
+		if changes.Checksum != nil && d.Torrent == nil && d.Inside == nil {
 			d.Checksum = checksum
 		}
 		if changes.Name != nil {
@@ -762,6 +782,9 @@ func (e *Engine) moveFinished(d model.Download, changes Changes) error {
 		if d.Torrent.Many {
 			place = disk.PlaceFolder
 		}
+	}
+	if d.Inside != nil && d.Inside.Many {
+		place = disk.PlaceFolder
 	}
 	path, err := place(d.Path, folder, name)
 	if errors.Is(err, os.ErrNotExist) {

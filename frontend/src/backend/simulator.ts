@@ -30,6 +30,7 @@ import type {
   TorrentApp,
   TorrentFile,
   UpdateStatus,
+  Inside,
 } from './types'
 
 // Stands in for the Go engine when the interface runs in a browser.
@@ -126,7 +127,7 @@ const NIGHT_SKY = filesOf(
 const PEOPLE = ['qBittorrent 5.1', 'Transmission 4.0', 'libtorrent 2.0', 'Deluge 2.2', 'μTorrent 3.6', '']
 
 const total = (files: TorrentFile[], skip: number[] = []): number =>
-  files.reduce((sum, { index, size }) => sum + (skip.includes(index) ? 0 : size), 0)
+  files.reduce((sum, { index, size, packed }) => sum + (skip.includes(index) ? 0 : (packed ?? size)), 0)
 
 const torrentOf = (hash: string, files: TorrentFile[], more: Partial<Torrent> = {}): Torrent => ({
   hash,
@@ -343,6 +344,8 @@ export class Simulator implements Backend {
   simulated = true
   private state: AppState
   private inspected = new Map<string, LinkInfo>()
+  /** The files in the ZIP files that somebody looked into. */
+  private inside = new Map<string, TorrentFile[]>()
   private listeners = new Set<(state: AppState) => void>()
   private found = [
     browser('chrome', 'Google Chrome', 'chrome://extensions', 'chromium'),
@@ -430,6 +433,24 @@ export class Simulator implements Backend {
     return { ...video, name: 'Night walks', entries, total: 64 }
   }
 
+  async lookInside(url: string): Promise<TorrentFile[]> {
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    if (url.includes('secret')) {
+      throw new Error('Cosmic cannot choose from this ZIP file: it has a password.')
+    }
+    const all = this.inspected.get(url)?.size ?? 400 * MB
+    const share = all / total(NIGHT_SKY)
+    const files = NIGHT_SKY.map((file) => ({
+      ...file,
+      size: file.size * share,
+      packed: file.size * share * 0.9,
+    }))
+    this.inside.set(url, files)
+    return files
+  }
+
+  async growSmall(): Promise<void> {}
+
   async installTools(): Promise<void> {
     const { size } = this.state.tools
     for (let step = 0; step < 8; step++) {
@@ -447,10 +468,23 @@ export class Simulator implements Backend {
     const now = Date.now()
     const together = group.trim() && downloads.length > 1 ? newGroup(group) : undefined
     const added = downloads.map((entry, index): Download => {
+      let more: Partial<Download> = {}
       const given = entry.name || nameFromLink(entry.url)
       const name = entry.quality ? `${given}${entry.quality === 'audio' ? '.m4a' : '.mp4'}` : given
       const info = this.inspected.get(entry.url)
-      const files = info?.files ?? []
+      const files = (entry.inside ? this.inside.get(entry.url) : info?.files) ?? []
+      const picked = files.filter(({ index }) => !entry.skip?.includes(index))
+      if (entry.inside) {
+        const inside: Inside = {
+          files: picked.length,
+          all: files.length,
+          many: picked.length > 1,
+          kind: kindOf(picked.toSorted((a, b) => b.size - a.size)[0]!.path),
+        }
+        const base = name.replace(/\.zip$/i, '')
+        const own = picked[0]!.path.split('/').at(-1)!
+        more = { inside, name: inside.many || base === name ? base : own, kind: inside.kind }
+      }
       return {
         id: nextId(),
         url: entry.url,
@@ -476,6 +510,7 @@ export class Simulator implements Backend {
         ...(isMagnet(entry.url) && {
           torrent: torrentOf(hashOf(entry.url)!, files, { skip: entry.skip ?? [] }),
         }),
+        ...more,
       }
     })
     this.publish({

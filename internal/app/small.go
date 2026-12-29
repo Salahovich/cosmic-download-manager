@@ -37,7 +37,7 @@ type small struct {
 	// download is its id, once it was added.
 	download string
 	shown    bool
-	// tall is true while it asks about a torrent.
+	// tall is true while it asks about a torrent, or about the files in a ZIP file.
 	tall bool
 }
 
@@ -266,6 +266,22 @@ func (s *Service) appear(key string, window *application.WebviewWindow, show fun
 func (s *Service) SmallPainted(key string) {
 	if w := s.small(key); w.window != nil {
 		cloak(w.window, false)
+	}
+}
+
+// GrowSmall makes room for the files in a ZIP file.
+func (s *Service) GrowSmall(key string) {
+	s.mu.Lock()
+	w := s.smalls[key]
+	grows := w != nil && w.window != nil && w.download == "" && !w.tall
+	if grows {
+		w.tall = true
+	}
+	s.mu.Unlock()
+	if grows {
+		x, y := w.window.Position()
+		w.window.SetSize(smallWidth, tallHeight)
+		w.window.SetPosition(x, max(y-(tallHeight-smallHeight)/2, 0))
 	}
 }
 

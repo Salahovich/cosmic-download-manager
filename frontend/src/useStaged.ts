@@ -3,6 +3,7 @@ import { backend } from './backend'
 import type { BrowserLink } from './backend/types'
 import { isSameLink, nameFromLink } from './links'
 import { answer, type StagedLink, stagedLink } from './staged'
+import { complain } from './Toast'
 
 const stagedFrom = ({ url, name, info }: BrowserLink): StagedLink[] => {
   const links = [stagedLink(url, nameFromLink(url), name)]
@@ -85,11 +86,30 @@ export function useStaged(has: (url: string) => boolean, first?: BrowserLink) {
     [ask, change],
   )
 
+  const lookInside = useCallback(
+    (url: string) => {
+      change([url], { looking: true })
+      backend.lookInside(url).then(
+        (files) =>
+          setStaged((all) =>
+            all.map((link) =>
+              link.url === url ? { ...link, looking: false, info: { ...link.info!, files } } : link,
+            ),
+          ),
+        (reason: Error) => {
+          change([url], { looking: false })
+          complain(reason.message)
+        },
+      )
+    },
+    [change],
+  )
+
   const unstage = useCallback((url: string) => setStaged((all) => all.filter((link) => link.url !== url)), [])
   const clear = useCallback(() => {
     setStaged([])
     setNotice(undefined)
   }, [])
 
-  return { staged, notice, stage, askAgain, askQualities, change, unstage, clear }
+  return { staged, notice, stage, askAgain, askQualities, lookInside, change, unstage, clear }
 }

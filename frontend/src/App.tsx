@@ -325,6 +325,7 @@ export function App() {
             onChange={links.change}
             onUnstage={links.unstage}
             onOpen={links.askQualities}
+            onLookInside={links.lookInside}
             onPickFolder={(current) => backend.pickFolder(current)}
             onDownload={download}
             onClose={closeDialog}

@@ -16,7 +16,10 @@ export function Details({ download }: { download: Download }) {
 }
 
 function Connections({ download }: { download: Download }) {
-  const busy = download.parts.filter((part) => !isDone(part)).toSorted((a, b) => a.start - b.start)
+  // Files from a ZIP file are far apart, so most of their parts wait for a connection.
+  const busy = download.parts
+    .filter((part) => !isDone(part) && (!download.inside || part.speed > 0))
+    .toSorted((a, b) => a.start - b.start)
   const scale = scaleOf(download.parts)
   const active = download.status === 'active'
   const average = averageOf(download)
@@ -47,6 +50,12 @@ function Connections({ download }: { download: Download }) {
             <span>{formatSpeed(scale.slowest)}</span>
           </div>
         </>
+      )}
+      {download.inside && (
+        <p className="note">
+          {download.inside.files} of {download.inside.all} files in the ZIP file on {hostOf(download.url)}.
+          Only their part of it is downloaded.
+        </p>
       )}
       {!download.resumable && download.status !== 'finished' && (
         <p className="note">

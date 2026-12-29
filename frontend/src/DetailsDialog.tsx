@@ -26,7 +26,7 @@ export function DetailsDialog({ download, run, onClose }: Props) {
         <div data-status={status} className="card-details">
           <div className="add-one">
             <span className="add-icon">
-              <FileIcon name={name} kind={kind} torrent={download.torrent} size={52} />
+              <FileIcon name={name} kind={kind} torrent={download.torrent ?? download.inside} size={52} />
             </span>
             <h3 title={name}>{name}</h3>
             <p className="add-facts">
