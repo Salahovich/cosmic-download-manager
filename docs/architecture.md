@@ -185,12 +185,16 @@ through `fetch`, so videos get the same connections, limits, retries and statist
   for each file, and they go to that server only.
 - **Addresses expire.** On `403`, the page is read again and the download goes on with the new
   addresses. It stays with the formats it began, because YouTube does not offer the same every time.
+- **Some files open later.** YouTube refuses a file for some seconds after its page was read, about as
+  long as an advertisement would take. yt-dlp says from when each file is sent (`available_at`), and
+  Cosmic waits for that before the first request.
 - **Joining** copies picture and sound into one `.mp4` with FFmpeg. Nothing is converted, so nothing
   gets worse. It needs the space of the video a second time.
 - **Quality** is the shorter side of the picture, so an upright video has the same names. If a video
   does not have the chosen one, the next lower one is taken. H.264 and AAC win over others at the same
   quality, and HEVC is only used when there is nothing else, because Windows does not play it as it is.
-- **Lists** open into their videos, at most 500. These are only read when each download starts.
+- **Lists** open into their videos, at most 500. Such a video is read when its
+  download starts, or earlier when the person opens its own options, because that needs its qualities.
 - **An unfinished video is a folder**, `name.cosmic`, with one file for each stream and
   `progress.json`. That note is written after the files are flushed, as for [crashes](#crashes-and-lost-power).
   A pause loses the pieces of a stream that are still on their way.
