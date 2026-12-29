@@ -1,11 +1,10 @@
 import { Pause, Play, Search, X } from 'lucide-react'
-import { type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Run } from './App'
 import { type Filters, NO_FILTERS, passes, type Sort, sorted } from './arrange'
 import { backend } from './backend'
 import type { AppState, Download } from './backend/types'
 import { EditDialog } from './EditDialog'
-import { Logo } from './Logo'
 import { RemoveDialog } from './RemoveDialog'
 import { Row } from './Row'
 import { Titlebar } from './Titlebar'
@@ -30,10 +29,10 @@ interface Props {
   view: View
   arrangement: Arrangement
   onArrange: (changes: Partial<Arrangement>) => void
-  /** Goes up by one whenever downloads were added, to bring the newest into sight. */
-  added: number
+  /** The downloads that were just added. */
+  fresh: string[]
   run: Run
-  /** The box for new links. */
+  /** What is above the list. It fills the page while there are no downloads at all. */
   children: ReactNode
 }
 
@@ -43,22 +42,30 @@ const isEditing = (target: EventTarget | null): boolean =>
   target instanceof HTMLSelectElement ||
   (target instanceof HTMLTextAreaElement && target.value !== '')
 
-export function DownloadsPage({ state, view, arrangement, onArrange, added, run, children }: Props) {
+export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run, children }: Props) {
   const { downloads, settings } = state
   const { search, filters, sort } = arrangement
   const [opened, setOpened] = useState<string>()
   const [editing, setEditing] = useState<string[]>()
   const [removing, setRemoving] = useState<{ ids: string[]; deleteFiles: boolean }>()
   const searchBox = useRef<HTMLInputElement>(null)
-  const unfinishedList = useRef<HTMLUListElement>(null)
 
   const all = downloads.filter((download) => inView(download, view))
   const shown = all.filter(
     (download) => (!search.trim() || matches(download, search.trim())) && passes(download, filters),
   )
-  const failed = sorted(shown.filter(({ status }) => status === 'failed'), sort)
-  const finished = sorted(shown.filter(({ status }) => status === 'finished'), sort)
-  const unfinished = sorted(shown.filter(({ status }) => status !== 'finished' && status !== 'failed'), sort)
+  const failed = sorted(
+    shown.filter(({ status }) => status === 'failed'),
+    sort,
+  )
+  const finished = sorted(
+    shown.filter(({ status }) => status === 'finished'),
+    sort,
+  )
+  const unfinished = sorted(
+    shown.filter(({ status }) => status !== 'finished' && status !== 'failed'),
+    sort,
+  )
   const order = [...unfinished, ...failed, ...finished].map(({ id }) => id).join()
   const ids = useMemo(() => (order ? order.split(',') : []), [order])
   const { selected, toggle: select, selectAll, clear } = useSelection(ids)
@@ -67,7 +74,10 @@ export function DownloadsPage({ state, view, arrangement, onArrange, added, run,
 
   useEffect(clear, [view, clear])
 
-  const askToRemove = useCallback((ids: string[], deleteFiles: boolean) => setRemoving({ ids, deleteFiles }), [])
+  const askToRemove = useCallback(
+    (ids: string[], deleteFiles: boolean) => setRemoving({ ids, deleteFiles }),
+    [],
+  )
 
   // The listener stays on the window, so it reads the latest selection here.
   const latest = useRef({ selected, busy: false })
@@ -95,12 +105,11 @@ export function DownloadsPage({ state, view, arrangement, onArrange, added, run,
   }, [selectAll, clear, askToRemove])
 
   // New downloads join the end of the queue, which may be out of sight.
-  const seen = useRef(added)
-  useEffect(() => {
-    if (seen.current === added) return
-    seen.current = added
-    unfinishedList.current?.lastElementChild?.scrollIntoView({ block: 'nearest' })
-  }, [added])
+  useLayoutEffect(() => {
+    for (const id of [fresh.at(-1), fresh[0]]) {
+      if (id) document.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [fresh])
 
   const toggle = useCallback((id: string) => setOpened((current) => (current === id ? undefined : id)), [])
   const edit = useCallback((download: Download) => setEditing([download.id]), [])
@@ -117,14 +126,15 @@ export function DownloadsPage({ state, view, arrangement, onArrange, added, run,
   const pausable = unfinished.filter(({ status }) => status === 'active' || status === 'queued')
   const paused = unfinished.filter(({ status }) => status === 'paused')
 
-  const list = (entries: Download[], ref?: Ref<HTMLUListElement>) => (
-    <ul ref={ref}>
+  const list = (entries: Download[]) => (
+    <ul>
       {entries.map((entry) => (
         <Row
           key={entry.id}
           download={entry}
           open={opened === entry.id}
           selected={selected.has(entry.id)}
+          arrival={fresh.includes(entry.id) ? fresh.indexOf(entry.id) : undefined}
           onToggle={toggle}
           onSelect={select}
           onEdit={edit}
@@ -179,12 +189,19 @@ export function DownloadsPage({ state, view, arrangement, onArrange, added, run,
             onKeyDown={(event) => event.key === 'Escape' && onArrange({ search: '' })}
           />
           {search && (
-            <button className="icon-button" aria-label="Clear search" onClick={() => onArrange({ search: '' })}>
+            <button
+              className="icon-button"
+              aria-label="Clear search"
+              onClick={() => onArrange({ search: '' })}
+            >
               <X size={14} />
             </button>
           )}
         </label>
       </Titlebar>
+      <div className="top" data-alone={downloads.length === 0 || undefined}>
+        {children}
+      </div>
       {all.length > 0 && (
         <Toolbar
           all={all}
@@ -197,22 +214,34 @@ export function DownloadsPage({ state, view, arrangement, onArrange, added, run,
           onSelectAll={selectAll}
           onClear={clear}
           onEdit={(downloads) => setEditing(downloads.map(({ id }) => id))}
-          onRemove={(downloads) => askToRemove(downloads.map(({ id }) => id), false)}
+          onRemove={(downloads) =>
+            askToRemove(
+              downloads.map(({ id }) => id),
+              false,
+            )
+          }
           run={run}
         />
       )}
-      <div className="list" data-selecting={selected.size > 0 || undefined}>
-        {shown.length > 0 ? (
-          <div className="list-column">
-            {unfinished.length > 0 && list(unfinished, unfinishedList)}
-            {section('failed', failed, 'Try all again', (ids) => backend.resume(ids))}
-            {section('finished', finished, 'Clear list', (ids) => backend.remove(ids, { deleteFiles: false }))}
-          </div>
-        ) : (
-          <Empty view={view} hidden={all.length} onReset={() => onArrange({ search: '', filters: NO_FILTERS })} />
-        )}
-      </div>
-      <div className="dock">{children}</div>
+      {downloads.length > 0 && (
+        <div className="list" data-selecting={selected.size > 0 || undefined}>
+          {shown.length > 0 ? (
+            <div className="list-column">
+              {unfinished.length > 0 && list(unfinished)}
+              {section('failed', failed, 'Try all again', (ids) => backend.resume(ids))}
+              {section('finished', finished, 'Clear list', (ids) =>
+                backend.remove(ids, { deleteFiles: false }),
+              )}
+            </div>
+          ) : (
+            <Empty
+              view={view}
+              hidden={all.length}
+              onReset={() => onArrange({ search: '', filters: NO_FILTERS })}
+            />
+          )}
+        </div>
+      )}
       {editing && (
         <EditDialog
           downloads={byIds(editing)}
@@ -255,9 +284,10 @@ function Empty({ view, hidden, onReset }: { view: View; hidden: number; onReset:
   }
   return (
     <div className="empty">
-      <Logo size={56} />
-      <h2>{view === 'all' ? 'Paste a link to start' : 'Nothing here yet'}</h2>
-      <p>Press Ctrl+V anywhere in this window, or drag a link in from your browser.</p>
+      <h2>Nothing here yet</h2>
+      <p>
+        {view === 'unfinished' ? 'Every download has ended.' : 'Downloads of this kind will show up here.'}
+      </p>
     </div>
   )
 }

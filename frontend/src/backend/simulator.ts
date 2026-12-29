@@ -56,7 +56,10 @@ const isFile = (name: string): boolean => kindOf(name) !== 'other'
 
 function videoInfo(url: string, name: string): LinkInfo {
   const seconds = Math.round(random(40, 1500))
-  const qualities: Quality[] = ROWS.map((rows) => ({ id: String(rows), size: Math.round(seconds * rows * 420) }))
+  const qualities: Quality[] = ROWS.map((rows) => ({
+    id: String(rows),
+    size: Math.round(seconds * rows * 420),
+  }))
   qualities.push({ id: 'audio', size: seconds * 16 * KB })
   return { url, name, kind: 'video', resumable: true, video: true, seconds, qualities }
 }
@@ -91,6 +94,9 @@ function sample(
   const { progress = 0, split: count = 0, ...own } = rest
   const name = own.name ?? nameFromLink(url)
   const parts = count && own.size ? split(own.size, count, progress) : []
+  const received = own.received ?? sum(parts, 'received')
+  // The speed it had before the preview was opened.
+  const usual = Math.min(own.speedLimit || Infinity, parts.length ? 18 * MB : 3 * MB) * 0.9
   return {
     id: nextId(),
     url,
@@ -98,13 +104,13 @@ function sample(
     kind: kindOf(name),
     folder: FOLDER,
     status: 'queued',
-    received: parts.length ? sum(parts, 'received') : 0,
+    received,
     speed: 0,
     parts,
     connections: 0,
     speedLimit: null,
-    seconds: 0,
-    peakSpeed: 0,
+    seconds: received / usual,
+    peakSpeed: received ? usual * 1.1 : 0,
     resumable: true,
     addedAt: Date.now() - minutesAgo * 60_000,
     ...own,
@@ -227,11 +233,13 @@ export class Simulator implements Backend {
     if (!this.state.tools.ready) {
       return { url, name, kind: 'video', resumable: true, video: true, needsTools: true }
     }
-    const video = videoInfo(url, 'Northern lights over the fjord')
+    const video = this.inspected.get(url) ?? videoInfo(url, 'Northern lights over the fjord')
     if (!url.includes('/playlist')) return video
     const entries = Array.from({ length: 4 }, (_, index): LinkInfo => {
       const own = `https://www.youtube.com/watch?v=light-${index + 1}`
-      return { ...videoInfo(own, `Night walk, part ${index + 1}`), qualities: undefined }
+      const entry = videoInfo(own, `Night walk, part ${index + 1}`)
+      this.inspected.set(own, entry)
+      return { ...entry, qualities: undefined }
     })
     return { ...video, name: 'Night walks', entries, total: 64 }
   }
@@ -347,7 +355,11 @@ export class Simulator implements Backend {
     const share = settings.speedLimit ? settings.speedLimit / Math.max(1, sharing) : Infinity
     const next = downloads.map((download) => {
       if (download.status === 'active') {
-        return advance(download, seconds, download.speedLimit === null ? share : download.speedLimit || Infinity)
+        return advance(
+          download,
+          seconds,
+          download.speedLimit === null ? share : download.speedLimit || Infinity,
+        )
       }
       if (free > 0 && waiting.includes(download)) {
         free--
@@ -436,7 +448,14 @@ function move(download: Download, seconds: number, limit: number): Download {
   const wanted = download.parts.map((part) =>
     part.received < part.length ? wander(part.speed, 3.2 * MB) : 0,
   )
-  const scale = Math.min(1, limit / Math.max(1, wanted.reduce((total, speed) => total + speed, 0)))
+  const scale = Math.min(
+    1,
+    limit /
+      Math.max(
+        1,
+        wanted.reduce((total, speed) => total + speed, 0),
+      ),
+  )
   const parts = download.parts.map((part, index): Part => {
     if (part.received >= part.length) return part.speed ? { ...part, speed: 0 } : part
     const speed = wanted[index]! * scale

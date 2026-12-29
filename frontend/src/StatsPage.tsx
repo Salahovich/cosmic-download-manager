@@ -3,6 +3,7 @@ import { backend } from './backend'
 import type { Download, FileRecord, Stats } from './backend/types'
 import { ColumnChart, LineChart } from './charts'
 import { formatBytes, formatDuration, formatSpeed, formatWhen } from './format'
+import { FileIcon } from './FileIcon'
 import { KindIcon } from './KindIcon'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
@@ -250,7 +251,7 @@ function RecordRow(props: { name: string; file?: FileRecord; value: (file: FileR
   if (!file) return null
   return (
     <li>
-      <SiteIcon url={file.url} size={22} />
+      <FileIcon name={file.name} kind={file.kind} size={26} />
       <span className="record-name">{name}</span>
       <span className="record-file">{file.name}</span>
       <strong>{value(file)}</strong>

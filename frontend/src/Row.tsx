@@ -1,22 +1,24 @@
 import { FolderOpen, Gauge, Link, Pause, Pencil, Play, RotateCw, Trash2, X } from 'lucide-react'
-import { memo, type MouseEvent } from 'react'
+import { type CSSProperties, memo, type MouseEvent } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { Download } from './backend/types'
 import { Checkbox } from './Checkbox'
 import { Connections } from './Connections'
-import { formatBytes, formatLimit, formatSpeed, formatWhen, progressOf, timeLeftOf } from './format'
-import { KindIcon } from './KindIcon'
+import { FileIcon } from './FileIcon'
+import { formatBytes, formatLimit, formatSpeed, formatWhen, timeLeftOf } from './format'
 import { Menu, type MenuItem } from './Menu'
 import { qualityName } from './quality'
+import { Progress } from './Progress'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
-import { Strip } from './Strip'
 
 interface Props {
   download: Download
   open: boolean
   selected: boolean
+  /** Its place among the downloads that were just added. */
+  arrival?: number
   onToggle: (id: string) => void
   onSelect: (id: string, range: boolean) => void
   onEdit: (download: Download) => void
@@ -33,8 +35,6 @@ function amountOf(download: Download): string {
 }
 
 function stateOf(download: Download): string {
-  const progress = progressOf(download)
-  const percent = progress ? `${Math.floor(progress * 100)}%` : ''
   switch (download.status) {
     case 'active':
       if (download.step) return download.step === 'joining' ? 'Joining' : 'Preparing'
@@ -42,16 +42,16 @@ function stateOf(download: Download): string {
     case 'queued':
       return 'Waiting'
     case 'paused':
-      return percent ? `Paused at ${percent}` : 'Paused'
+      return 'Paused'
     case 'failed':
-      return percent ? `Failed at ${percent}` : 'Failed'
+      return 'Failed'
     case 'finished':
       return formatWhen(download.finishedAt ?? download.addedAt)
   }
 }
 
 export const Row = memo(function Row(props: Props) {
-  const { download, open, selected, onToggle, onSelect, onEdit, onRemove, run } = props
+  const { download, open, selected, arrival, onToggle, onSelect, onEdit, onRemove, run } = props
   const { id, name, status, failure, speedLimit, quality } = download
   const finished = status === 'finished'
   const amount = amountOf(download)
@@ -81,26 +81,34 @@ export const Row = memo(function Row(props: Props) {
   ]
 
   return (
-    <li className="row" data-status={status} data-open={open || undefined} data-selected={selected || undefined}>
+    <li
+      className="row"
+      data-id={id}
+      data-status={status}
+      data-open={open || undefined}
+      data-selected={selected || undefined}
+      data-arrival={arrival}
+      style={arrival === undefined ? undefined : ({ '--arrival': Math.min(arrival, 10) } as CSSProperties)}
+    >
       <div className="row-head">
         <Checkbox label={`Select ${name}`} checked={selected} onChange={(range) => onSelect(id, range)} />
         <button className="row-main" aria-expanded={open} onClick={click}>
           <span className="row-icon">
-            <SiteIcon url={download.url} size={22} />
+            <FileIcon name={name} kind={download.kind} size={38} />
           </span>
           <span className="row-name" title={name}>
             {name}
           </span>
           <span className="row-state">{stateOf(download)}</span>
           <span className="row-meta">
-            <span>
-              <KindIcon kind={download.kind} size={13} />
-              {amount}
+            {amount && <span>{amount}</span>}
+            <span className="row-site">
+              <SiteIcon url={download.url} size={13} />
+              <span>{siteOf(download.url).name}</span>
             </span>
-            <span className="row-site">{siteOf(download.url).name}</span>
             {quality && quality !== 'best' && <span className="row-quality">{qualityName(quality)}</span>}
             {speedLimit !== null && !finished && (
-              <span title="This download has its own speed limit">
+              <span className="row-limit" title="This download has its own speed limit">
                 <Gauge size={13} aria-hidden />
                 {speedLimit ? `Max ${formatLimit(speedLimit)}` : 'No limit'}
               </span>
@@ -147,7 +155,7 @@ export const Row = memo(function Row(props: Props) {
           <Menu label={`More for ${name}`} items={menu} />
         </div>
       </div>
-      {!finished && <Strip download={download} />}
+      {!finished && <Progress download={download} onClick={() => onToggle(id)} />}
       {failure && (
         <p className="row-failure">
           {failure.message} <span>{failure.advice}</span>

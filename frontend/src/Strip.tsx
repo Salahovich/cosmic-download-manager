@@ -1,5 +1,4 @@
 import type { Download } from './backend/types'
-import { progressOf } from './format'
 import { isDone, mergeDone, scaleOf, shiftColor, shiftOf } from './shift'
 
 /**
@@ -8,16 +7,13 @@ import { isDone, mergeDone, scaleOf, shiftColor, shiftOf } from './shift'
  */
 export function Strip({ download }: { download: Download }) {
   const { size, parts, status } = download
-  const progress = progressOf(download)
   const scale = scaleOf(parts)
   return (
     <div
       className="strip"
-      role="progressbar"
-      aria-label={`Progress of ${download.name}`}
-      aria-valuenow={progress === undefined ? undefined : Math.floor(progress * 100)}
+      role="img"
+      aria-label="The parts of the file that each connection has fetched"
       data-status={status}
-      data-endless={(progress === undefined && status === 'active') || undefined}
     >
       {size
         ? mergeDone(parts).map((part) => (

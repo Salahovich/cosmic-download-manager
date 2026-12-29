@@ -16,11 +16,11 @@ import { backend } from './backend'
 import type { AppState, Density, Download, Settings, Theme, ToolsStatus } from './backend/types'
 import { ConnectionsSelect } from './ConnectionsSelect'
 import { Dialog } from './Dialog'
+import { FileIcon } from './FileIcon'
 import { formatBytes, formatLimit, formatWhen } from './format'
 import { LimitField, SMALLEST, SpeedInput } from './LimitField'
 import { Logo } from './Logo'
 import { QualitySelect } from './QualitySelect'
-import { SiteIcon } from './SiteIcon'
 import { Titlebar } from './Titlebar'
 
 const MB = 1024 * 1024
@@ -168,7 +168,10 @@ function Segments<Key extends string>(props: {
 function GeneralSection({ settings, save }: SectionProps) {
   return (
     <>
-      <Setting title="Start with Windows" note="Cosmic opens quietly in the tray and continues your downloads.">
+      <Setting
+        title="Start with Windows"
+        note="Cosmic opens quietly in the tray and continues your downloads."
+      >
         <Switch
           label="Start with Windows"
           checked={settings.startWithSystem}
@@ -193,7 +196,12 @@ function AppearanceSection({ settings, save }: SectionProps) {
   return (
     <>
       <Setting title="Theme" note="System follows the colours of Windows.">
-        <Segments label="Theme" options={THEMES} value={settings.theme} onChange={(theme) => save({ theme })} />
+        <Segments
+          label="Theme"
+          options={THEMES}
+          value={settings.theme}
+          onChange={(theme) => save({ theme })}
+        />
       </Setting>
       <Setting title="List" note="Compact fits more downloads on the screen.">
         <Segments
@@ -221,10 +229,16 @@ function DownloadsSection({ settings, save }: SectionProps) {
           ))}
         </select>
       </Setting>
-      <Setting title="Connections for each file" note="Automatic picks a number that suits the size and the server.">
+      <Setting
+        title="Connections for each file"
+        note="Automatic picks a number that suits the size and the server."
+      >
         <ConnectionsSelect value={settings.connections} onChange={(connections) => save({ connections })} />
       </Setting>
-      <Setting title="Before a download fails" note="Tries in a row that bring nothing. Each one waits a little longer.">
+      <Setting
+        title="Before a download fails"
+        note="Tries in a row that bring nothing. Each one waits a little longer."
+      >
         <select
           aria-label="Tries before a download fails"
           value={settings.tries}
@@ -258,8 +272,8 @@ function VideosSection({ settings, tools, save, run }: SectionProps) {
         title="Your sign-in"
         note={
           <>
-            Some videos are only for people who are signed in. Cosmic can use the sign-in of Firefox. Chrome and Edge
-            keep theirs locked, but a browser extension can save them as a cookies.txt file.
+            Some videos are only for people who are signed in. Cosmic can use the sign-in of Firefox. Chrome
+            and Edge keep theirs locked, but a browser extension can save them as a cookies.txt file.
             {file && <span className="path">{signIn}</span>}
           </>
         }
@@ -267,7 +281,9 @@ function VideosSection({ settings, tools, save, run }: SectionProps) {
         <select
           aria-label="Your sign-in"
           value={file ? 'file' : signIn}
-          onChange={({ target }) => (target.value === 'file' ? void pickFile() : save({ signIn: target.value }))}
+          onChange={({ target }) =>
+            target.value === 'file' ? void pickFile() : save({ signIn: target.value })
+          }
         >
           <option value="">Not used</option>
           <option value="firefox">From Firefox</option>
@@ -284,8 +300,8 @@ function VideosSection({ settings, tools, save, run }: SectionProps) {
         </button>
       </Setting>
       <p className="settings-none">
-        Cosmic never copies videos that are locked with DRM, such as those on Netflix. Download only what you are allowed
-        to keep.
+        Cosmic never copies videos that are locked with DRM, such as those on Netflix. Download only what you
+        are allowed to keep.
       </p>
     </>
   )
@@ -294,9 +310,12 @@ function VideosSection({ settings, tools, save, run }: SectionProps) {
 function toolsNote(tools: ToolsStatus): string {
   if (tools.problem) return tools.problem
   if (tools.installing) {
-    return tools.received ? `${formatBytes(tools.received)} of ${formatBytes(tools.size)}` : 'Looking for the newest version.'
+    return tools.received
+      ? `${formatBytes(tools.received)} of ${formatBytes(tools.size)}`
+      : 'Looking for the newest version.'
   }
-  if (!tools.ready) return `yt-dlp, Deno and FFmpeg read pages and join videos. ${formatBytes(tools.size)}, once.`
+  if (!tools.ready)
+    return `yt-dlp, Deno and FFmpeg read pages and join videos. ${formatBytes(tools.size)}, once.`
   const checked = tools.checked ? ` Last checked: ${formatWhen(tools.checked)}.` : ''
   return `Ready. yt-dlp updates itself once a day, because sites change often.${checked}`
 }
@@ -338,7 +357,7 @@ function SpeedSection({ settings, downloads, save, run }: SectionProps) {
           <ul className="own-limits">
             {own.map((download) => (
               <li key={download.id}>
-                <SiteIcon url={download.url} size={18} />
+                <FileIcon name={download.name} kind={download.kind} size={26} />
                 <span className="own-limit-name" title={download.name}>
                   {download.name}
                 </span>
@@ -376,7 +395,10 @@ function FilesSection({ settings, save, run }: SectionProps) {
           Change
         </button>
       </Setting>
-      <Setting title="Sort into folders by type" note="Videos go to a Video folder, music to a Music folder, and so on.">
+      <Setting
+        title="Sort into folders by type"
+        note="Videos go to a Video folder, music to a Music folder, and so on."
+      >
         <Switch
           label="Sort into folders by type"
           checked={settings.sortByKind}
@@ -425,14 +447,23 @@ function HistorySection({ downloads, run }: SectionProps) {
         <button
           className="button"
           disabled={finished.length === 0}
-          onClick={() => run(() => backend.remove(finished.map(({ id }) => id), { deleteFiles: false }))}
+          onClick={() =>
+            run(() =>
+              backend.remove(
+                finished.map(({ id }) => id),
+                { deleteFiles: false },
+              ),
+            )
+          }
         >
           Clear list
         </button>
       </Setting>
       <Setting
         title="Statistics"
-        note={cleared ? 'Cleared. Counting starts again with your next download.' : 'Kept only on this computer.'}
+        note={
+          cleared ? 'Cleared. Counting starts again with your next download.' : 'Kept only on this computer.'
+        }
       >
         <button className="button" disabled={cleared} onClick={() => setAsking(true)}>
           Clear statistics
@@ -440,23 +471,28 @@ function HistorySection({ downloads, run }: SectionProps) {
       </Setting>
       {asking && (
         <Dialog title="Clear statistics?" onClose={() => setAsking(false)}>
-          <p className="dialog-text">
-            All speeds, records and totals are deleted. This cannot be undone. Your files and downloads stay.
-          </p>
-          <div className="dialog-actions">
-            <button className="button" autoFocus onClick={() => setAsking(false)}>
-              Keep
-            </button>
-            <button
-              className="button button-danger"
-              onClick={async () => {
-                setAsking(false)
-                setCleared(await run(() => backend.clearStats()))
-              }}
-            >
-              Clear statistics
-            </button>
-          </div>
+          {(close) => (
+            <>
+              <p className="dialog-text">
+                All speeds, records and totals are deleted. This cannot be undone. Your files and downloads
+                stay.
+              </p>
+              <div className="dialog-actions">
+                <button className="button" data-focus onClick={close}>
+                  Keep
+                </button>
+                <button
+                  className="button button-danger"
+                  onClick={async () => {
+                    close()
+                    setCleared(await run(() => backend.clearStats()))
+                  }}
+                >
+                  Clear statistics
+                </button>
+              </div>
+            </>
+          )}
         </Dialog>
       )}
     </>
@@ -465,6 +501,7 @@ function HistorySection({ downloads, run }: SectionProps) {
 
 const SHORTCUTS: [keys: string, does: string][] = [
   ['Ctrl V', 'Add the links you copied'],
+  ['Ctrl N', 'Add a new download'],
   ['Ctrl F', 'Search downloads'],
   ['Ctrl A', 'Select all downloads in the list'],
   ['Ctrl click', 'Select one more download'],

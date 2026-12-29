@@ -10,16 +10,16 @@ export const VIEW_NAMES: Record<View, string> = {
   unfinished: 'In progress',
   finished: 'Finished',
   failed: 'Failed',
-  video: 'Video',
-  audio: 'Music',
-  image: 'Pictures',
+  video: 'Videos',
+  audio: 'Sounds',
+  image: 'Images',
   document: 'Documents',
   archive: 'Archives',
   program: 'Programs',
   other: 'Other files',
 }
 
-export const KINDS: Kind[] = ['video', 'audio', 'image', 'document', 'archive', 'program', 'other']
+export const KINDS: Kind[] = ['video', 'image', 'audio', 'document', 'program', 'archive', 'other']
 
 export function inView(download: Download, view: View): boolean {
   if (view === 'all') return true

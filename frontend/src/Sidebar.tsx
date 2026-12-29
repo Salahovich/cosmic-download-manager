@@ -18,7 +18,6 @@ export function Sidebar({ state, page, onPage, onLimit }: Props) {
   const speed = state.downloads.reduce((total, download) => total + download.speed, 0)
   const history = useSpeedHistory(speed)
   const count = (of: View): number => state.downloads.filter((download) => inView(download, of)).length
-  const kinds = KINDS.filter((kind) => count(kind) > 0 || page === kind)
 
   const entry = (to: Page, name: string, icon: ReactNode, amount?: number) => (
     <button
@@ -46,8 +45,8 @@ export function Sidebar({ state, page, onPage, onLimit }: Props) {
         {view('unfinished', <ArrowDownToLine size={16} aria-hidden />)}
         {view('finished', <CircleCheck size={16} aria-hidden />)}
         {view('failed', <CircleAlert size={16} aria-hidden />)}
-        {kinds.length > 0 && <h2 className="views-heading">File types</h2>}
-        {kinds.map((kind) => view(kind, <KindIcon kind={kind} />))}
+        <h2 className="views-heading">Categories</h2>
+        {KINDS.map((kind) => view(kind, <KindIcon kind={kind} />))}
       </nav>
       <SpeedGraph history={history} speed={speed} limit={state.settings.speedLimit} onLimit={onLimit} />
       <nav className="sidebar-end" aria-label="Application">

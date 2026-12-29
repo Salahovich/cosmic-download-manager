@@ -32,7 +32,7 @@ export function EditDialog({ downloads, globalLimit, run, onClose }: Props) {
   const badName = changes.name !== undefined && !changes.name.trim()
   const badLink = changes.url !== undefined && findLinks(changes.url).length !== 1
 
-  const save = async (): Promise<void> => {
+  const save = async (close: () => void): Promise<void> => {
     if (badName || badLink) return
     const { name, folder, url, connections, speedLimit, quality } = changes
     const everywhere = { ...(name && { name: name.trim() }), ...(folder && { folder }) }
@@ -43,106 +43,117 @@ export function EditDialog({ downloads, globalLimit, run, onClose }: Props) {
       ...(quality && { quality }),
     }
     const saved = await run(async () => {
-      if (Object.keys(everywhere).length) await backend.edit(downloads.map(({ id }) => id), everywhere)
+      if (Object.keys(everywhere).length)
+        await backend.edit(
+          downloads.map(({ id }) => id),
+          everywhere,
+        )
       if (Object.keys(unfinishedOnly).length) {
-        await backend.edit(unfinished.map(({ id }) => id), unfinishedOnly)
+        await backend.edit(
+          unfinished.map(({ id }) => id),
+          unfinishedOnly,
+        )
       }
     })
-    if (saved) onClose()
+    if (saved) close()
   }
 
   return (
     <Dialog title={only ? 'Edit download' : `Edit ${downloads.length} downloads`} onClose={onClose}>
-      <form
-        className="fields"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void save()
-        }}
-      >
-        {only && (
-          <label className="field">
-            Name
-            <input
-              value={changes.name ?? only.name}
-              spellCheck={false}
-              onChange={(event) => change({ name: event.target.value })}
-            />
-            {badName && <span className="field-error">Give the file a name.</span>}
-          </label>
-        )}
-        {only && only.status !== 'finished' && (
-          <label className="field">
-            Link
-            <input
-              value={changes.url ?? only.url}
-              spellCheck={false}
-              onChange={(event) => change({ url: event.target.value })}
-            />
-            {badLink ? (
-              <span className="field-error">Enter one link that starts with http:// or https://.</span>
-            ) : (
-              <span className="note">If the link expired, paste a new one for the same file.</span>
-            )}
-          </label>
-        )}
-        <div className="field">
-          Save to
-          <div className="field-row">
-            <span className="path">{folder ?? 'Different folders'}</span>
-            <button
-              type="button"
-              className="button"
-              onClick={() =>
-                run(async () => {
-                  const picked = await backend.pickFolder(folder ?? downloads[0]!.folder)
-                  if (picked) change({ folder: picked })
-                })
-              }
-            >
-              Change
+      {(close) => (
+        <form
+          className="fields"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void save(close)
+          }}
+        >
+          {only && (
+            <label className="field">
+              Name
+              <input
+                value={changes.name ?? only.name}
+                spellCheck={false}
+                onChange={(event) => change({ name: event.target.value })}
+              />
+              {badName && <span className="field-error">Give the file a name.</span>}
+            </label>
+          )}
+          {only && only.status !== 'finished' && (
+            <label className="field">
+              Link
+              <input
+                value={changes.url ?? only.url}
+                spellCheck={false}
+                onChange={(event) => change({ url: event.target.value })}
+              />
+              {badLink ? (
+                <span className="field-error">Enter one link that starts with http:// or https://.</span>
+              ) : (
+                <span className="note">If the link expired, paste a new one for the same file.</span>
+              )}
+            </label>
+          )}
+          <div className="field">
+            Save to
+            <div className="field-row">
+              <span className="path">{folder ?? 'Different folders'}</span>
+              <button
+                type="button"
+                className="button"
+                onClick={() =>
+                  run(async () => {
+                    const picked = await backend.pickFolder(folder ?? downloads[0]!.folder)
+                    if (picked) change({ folder: picked })
+                  })
+                }
+              >
+                Change
+              </button>
+            </div>
+          </div>
+          {videos && (
+            <div className="field">
+              Quality
+              <QualitySelect
+                value={changes.quality ?? shared(unfinished, 'quality')}
+                onChange={(quality) => change({ quality })}
+              />
+              <span className="note">Another quality starts the download again.</span>
+            </div>
+          )}
+          {unfinished.length > 0 && (
+            <>
+              <div className="field">
+                Speed limit
+                <LimitField
+                  value={
+                    changes.speedLimit !== undefined ? changes.speedLimit : shared(unfinished, 'speedLimit')
+                  }
+                  globalLimit={globalLimit}
+                  onChange={(speedLimit) => change({ speedLimit })}
+                />
+                <span className="note">Its own limit replaces the global one, even when it is higher.</span>
+              </div>
+              <div className="field">
+                Connections
+                <ConnectionsSelect
+                  value={changes.connections ?? shared(unfinished, 'connections')}
+                  onChange={(connections) => change({ connections })}
+                />
+              </div>
+            </>
+          )}
+          <div className="dialog-actions">
+            <button type="button" className="button" onClick={close}>
+              Cancel
+            </button>
+            <button className="button button-primary" disabled={badName || badLink}>
+              Save changes
             </button>
           </div>
-        </div>
-        {videos && (
-          <div className="field">
-            Quality
-            <QualitySelect
-              value={changes.quality ?? shared(unfinished, 'quality')}
-              onChange={(quality) => change({ quality })}
-            />
-            <span className="note">Another quality starts the download again.</span>
-          </div>
-        )}
-        {unfinished.length > 0 && (
-          <>
-            <div className="field">
-              Speed limit
-              <LimitField
-                value={changes.speedLimit !== undefined ? changes.speedLimit : shared(unfinished, 'speedLimit')}
-                globalLimit={globalLimit}
-                onChange={(speedLimit) => change({ speedLimit })}
-              />
-              <span className="note">Its own limit replaces the global one, even when it is higher.</span>
-            </div>
-            <div className="field">
-              Connections
-              <ConnectionsSelect
-                value={changes.connections ?? shared(unfinished, 'connections')}
-                onChange={(connections) => change({ connections })}
-              />
-            </div>
-          </>
-        )}
-        <div className="dialog-actions">
-          <button type="button" className="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="button button-primary" disabled={badName || badLink}>
-            Save changes
-          </button>
-        </div>
-      </form>
+        </form>
+      )}
     </Dialog>
   )
 }

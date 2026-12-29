@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { backend } from './backend'
-import type { AppState } from './backend/types'
-import { type BatchOptions, Composer } from './Composer'
+import type { AppState, NewDownload } from './backend/types'
+import { AddDialog } from './AddDialog'
+import { Problem } from './Dialog'
 import { type Arrangement, DownloadsPage, PLAIN } from './DownloadsPage'
+import { Hero } from './Hero'
 import { findLinks, kindOf, nameFromLink } from './links'
-import { fitQuality } from './quality'
 import { type Section, SettingsPage } from './SettingsPage'
 import { Sidebar } from './Sidebar'
-import { siteOf } from './sites'
 import { StatsPage } from './StatsPage'
 import { useCopiedLink } from './useCopiedLink'
-import type { StagedLink } from './staged'
 import { useStaged } from './useStaged'
 import type { Page } from './views'
 
@@ -24,20 +24,27 @@ const carriesLink = (event: DragEvent): boolean =>
   event.dataTransfer?.types.some((type) => type === 'text/uri-list' || type === 'text/plain') ?? false
 
 /** The last part of a link only says something when it looks like a file. */
-function describe(link: string) {
+function fileNameOf(link: string): string | undefined {
   const name = nameFromLink(link)
-  return kindOf(name) === 'other' ? 'a link' : <strong>{name}</strong>
+  return kindOf(name) === 'other' ? undefined : name
 }
+
+const NOTHING: string[] = []
 
 export function App() {
   const [state, setState] = useState<AppState>()
   const [page, setPage] = useState<Page>('all')
   const [section, setSection] = useState<Section>('general')
   const [arrangement, setArrangement] = useState<Arrangement>(PLAIN)
-  const [added, setAdded] = useState(0)
+  const [adding, setAdding] = useState(false)
+  /** The downloads that were just added, for their entrance. */
+  const [fresh, setFresh] = useState(NOTHING)
+  /** Links that came while the dialog was closing. They open it again. */
+  const late = useRef<string[]>([])
   const [error, setError] = useState<string>()
   const [dropping, setDropping] = useState(false)
-  const { staged, stage, askAgain, rename, unstage, clear } = useStaged(setError)
+  const links = useStaged((url) => state?.downloads.some((download) => download.url === url) ?? false)
+  const { staged, stage, askAgain, clear } = links
   const copied = useCopiedLink(state)
 
   useEffect(() => {
@@ -72,13 +79,31 @@ export function App() {
     [],
   )
 
+  const receive = useCallback(
+    (links: string[]) => {
+      if (document.querySelector('.add[data-closing]')) {
+        late.current.push(...links)
+        return
+      }
+      setError(undefined)
+      stage(links)
+      setAdding(true)
+    },
+    [stage],
+  )
+
+  useEffect(() => {
+    const keyDown = (event: KeyboardEvent): void => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'n') return
+      event.preventDefault()
+      if (!document.querySelector('dialog:not([data-closing])')) setAdding(true)
+    }
+    window.addEventListener('keydown', keyDown)
+    return () => window.removeEventListener('keydown', keyDown)
+  }, [])
+
   useEffect(() => {
     let depth = 0
-    // Links can arrive on any page, but the box for them is only on the download pages.
-    const receive = (links: string[]): void => {
-      stage(links)
-      setPage((current) => (current === 'stats' || current === 'settings' ? 'all' : current))
-    }
     const enter = (event: DragEvent): void => {
       if (carriesLink(event) && depth++ === 0) setDropping(true)
     }
@@ -112,7 +137,7 @@ export function App() {
         window.removeEventListener(type, listener as EventListener)
       }
     }
-  }, [stage])
+  }, [receive])
 
   if (!state) return null
 
@@ -123,94 +148,109 @@ export function App() {
     setPage(next)
   }
 
-  const download = async (links: StagedLink[], { quality, ...options }: BatchOptions): Promise<void> => {
-    const batch = links.map(({ url, name, info }) => ({
-      url,
-      name: name.trim(),
-      ...options,
-      ...(info?.video && { quality: fitQuality(info.qualities, quality) }),
-    }))
-    if (!(await run(() => backend.add(batch)))) return
+  const closeDialog = (): void => {
+    setAdding(false)
+    setError(undefined)
     clear()
-    setArrangement((current) => ({ ...PLAIN, sort: current.sort }))
-    if (page !== 'all' && page !== 'unfinished') setPage('all')
-    setAdded((count) => count + 1)
+    const links = late.current.splice(0)
+    // Later, because a new dialog has to be made for them.
+    if (links.length) setTimeout(() => receive(links))
+  }
+
+  /** Adds the downloads, shows them, and says where the first one is in the window. */
+  const download = async (batch: NewDownload[]): Promise<{ target?: DOMRect } | undefined> => {
+    const before = new Set(downloads.map(({ id }) => id))
+    if (!(await run(() => backend.add(batch)))) return undefined
+    const { downloads: now } = await backend.getState()
+    const added = now.filter(({ id }) => !before.has(id)).map(({ id }) => id)
+    flushSync(() => {
+      setArrangement((current) => ({ ...PLAIN, sort: current.sort }))
+      setPage((current) => (current === 'unfinished' ? current : 'all'))
+      setFresh(added)
+    })
+    setTimeout(() => setFresh((current) => (current === added ? NOTHING : current)), 2500)
+    return { target: document.querySelector(`[data-id="${added[0]}"] .file-icon`)?.getBoundingClientRect() }
   }
 
   const problem = error && (
     <div className="error" role="alert">
       <span>{error}</span>
-      <button className="text-button" onClick={() => setError(undefined)}>
+      <button type="button" className="text-button" onClick={() => setError(undefined)}>
         Dismiss
       </button>
     </div>
   )
 
   return (
-    <div className="app" data-density={settings.density}>
-      <Sidebar
-        state={state}
-        page={page}
-        onPage={openPage}
-        onLimit={() => {
-          setSection('speed')
-          openPage('settings')
-        }}
-      />
-      <main className="main">
-        {page === 'stats' ? (
-          <StatsPage downloads={downloads} />
-        ) : page === 'settings' ? (
-          <SettingsPage state={state} section={section} onSection={setSection} problem={problem} run={run} />
-        ) : (
-          <DownloadsPage
-            state={state}
-            view={page}
-            arrangement={arrangement}
-            onArrange={arrange}
-            added={added}
-            run={run}
-          >
-            {backend.simulated && (
-              <p className="preview-note">Preview with sample downloads. Nothing is saved to your disk yet.</p>
-            )}
-            {problem}
-            {copied.link && staged.length === 0 && (
-              <div className="offer">
-                <p>
-                  You copied {describe(copied.link)} from {siteOf(copied.link).name}
-                </p>
-                <button className="button button-quiet" onClick={copied.dismiss}>
-                  Ignore
-                </button>
-                <button
-                  className="button"
-                  onClick={() => {
-                    stage([copied.link!])
-                    copied.dismiss()
-                  }}
-                >
-                  Add link
-                </button>
-              </div>
-            )}
-            <Composer
-              staged={staged}
-              downloads={downloads}
-              settings={settings}
-              tools={state.tools}
-              onInstallTools={() => void run(() => backend.installTools())}
-              dropping={dropping}
-              onStage={stage}
-              onRename={rename}
-              onUnstage={unstage}
-              onError={setError}
-              onPickFolder={(current) => backend.pickFolder(current)}
-              onDownload={download}
+    <Problem value={problem}>
+      <div className="app" data-density={settings.density}>
+        <Sidebar
+          state={state}
+          page={page}
+          onPage={openPage}
+          onLimit={() => {
+            setSection('speed')
+            openPage('settings')
+          }}
+        />
+        <main className="main">
+          {page === 'stats' ? (
+            <StatsPage downloads={downloads} />
+          ) : page === 'settings' ? (
+            <SettingsPage
+              state={state}
+              section={section}
+              onSection={setSection}
+              problem={problem}
+              run={run}
             />
-          </DownloadsPage>
+          ) : (
+            <DownloadsPage
+              state={state}
+              view={page}
+              arrangement={arrangement}
+              onArrange={arrange}
+              fresh={fresh}
+              run={run}
+            >
+              <Hero
+                large={downloads.length === 0}
+                dropping={dropping}
+                copied={copied.link ? { link: copied.link, name: fileNameOf(copied.link) } : undefined}
+                onAdd={() => setAdding(true)}
+                onTake={() => {
+                  receive([copied.link!])
+                  copied.dismiss()
+                }}
+                onIgnore={copied.dismiss}
+              />
+              {backend.simulated && (
+                <p className="preview-note">
+                  Preview with sample downloads. Nothing is saved to your disk yet.
+                </p>
+              )}
+              {problem}
+            </DownloadsPage>
+          )}
+        </main>
+        {adding && (
+          <AddDialog
+            staged={staged}
+            notice={links.notice}
+            downloads={downloads}
+            settings={settings}
+            tools={state.tools}
+            onInstallTools={() => void run(() => backend.installTools())}
+            onStage={stage}
+            onChange={links.change}
+            onUnstage={links.unstage}
+            onOpen={links.askQualities}
+            onPickFolder={(current) => backend.pickFolder(current)}
+            onDownload={download}
+            onClose={closeDialog}
+          />
         )}
-      </main>
-    </div>
+      </div>
+    </Problem>
   )
 }

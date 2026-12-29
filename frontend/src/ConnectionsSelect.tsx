@@ -21,7 +21,7 @@ export function ConnectionsSelect({ value, onChange, className }: Props) {
           Different numbers
         </option>
       )}
-      <option value={0}>Automatic connections</option>
+      <option value={0}>Automatic</option>
       {CHOICES.map((count) => (
         <option key={count} value={count}>
           {count === 1 ? '1 connection' : `${count} connections`}
