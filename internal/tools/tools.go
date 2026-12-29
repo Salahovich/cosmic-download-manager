@@ -40,6 +40,8 @@ type tool struct {
 	// file is the program inside the zip file, and keep tells what else to unpack.
 	file string
 	keep func(name string) bool
+	// check are arguments that make the program say its version and end.
+	check []string
 	// size is about how large the zip file is, until the server says.
 	size int64
 	// found is a program that is on the computer already, or "".
@@ -55,11 +57,11 @@ func fromGitHub(repository, zipped, sums string) (string, string) {
 func known() []tool {
 	everything := func(string) bool { return true }
 	nothing := func() string { return "" }
-	reader := tool{name: "yt-dlp", file: "yt-dlp.exe", keep: everything, size: 24 << 20, found: nothing}
+	reader := tool{name: "yt-dlp", file: "yt-dlp.exe", check: []string{"--version"}, keep: everything, size: 24 << 20, found: nothing}
 	reader.url, reader.sums = fromGitHub("yt-dlp/yt-dlp", "yt-dlp_win.zip", "SHA2-256SUMS")
-	scripts := tool{name: "deno", file: "deno.exe", keep: everything, size: 44 << 20, found: nothing}
+	scripts := tool{name: "deno", file: "deno.exe", check: []string{"--version"}, keep: everything, size: 44 << 20, found: nothing}
 	scripts.url, scripts.sums = fromGitHub("denoland/deno", "deno-x86_64-pc-windows-msvc.zip", "deno-x86_64-pc-windows-msvc.zip.sha256sum")
-	joiner := tool{name: "ffmpeg", size: 95 << 20, file: "ffmpeg-master-latest-win64-gpl-shared/bin/ffmpeg.exe", found: onPath("ffmpeg")}
+	joiner := tool{name: "ffmpeg", size: 95 << 20, check: []string{"-version"}, file: "ffmpeg-master-latest-win64-gpl-shared/bin/ffmpeg.exe", found: onPath("ffmpeg")}
 	joiner.url, joiner.sums = fromGitHub("yt-dlp/FFmpeg-Builds", "ffmpeg-master-latest-win64-gpl-shared.zip", "checksums.sha256")
 	joiner.keep = func(name string) bool {
 		return strings.HasSuffix(name, "/bin/ffmpeg.exe") || strings.HasSuffix(name, ".dll") || strings.HasSuffix(name, "/LICENSE.txt")
@@ -258,13 +260,18 @@ func explain(err error) string {
 	switch {
 	case errors.Is(err, errBroken):
 		return "A tool arrived damaged. Try again."
+	case errors.Is(err, errNoStart):
+		return "Windows did not let a video tool start. Look for a message from your virus scanner, then try again."
 	case errors.As(err, &write):
 		return "The video tools could not be saved. Check the free space on your drive, then try again."
 	}
 	return "Could not download the video tools from github.com. Check your internet connection, then try again."
 }
 
-var errBroken = errors.New("the file does not have the expected SHA-256")
+var (
+	errBroken  = errors.New("the file does not have the expected SHA-256")
+	errNoStart = errors.New("the program does not start")
+)
 
 func (t *Tools) install() error {
 	if err := os.MkdirAll(t.folder, 0o755); err != nil {
@@ -371,6 +378,16 @@ func (t *Tools) get(one tool, have installed) error {
 	if _, err := os.Stat(filepath.Join(folder, filepath.FromSlash(one.file))); err != nil {
 		os.RemoveAll(folder)
 		return errors.New(one.file + " is not in the zip file")
+	}
+	if one.check != nil {
+		// The first start is slow, because Windows looks at every new program. And
+		// one that does not start must not replace one that does.
+		ctx, cancel := context.WithTimeout(t.ctx, 2*time.Minute)
+		defer cancel()
+		if _, err := Run(ctx, filepath.Join(folder, filepath.FromSlash(one.file)), one.check...); err != nil {
+			os.RemoveAll(folder)
+			return errors.Join(errNoStart, err)
+		}
 	}
 	t.mu.Lock()
 	t.have[one.name] = installed{Folder: filepath.Base(folder), Hash: hash}

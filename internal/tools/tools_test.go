@@ -90,6 +90,7 @@ type release struct {
 	mu    sync.Mutex
 	files map[string][]byte
 	gets  atomic.Int32
+	check []string
 }
 
 func zipped(files map[string]string) []byte {
@@ -136,7 +137,7 @@ func (r *release) open(folder string) (*Tools, func()) {
 	everything := func(string) bool { return true }
 	nothing := func() string { return "" }
 	t := open(folder, fetch.NewClient(), func() { changed <- struct{}{} }, []tool{
-		{name: "yt-dlp", url: r.URL + "/yt-dlp.zip", sums: r.URL + "/yt-dlp.sums", file: "yt-dlp.exe", keep: everything, size: 10, found: nothing},
+		{name: "yt-dlp", url: r.URL + "/yt-dlp.zip", sums: r.URL + "/yt-dlp.sums", file: "yt-dlp.exe", keep: everything, size: 10, found: nothing, check: r.check},
 		{name: "ffmpeg", url: r.URL + "/ffmpeg.zip", sums: r.URL + "/ffmpeg.sums", file: "x/bin/ffmpeg.exe", found: nothing, size: 5,
 			keep: func(name string) bool { return strings.HasSuffix(name, ".exe") }},
 	})
@@ -216,7 +217,8 @@ func TestRefusesDamagedAndHostileFiles(t *testing.T) {
 		"escapes": {func(r *release) {
 			r.publish("yt-dlp", zipped(map[string]string{"yt-dlp.exe": "x", "../../evil.exe": "x"}))
 		}, "github.com"},
-		"empty": {func(r *release) { r.publish("yt-dlp", zipped(nil)) }, "github.com"},
+		"does not start": {func(r *release) { r.check = []string{"--version"} }, "virus scanner"},
+		"empty":          {func(r *release) { r.publish("yt-dlp", zipped(nil)) }, "github.com"},
 	} {
 		r := newRelease(t)
 		test.change(r)

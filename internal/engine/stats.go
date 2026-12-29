@@ -48,11 +48,19 @@ func (e *Engine) measure(now time.Time) {
 // count brings a download up to date and returns the bytes that are new.
 func (e *Engine) count(d *model.Download, j *job, passed float64) int64 {
 	progress := j.transfer.Progress()
+	if j.video != nil {
+		d.Step = j.video.Step()
+		if d.Step == model.Preparing && progress.Received == 0 {
+			// The page is not read yet. What is known from before still counts.
+			d.Seconds += passed
+			return 0
+		}
+	}
 	fresh := max(progress.Received-j.counted, 0)
 	j.counted = progress.Received
 	d.Received, d.Parts, d.Speed = progress.Received, progress.Parts, progress.Speed
 	if j.video != nil {
-		d.Step, d.Size = j.video.Step(), nil
+		d.Size = nil
 		if progress.Info.Size > 0 {
 			d.Size = new(progress.Info.Size)
 		}
