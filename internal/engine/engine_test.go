@@ -123,7 +123,7 @@ func (f *fixture) database() string {
 func (f *fixture) open() {
 	f.t.Helper()
 	f.ended = make(chan model.Download, 100)
-	e, err := Open(f.database(), f.folder, Events{Ended: func(d model.Download) { f.ended <- d }})
+	e, err := Open(f.database(), f.folder, filepath.Join(filepath.Dir(f.folder), "tools"), Events{Ended: func(d model.Download) { f.ended <- d }})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -426,7 +426,7 @@ func TestChangesAddUp(t *testing.T) {
 	last := int64(0)
 	done := make(chan bool, 10)
 	folder := t.TempDir()
-	e, err := Open(filepath.Join(folder, "x.db"), folder, Events{Changed: func(c Change) {
+	e, err := Open(filepath.Join(folder, "x.db"), folder, folder, Events{Changed: func(c Change) {
 		if c.Number != last+1 {
 			t.Errorf("change %d after %d", c.Number, last)
 		}
@@ -459,7 +459,7 @@ func TestChangesAddUp(t *testing.T) {
 func TestKill(t *testing.T) {
 	if folder := os.Getenv("COSMIC_TEST_CHILD"); folder != "" {
 		saveEvery = 200 * time.Millisecond
-		e, err := Open(filepath.Join(folder, "cosmic.db"), folder, Events{Ended: func(model.Download) { os.Exit(0) }})
+		e, err := Open(filepath.Join(folder, "cosmic.db"), folder, filepath.Join(folder, "tools"), Events{Ended: func(model.Download) { os.Exit(0) }})
 		if err != nil {
 			t.Fatal(err)
 		}

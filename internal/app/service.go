@@ -22,14 +22,15 @@ const HiddenFlag = "--hidden"
 // frontend/src/backend/engine.ts.
 type Service struct {
 	folder   string
+	tools    string
 	notifier *notifications.NotificationService
 	engine   *engine.Engine
 	hidden   atomic.Bool
 }
 
-// New keeps its data in the folder.
-func New(folder string, notifier *notifications.NotificationService) *Service {
-	return &Service{folder: folder, notifier: notifier}
+// New keeps its data in the folder, and the programs for video sites in tools.
+func New(folder, tools string, notifier *notifications.NotificationService) *Service {
+	return &Service{folder: folder, tools: tools, notifier: notifier}
 }
 
 // ServiceStartup is called by Wails before the window opens.
@@ -38,7 +39,7 @@ func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) er
 	if err != nil {
 		return err
 	}
-	s.engine, err = engine.Open(filepath.Join(s.folder, "cosmic.db"), downloads, engine.Events{Changed: s.changed, Ended: s.ended})
+	s.engine, err = engine.Open(filepath.Join(s.folder, "cosmic.db"), downloads, s.tools, engine.Events{Changed: s.changed, Ended: s.ended})
 	return err
 }
 
@@ -126,6 +127,8 @@ func (s *Service) UpdateSettings(changes map[string]json.RawMessage) error {
 	}
 	return s.engine.UpdateSettings(changes)
 }
+
+func (s *Service) InstallTools() { s.engine.InstallTools() }
 
 func startWithSystem(on bool) error {
 	autostart := application.Get().Autostart

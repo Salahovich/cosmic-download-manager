@@ -51,6 +51,12 @@ func (e *Engine) count(d *model.Download, j *job, passed float64) int64 {
 	fresh := max(progress.Received-j.counted, 0)
 	j.counted = progress.Received
 	d.Received, d.Parts, d.Speed = progress.Received, progress.Parts, progress.Speed
+	if j.video != nil {
+		d.Step, d.Size = j.video.Step(), nil
+		if progress.Info.Size > 0 {
+			d.Size = new(progress.Info.Size)
+		}
+	}
 	d.Seconds += passed
 	d.PeakSpeed = max(d.PeakSpeed, progress.Speed)
 	return fresh

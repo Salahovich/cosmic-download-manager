@@ -15,6 +15,7 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/disk"
 	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	"github.com/Salahovich/cosmic-download-manager/internal/video"
 )
 
 const inspectTime = 15 * time.Second
@@ -24,20 +25,30 @@ func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, erro
 	if err := checkLink(link); err != nil {
 		return model.LinkInfo{}, err
 	}
+	if video.IsPage(link) {
+		if !e.videos.Ready() {
+			return model.LinkInfo{URL: link, Name: model.NameFromLink(link), Kind: model.Video, Video: true, NeedsTools: true}, nil
+		}
+		return e.inspectVideo(ctx, link)
+	}
 	select {
 	case e.asking <- struct{}{}:
 		defer func() { <-e.asking }()
 	case <-ctx.Done():
 		return model.LinkInfo{}, ctx.Err()
 	}
+	asked := ctx
 	ctx, cancel := context.WithTimeout(ctx, inspectTime)
 	defer cancel()
 	info, err := e.client.Inspect(ctx, link)
 	if err != nil {
 		return model.LinkInfo{}, explain(err, link, 1)
 	}
-	if page := pageOf(link, info); page != nil {
-		return model.LinkInfo{}, page
+	// yt-dlp knows many more sites than the list of video.IsPage.
+	if info.ContentType == "text/html" && model.KindOf(model.NameFromLink(link)) == model.Other && e.videos.Ready() {
+		if found, err := e.inspectVideo(asked, link); err == nil {
+			return found, nil
+		}
 	}
 	name := disk.CleanName(info.Name)
 	result := model.LinkInfo{URL: link, Name: name, Kind: model.KindOf(name), Resumable: info.Resumable}
@@ -47,22 +58,12 @@ func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, erro
 	return result, nil
 }
 
-// Links to these sites open a page with a player, not the video itself.
-var players = strings.Fields(`youtube.com youtu.be x.com twitter.com instagram.com facebook.com fb.watch tiktok.com
-	vimeo.com dailymotion.com twitch.tv reddit.com soundcloud.com pinterest.com`)
-
-// pageOf stops the download of a web page that the person took for a video.
-func pageOf(link string, info fetch.Info) *model.Failure {
-	host := hostOf(link)
-	for _, player := range players {
-		if info.ContentType == "text/html" && (host == player || strings.HasSuffix(host, "."+player)) {
-			return &model.Failure{
-				Message: "This link opens a page on " + player + ", not a file.",
-				Advice:  "Cosmic cannot take videos out of pages yet.",
-			}
-		}
+func (e *Engine) inspectVideo(ctx context.Context, link string) (model.LinkInfo, error) {
+	info, err := e.videos.Inspect(ctx, link)
+	if err != nil {
+		return model.LinkInfo{}, explain(err, link, 1)
 	}
-	return nil
+	return info, nil
 }
 
 // explain turns an error into words for a person.

@@ -19,6 +19,8 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
 	"github.com/Salahovich/cosmic-download-manager/internal/store"
+	"github.com/Salahovich/cosmic-download-manager/internal/tools"
+	"github.com/Salahovich/cosmic-download-manager/internal/video"
 )
 
 const (
@@ -35,6 +37,7 @@ type State struct {
 	Number    int64            `json:"number"`
 	Downloads []model.Download `json:"downloads"`
 	Settings  model.Settings   `json:"settings"`
+	Tools     tools.Status     `json:"tools"`
 }
 
 // Change holds only what is new since the change with the number before.
@@ -43,6 +46,7 @@ type Change struct {
 	Downloads []model.Download `json:"downloads"`
 	Removed   []string         `json:"removed"`
 	Settings  *model.Settings  `json:"settings,omitempty"`
+	Tools     *tools.Status    `json:"tools,omitempty"`
 }
 
 // Events are called one after another, never at the same time.
@@ -54,6 +58,8 @@ type Events struct {
 
 type Engine struct {
 	client *fetch.Client
+	tools  *tools.Tools
+	videos *video.Reader
 	store  *store.Store
 	events Events
 	asking chan struct{}
@@ -79,13 +85,22 @@ type Engine struct {
 	changed         map[string]bool
 	removed         []string
 	settingsChanged bool
+	toolsChanged    bool
 	justEnded       []model.Download
 
 	meter meter
 }
 
 // Open loads the list and continues what was running when Cosmic closed.
-func Open(database, downloadsFolder string, events Events) (*Engine, error) {
+func Open(database, downloadsFolder, toolsFolder string, events Events) (*Engine, error) {
+	return open(database, downloadsFolder, events, func(client *fetch.Client, changed func()) *tools.Tools {
+		return tools.Open(toolsFolder, client, changed)
+	})
+}
+
+type toolbox func(client *fetch.Client, changed func()) *tools.Tools
+
+func open(database, downloadsFolder string, events Events, box toolbox) (*Engine, error) {
 	if err := os.MkdirAll(filepath.Dir(database), 0o755); err != nil {
 		return nil, err
 	}
@@ -105,6 +120,8 @@ func Open(database, downloadsFolder string, events Events) (*Engine, error) {
 		return nil, err
 	}
 	e.global = fetch.NewLimiter(e.settings.SpeedLimit)
+	e.tools = box(e.client, e.noteTools)
+	e.videos = video.NewReader(e.client, e.tools, func() string { return e.Settings().SignIn })
 	for _, d := range e.list {
 		if d.Status == model.Active {
 			d.Status = model.Queued
@@ -130,6 +147,7 @@ func (e *Engine) Close() error {
 	}
 	e.mu.Unlock()
 	e.running.Wait()
+	e.tools.Close()
 	close(e.quit)
 	<-e.ended
 	e.saveHour()
@@ -177,7 +195,7 @@ func (e *Engine) report() {
 	ended := e.justEnded
 	e.justEnded = nil
 	var change *Change
-	if len(e.changed) > 0 || len(e.removed) > 0 || e.settingsChanged {
+	if len(e.changed) > 0 || len(e.removed) > 0 || e.settingsChanged || e.toolsChanged {
 		e.number++
 		change = &Change{Number: e.number, Downloads: []model.Download{}, Removed: append([]string{}, e.removed...)}
 		for _, d := range e.list {
@@ -188,8 +206,11 @@ func (e *Engine) report() {
 		if e.settingsChanged {
 			change.Settings = new(e.settings)
 		}
+		if e.toolsChanged {
+			change.Tools = new(e.tools.Status())
+		}
 		clear(e.changed)
-		e.removed, e.settingsChanged = nil, false
+		e.removed, e.settingsChanged, e.toolsChanged = nil, false, false
 	}
 	e.mu.Unlock()
 	if change != nil && e.events.Changed != nil {
@@ -207,6 +228,17 @@ func (e *Engine) touch(d *model.Download) {
 	e.changed[d.ID] = true
 	e.nudge()
 }
+
+// noteTools has the status of the video tools reported soon.
+func (e *Engine) noteTools() {
+	e.mu.Lock()
+	e.toolsChanged = true
+	e.mu.Unlock()
+	e.nudge()
+}
+
+// InstallTools downloads what video sites need, or brings it up to date.
+func (e *Engine) InstallTools() { e.tools.Install() }
 
 func (e *Engine) nudge() {
 	select {
@@ -260,7 +292,7 @@ func (e *Engine) save(ids ...string) error {
 func (e *Engine) State() State {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	state := State{Number: e.number, Downloads: make([]model.Download, 0, len(e.list)), Settings: e.settings}
+	state := State{Number: e.number, Downloads: make([]model.Download, 0, len(e.list)), Settings: e.settings, Tools: e.tools.Status()}
 	for _, d := range e.list {
 		state.Downloads = append(state.Downloads, *d)
 	}
@@ -277,11 +309,20 @@ func (e *Engine) Add(entries []model.NewDownload) error {
 		if err := checkLink(entry.URL); err != nil {
 			return err
 		}
-		name := disk.CleanName(cmp.Or(strings.TrimSpace(entry.Name), model.NameFromLink(entry.URL)))
+		name := cmp.Or(strings.TrimSpace(entry.Name), model.NameFromLink(entry.URL))
+		quality := entry.Quality
+		if quality == "" && video.IsPage(entry.URL) {
+			quality = settings.VideoQuality
+		}
+		if quality != "" {
+			quality = video.CleanQuality(quality)
+			name = videoName(name, quality)
+		}
+		name = disk.CleanName(name)
 		d := &model.Download{
 			URL: entry.URL, Name: name, Kind: model.KindOf(name), Folder: cmp.Or(entry.Folder, settings.Folder),
 			Status: model.Queued, Parts: []model.Part{}, Connections: clampConnections(entry.Connections),
-			SpeedLimit: entry.SpeedLimit, Resumable: true, AddedAt: now + int64(index),
+			SpeedLimit: entry.SpeedLimit, Quality: quality, Resumable: true, AddedAt: now + int64(index),
 		}
 		if settings.SortByKind {
 			d.Folder = filepath.Join(d.Folder, d.Kind.Folder())
@@ -408,7 +449,11 @@ func removeUnfinished(path string) {
 	if !strings.HasSuffix(path, disk.Suffix) {
 		return
 	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+	remove := os.Remove
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		remove = video.Clean
+	}
+	if err := remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Println("could not remove an unfinished file:", err)
 	}
 }
@@ -420,6 +465,8 @@ type Changes struct {
 	URL         *string  `json:"url"`
 	Connections *int     `json:"connections"`
 	SpeedLimit  OwnLimit `json:"speedLimit"`
+	// Quality only applies to videos from pages.
+	Quality *string `json:"quality"`
 }
 
 // OwnLimit tells apart "not mentioned" and null, which means the global limit.
@@ -449,6 +496,13 @@ func (e *Engine) Edit(ids []string, changes Changes) error {
 		if changes.Name != nil {
 			d.Name = disk.CleanName(*changes.Name)
 			d.Kind = model.KindOf(d.Name)
+		}
+		if changes.Quality != nil && d.Quality != "" {
+			if quality := video.CleanQuality(*changes.Quality); quality != d.Quality {
+				d.Quality, d.Name = quality, disk.CleanName(videoName(d.Name, quality))
+				d.Kind = model.KindOf(d.Name)
+				e.restart(d)
+			}
 		}
 		if changes.Folder != nil {
 			d.Folder = *changes.Folder
@@ -488,11 +542,23 @@ func (e *Engine) Edit(ids []string, changes Changes) error {
 func (e *Engine) relink(d *model.Download, link string) {
 	d.URL = link
 	if d.ETag == "" && d.LastModified == "" {
-		d.Received, d.Parts, d.Resumable = 0, []model.Part{}, true
-		if j := e.jobs[d.ID]; j != nil {
-			j.startOver = true
-		}
+		e.restart(d)
+		return
 	}
+	e.again(d)
+}
+
+// restart throws away what a download received. Call it with the lock.
+func (e *Engine) restart(d *model.Download) {
+	d.Received, d.Parts, d.Resumable = 0, []model.Part{}, true
+	if j := e.jobs[d.ID]; j != nil {
+		j.startOver = true
+	}
+	e.again(d)
+}
+
+// again starts a running or failed download once more. Call it with the lock.
+func (e *Engine) again(d *model.Download) {
 	switch d.Status {
 	case model.Active, model.Failed:
 		e.stop(d, model.Queued)
