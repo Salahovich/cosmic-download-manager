@@ -1,3 +1,4 @@
+import { Globe } from 'lucide-react'
 import { useEffect, useReducer } from 'react'
 import { backend } from './backend'
 import { hostOf } from './links'
@@ -55,7 +56,7 @@ interface Props {
   quiet?: boolean
 }
 
-/** The logo of the website a link belongs to, or its first letter when there is no logo for it. */
+/** The logo of the website a link belongs to, or a globe when there is no logo for it. */
 export function SiteIcon({ url, size = 20, quiet = false }: Props) {
   const { id, name } = siteOf(url)
   const icon = useOwnIcon(url, !id, quiet)
@@ -79,8 +80,9 @@ export function SiteIcon({ url, size = 20, quiet = false }: Props) {
   }
   if (!id) {
     return (
-      <span className="site-letter" style={{ ...box, fontSize: size * 0.55 }} title={name} aria-hidden>
-        {letterOf(name)}
+      // While the website is asked, the globe holds back, so that it does not flash up before the logo.
+      <span className="site-none" data-asked={icon === '' || undefined} style={box} title={name} aria-hidden>
+        <Globe size={size} strokeWidth={size > 30 ? 1.4 : 2} />
       </span>
     )
   }
@@ -98,6 +100,3 @@ export function SiteIcon({ url, size = 20, quiet = false }: Props) {
     />
   )
 }
-
-/** The letter of the part people know: "e" for media.example.edu, not "m". */
-const letterOf = (host: string): string => (host.split('.').at(-2) ?? host).charAt(0).toUpperCase()

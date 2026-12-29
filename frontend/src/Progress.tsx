@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { Download } from './backend/types'
 import { progressOf } from './format'
+import { useBatches } from './useBatches'
 
 interface BarProps {
   label: string
@@ -11,6 +12,7 @@ interface BarProps {
 
 /** Fills from left to right. A light runs through it while something arrives. */
 export function Bar({ label, progress, active }: BarProps) {
+  const shown = useBatches(progress, active)
   return (
     <div
       className="bar"
@@ -18,8 +20,10 @@ export function Bar({ label, progress, active }: BarProps) {
       aria-label={label}
       aria-valuenow={progress === undefined ? undefined : Math.floor(progress * 100)}
       data-active={active || undefined}
+      data-quick={shown.quick || undefined}
+      data-full={progress === 1 || undefined}
       data-endless={(progress === undefined && active) || undefined}
-      style={{ '--progress': progress ?? 0 } as CSSProperties}
+      style={{ '--progress': shown.progress ?? 0 } as CSSProperties}
     >
       <span />
     </div>
@@ -45,6 +49,7 @@ export function Ring({ download, children }: { download: Download; children: Rea
   const progress = progressOf(download)
   const active = download.status === 'active'
   const part = (progress ?? 0) * 100
+  const shown = useBatches(progress, active)
   return (
     <div
       className="ring"
@@ -53,21 +58,15 @@ export function Ring({ download, children }: { download: Download; children: Rea
       aria-valuenow={progress === undefined ? undefined : Math.floor(part)}
       data-active={active || undefined}
       data-endless={(progress === undefined && active) || undefined}
+      data-quick={shown.quick || undefined}
       data-done={download.status === 'finished' || undefined}
-      style={{ '--part': part } as CSSProperties}
+      style={{ '--goal': (shown.progress ?? 0) * 100 } as CSSProperties}
     >
       <svg viewBox="0 0 100 100" aria-hidden>
         <circle className="ring-track" cx="50" cy="50" r={RADIUS} />
         {/* Nothing yet would still draw a dot. */}
         {(part > 0 || (progress === undefined && download.received > 0)) && (
-          <circle
-            className="ring-fill"
-            cx="50"
-            cy="50"
-            r={RADIUS}
-            pathLength={100}
-            strokeDasharray={progress === undefined ? '22 78' : `${part} 100`}
-          />
+          <circle className="ring-fill" cx="50" cy="50" r={RADIUS} pathLength={100} />
         )}
       </svg>
       {active && part > 0 && (

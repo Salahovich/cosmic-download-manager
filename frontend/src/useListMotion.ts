@@ -113,7 +113,9 @@ export function useListMotion(list: RefObject<HTMLElement | null>, order: string
         // Only the start is given, because some of these stay invisible, such as the ring of a finished file.
         for (const part of fresh)
           part.animate([{ opacity: 0, offset: 0 }], { ...ENTER, delay: 110, fill: 'backwards' })
-        for (const pseudoElement of ['::before', '::after'])
+        // The line below a group is there in both, so it stays.
+        const lined = !element.dataset.grouped && element.previousElementSibling?.matches(AROUND_GROUP)
+        for (const pseudoElement of lined ? ['::before'] : ['::before', '::after'])
           element.animate([{ opacity: 0, offset: 0 }], {
             ...ENTER,
             delay: 110,
@@ -272,6 +274,8 @@ function watch(element: HTMLElement, resized: () => void, scrolled: (top: number
     list?.removeEventListener('scroll', scroll)
   }
 }
+
+const AROUND_GROUP = '.group, [data-grouped]'
 
 /** What fades in around an icon that is there already. */
 const AROUND_ICON =

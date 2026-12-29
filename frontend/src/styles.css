@@ -40,6 +40,9 @@
   --shift: cubic-bezier(0.4, 0, 0.2, 1);
   /* Goes 3% and 6% too far before it settles. */
   --crisp: linear(0, 0.118, 0.353, 0.59, 0.779, 0.907, 0.982, 1.019, 1.031, 1.03, 1.023, 1.015, 1);
+  /* Slow, then a rush, then a soft end. */
+  --batch: 600ms cubic-bezier(0.75, 0, 0.4, 1);
+  --quick: 240ms cubic-bezier(0.3, 0.4, 0.4, 1);
   --settle: linear(0, 0.137, 0.407, 0.672, 0.872, 0.993, 1.05, 1.063, 1.054, 1.037, 1.02, 1.008, 1);
 
   font:
@@ -342,6 +345,10 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
   animation: small-in 260ms var(--out);
 }
 
+[data-first] .small-middle {
+  animation: none;
+}
+
 @keyframes small-in {
   from {
     opacity: 0;
@@ -349,8 +356,35 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
   }
 }
 
-.small-middle .progress {
-  margin: 0;
+.small-middle .bar {
+  height: 16px;
+  border-radius: 8px;
+}
+
+.small-middle .bar > span,
+.small-middle .bar::before {
+  border-radius: 8px;
+}
+
+.small-amount {
+  display: flex;
+  min-height: 24px;
+  align-items: baseline;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.small-amount strong {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.small-amount span {
+  margin-left: auto;
 }
 
 .small-problem {
@@ -382,10 +416,6 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
 .small-actions > p {
   flex: 1;
   min-width: 0;
-}
-
-.small-actions > .icon-button:first-child {
-  margin-left: -7px;
 }
 
 .small-space {
@@ -699,7 +729,7 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
   position: relative;
 }
 
-.hero > :is(.logo, .site-icon, .site-letter) {
+.hero > :is(.logo, .site-icon, .site-own, .site-none) {
   flex: none;
   margin: 0 3px;
 }
@@ -1197,6 +1227,14 @@ button.speed-note:hover {
   padding-top: 6px;
 }
 
+.cards > :is(.card, .group) + .group {
+  margin-top: -3px;
+}
+
+.cards > .group:has(+ .card:not([data-grouped])) {
+  margin-bottom: -3px;
+}
+
 .card {
   position: relative;
   border-radius: 18px;
@@ -1207,14 +1245,14 @@ button.speed-note:hover {
   grid-column-start: 1;
 }
 
-/* The line of the list, above a group and below the last file of one. */
-.cards > .card + .group::after,
-.cards > .card[data-grouped] + .card:not([data-grouped])::after {
+/* The lines of the list, in the same places: above a group, and above the files that follow one. */
+.cards > :is(.card, .group) + .group::after,
+.cards > :is(.group, [data-grouped]) + .card:not([data-grouped])::after {
   content: '';
   position: absolute;
-  top: -5px;
-  left: var(--inset);
-  width: calc(100cqw - 2 * var(--inset));
+  top: -3px;
+  left: 42px;
+  width: calc(100cqw - 42px - var(--inset));
   height: 1px;
   background: var(--border);
   pointer-events: none;
@@ -1265,7 +1303,7 @@ button.speed-note:hover {
 .ring .ring-fill {
   stroke: light-dark(#a6a6b0, #5a5a62);
   stroke-linecap: round;
-  /* No transition: it changes four times a second, so one would never end. */
+  stroke-dasharray: calc(var(--part) * 1px) 100px;
 }
 
 .ring[data-active] .ring-fill {
@@ -1278,28 +1316,36 @@ button.speed-note:hover {
 
 .ring[data-endless] .ring-fill {
   stroke: var(--endless);
+  stroke-dasharray: 22px 78px;
 }
 
 .ring[data-endless] > svg {
   animation: around 1.6s linear infinite;
 }
 
-/* Shows the light only where the ring is filled. */
+/*
+ * Shows the light only where the ring is filled. It reads the same moving
+ * number as the ring, and fades before both ends, so it never gets past them.
+ */
 .ring-light {
   position: absolute;
   inset: 0;
   border-radius: 50%;
   mask:
-    radial-gradient(closest-side, transparent 87%, #000 88% 96.5%, transparent 97.5%) intersect,
-    conic-gradient(from -6deg, #000 calc(var(--part) * 1% + 3.3%), transparent 0);
+    radial-gradient(closest-side, transparent 86.8%, #000 87.8% 96.2%, transparent 97.2%) intersect,
+    conic-gradient(
+      transparent,
+      #000 min(5%, var(--part) * 0.5%) max(var(--part) * 1% - 5%, var(--part) * 0.5%),
+      transparent calc(var(--part) * 1%)
+    );
 }
 
 .ring-light i {
   position: absolute;
   inset: 0;
-  background: conic-gradient(var(--glow) 34%);
-  /* Turning is work for the graphics card, while a moving gradient would be drawn again. */
-  animation: light-around 3s cubic-bezier(0.35, 0, 0.65, 1) infinite;
+  background: conic-gradient(var(--glow) 34%, transparent 0);
+  /* Always the same turn, whatever the progress is. */
+  animation: light-around 2.8s linear infinite;
 }
 
 /* The full ring opens up and is gone. */
@@ -1466,15 +1512,19 @@ button.speed-note:hover {
   object-fit: contain;
 }
 
-.site-letter {
-  display: grid;
+/* Like in a browser, for a website without an icon. */
+.site-none {
+  display: block;
   flex: none;
-  place-items: center;
-  border-radius: 28%;
-  background: var(--control);
-  color: var(--text);
-  font-weight: 650;
-  line-height: 1;
+  color: var(--muted);
+}
+
+.site-none:not([data-asked]) {
+  animation: appear 200ms 500ms backwards;
+}
+
+.site-none svg {
+  display: block;
 }
 
 /* Selection */
@@ -1637,14 +1687,16 @@ button.speed-note:hover {
   border-radius: 5px;
   background: light-dark(#a6a6b0, #5a5a62);
   translate: calc((var(--progress) - 1) * 100%);
-  transition: background-color 700ms;
+  transition:
+    translate 300ms var(--out),
+    background-color 700ms;
 }
 
 .bar[data-active] > span {
   background-color: var(--accent);
-  /* As long as the time between two updates, so it glides from one to the next. */
+  /* As long as a batch in useBatches.ts. */
   transition:
-    translate 260ms linear,
+    translate var(--batch),
     background-color 700ms;
 }
 
@@ -1652,7 +1704,23 @@ button.speed-note:hover {
   background: var(--failed);
 }
 
-/* A wide, soft light drifts from the start to the front, and rests a moment. */
+/* The start, and catching up. */
+.bar[data-active][data-quick] > span {
+  transition:
+    translate var(--quick),
+    background-color 700ms;
+}
+
+/* The last stretch, before what is finished takes its place. */
+.bar[data-active][data-full] > span {
+  transition-duration: 480ms, 700ms;
+  transition-timing-function: var(--shift), ease;
+}
+
+/*
+ * A wide, soft light drifts over the bar, and the front of the bar cuts it off.
+ * Its way does not depend on the progress, so a batch cannot make it jump.
+ */
 .bar[data-active] > span::after {
   content: '';
   position: absolute;
@@ -1696,9 +1764,16 @@ button.speed-note:hover {
   display: none;
 }
 
+/* Known as a number, it can move. Not inherited, because then all that is in a ring would be styled again for each frame. */
+@property --part {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 @keyframes light {
   from {
-    translate: calc(var(--progress) * -1 * 100cqw);
+    translate: -100cqw;
   }
   80%,
   to {
@@ -1713,12 +1788,8 @@ button.speed-note:hover {
 }
 
 @keyframes light-around {
-  from {
-    transform: rotate(-123deg);
-  }
-  80%,
   to {
-    transform: rotate(calc(var(--part) * 3.6deg));
+    transform: rotate(1turn);
   }
 }
 
@@ -1997,6 +2068,15 @@ button.speed-note:hover {
   opacity: 0.45;
 }
 
+.button-red {
+  color: var(--danger);
+}
+
+.button-red:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--danger-wash);
+}
+
 .button-quiet {
   border-color: transparent;
   border-radius: 12px;
@@ -2077,6 +2157,21 @@ button.speed-note:hover {
 
 .ring {
   transition: scale 160ms var(--out);
+}
+
+/* Both start at the same moment, so they are always at the same place. */
+.ring-fill,
+.ring-light {
+  --part: var(--goal);
+  transition: --part 300ms var(--out);
+}
+
+.ring[data-active] :is(.ring-fill, .ring-light) {
+  transition: --part var(--batch);
+}
+
+.ring[data-active][data-quick] :is(.ring-fill, .ring-light) {
+  transition: --part var(--quick);
 }
 
 .pop {
@@ -3899,6 +3994,11 @@ kbd {
   .bar[data-active] > span::after,
   .ring-light {
     display: none;
+  }
+
+  .ring :is(.ring-fill, .ring-light),
+  .bar > span {
+    transition: none;
   }
 
   .empty-art .file-icon {
