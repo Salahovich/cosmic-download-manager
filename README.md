@@ -18,8 +18,8 @@ selected and grouped later. Websites show their own icon. The headings of the li
 sidebar to its icons.
 
 Downloads can also wait. The clock in the new download window, or Snooze in the menu of a download, starts it at a
-time you choose, such as at night. The list icon next to the clock queues downloads, so that they run one after
-another when nothing else does. Cosmic has to be running then, in the tray is enough.
+time you choose, such as at night. The list icon next to the clock queues several downloads, so that they run one
+after another when nothing else does. Cosmic has to be running then, in the tray is enough.
 
 ![The same downloads as icons, with their progress around them](docs/icons.png)
 

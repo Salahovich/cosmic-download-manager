@@ -276,7 +276,9 @@ one link from a browser without opening the rest of Cosmic. It has three states 
 3. Finished, or failed. The window comes back on top, also when it was closed or minimised, but it does not take the
    keyboard. It replaces the notification.
 
-It follows only its own download (event `small`), never the whole list. Open in Cosmic moves on to the main window.
+It follows only its own download (event `small`), never the whole list. The calendar to snooze fits in it too. The
+button to open Cosmic moves on to the main window (event `reveal`), which opens the section and the group that the
+download is in, scrolls to it and lights it up for a moment.
 That also happens by itself when there is more than one file to choose from, or when the video tools are missing. At
 most 8 are open at once. In Settings, Browsers it can be turned off, and then links open the main window.
 
