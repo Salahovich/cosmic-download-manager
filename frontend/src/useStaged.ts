@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { backend } from './backend'
+import type { BrowserLink } from './backend/types'
 import { nameFromLink } from './links'
 import { answer, type StagedLink, stagedLink } from './staged'
 
@@ -34,14 +35,18 @@ export function useStaged(has: (url: string) => boolean) {
   )
 
   const stage = useCallback(
-    (urls: string[]) => {
+    (links: (string | BrowserLink)[]) => {
+      const given = new Map(
+        links.map((link) => (typeof link === 'string' ? [link, ''] : [link.url, link.name])),
+      )
+      const urls = [...given.keys()]
       const known = new Set(latest.current.staged.map((link) => link.url))
       const fresh = urls.filter((url) => !known.has(url))
       setStaged((all) => [
         ...all,
         ...fresh
           .filter((url) => !all.some((link) => link.url === url))
-          .map((url) => stagedLink(url, nameFromLink(url))),
+          .map((url) => stagedLink(url, nameFromLink(url), given.get(url))),
       ])
       fresh.forEach(ask)
     },

@@ -155,6 +155,8 @@ export interface Settings {
   closedSections: string
   startWithSystem: boolean
   offerCopiedLinks: boolean
+  /** Opens the window for each link from a browser. Otherwise files start at once. */
+  askBrowserLinks: boolean
   notifyWhenFinished: boolean
   notifyWhenFailed: boolean
   /** Chosen for videos until the person picks another one. */
@@ -236,6 +238,29 @@ export interface Stats {
   sites: (GroupStats & { url: string })[]
 }
 
+/** A link that the browser extension sent. The name is empty unless the browser knew it. */
+export interface BrowserLink {
+  url: string
+  name: string
+}
+
+/** A browser on this computer. */
+export interface Browser {
+  id: string
+  name: string
+  /** A data address, or empty. */
+  icon: string
+  installed: boolean
+  /** True once the browser may talk to Cosmic. */
+  setUp: boolean
+  /** When the extension last spoke. 0 means never. */
+  seen: number
+  /** The address where the browser lists its extensions. */
+  page: string
+  /** The folder or file to load there. */
+  extension: string
+}
+
 export interface Backend {
   /** True while downloads are made up and nothing reaches the disk. */
   simulated: boolean
@@ -274,6 +299,16 @@ export interface Backend {
   /** Starts to download the video tools, or the newest yt-dlp. */
   installTools(): Promise<void>
   updateSettings(changes: Partial<Settings>): Promise<void>
+  /** Calls back with links from the browser extension. Returns a function that stops it. */
+  onLinks(listener: (links: BrowserLink[]) => void): () => void
+  browsers(): Promise<Browser[]>
+  /** Calls back when a browser has spoken. Returns a function that stops it. */
+  onBrowsers(listener: () => void): () => void
+  /** Writes the extension to disk and lets the browser talk to Cosmic. */
+  setUpBrowser(id: string): Promise<void>
+  disconnectBrowser(id: string): Promise<void>
+  /** Shows the extension in the file manager. */
+  showExtension(id: string): Promise<void>
   /** Statistics for the last days, today included. */
   getStats(days: number): Promise<Stats>
   clearStats(): Promise<void>

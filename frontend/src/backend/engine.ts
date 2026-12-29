@@ -4,6 +4,8 @@ import { summarise } from './stats'
 import type {
   AppState,
   Backend,
+  Browser,
+  BrowserLink,
   DownloadChanges,
   FileRecord,
   Group,
@@ -117,6 +119,36 @@ export class GoEngine implements Backend {
 
   updateSettings(changes: Partial<Settings>): Promise<void> {
     return this.act('UpdateSettings', changes)
+  }
+
+  onLinks(listener: (links: BrowserLink[]) => void): () => void {
+    const take = async (): Promise<void> => {
+      const links = await call<BrowserLink[]>('TakeLinks')
+      if (links.length) listener(links)
+    }
+    // Some can be older than this page, when a browser has started Cosmic.
+    void take()
+    return Events.On('links', () => void take())
+  }
+
+  browsers(): Promise<Browser[]> {
+    return call('Browsers')
+  }
+
+  onBrowsers(listener: () => void): () => void {
+    return Events.On('browsers', listener)
+  }
+
+  setUpBrowser(id: string): Promise<void> {
+    return call('SetUpBrowser', id)
+  }
+
+  disconnectBrowser(id: string): Promise<void> {
+    return call('DisconnectBrowser', id)
+  }
+
+  showExtension(id: string): Promise<void> {
+    return call('ShowExtension', id)
   }
 
   /** Twice the days, to compare with the time before. */

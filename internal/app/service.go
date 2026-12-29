@@ -4,10 +4,13 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 
+	"github.com/Salahovich/cosmic-download-manager/internal/browser"
 	"github.com/Salahovich/cosmic-download-manager/internal/disk"
 	"github.com/Salahovich/cosmic-download-manager/internal/engine"
 	"github.com/Salahovich/cosmic-download-manager/internal/icons"
@@ -28,12 +31,18 @@ type Service struct {
 	engine   *engine.Engine
 	icons    *icons.Store
 	hidden   atomic.Bool
+
+	bridge   *browser.Bridge
+	listener io.Closer
+	mu       sync.Mutex
+	// links came from browsers and wait for the window.
+	links []BrowserLink
 }
 
 // New keeps its data in the folder. What can be fetched again goes into cache:
 // the programs for video sites, and the icons of websites.
-func New(folder, cache string, notifier *notifications.NotificationService) *Service {
-	return &Service{folder: folder, cache: cache, notifier: notifier, icons: icons.New(filepath.Join(cache, "icons"))}
+func New(folder, cache string, notifier *notifications.NotificationService, bridge *browser.Bridge) *Service {
+	return &Service{folder: folder, cache: cache, notifier: notifier, bridge: bridge, icons: icons.New(filepath.Join(cache, "icons"))}
 }
 
 // ServiceStartup is called by Wails before the window opens.
@@ -47,7 +56,12 @@ func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) er
 }
 
 // ServiceShutdown is called by Wails when the app quits.
-func (s *Service) ServiceShutdown() error { return s.engine.Close() }
+func (s *Service) ServiceShutdown() error {
+	if s.listener != nil {
+		_ = s.listener.Close()
+	}
+	return s.engine.Close()
+}
 
 // changed tells the window what is new. A hidden window does not need to know.
 func (s *Service) changed(change engine.Change) {

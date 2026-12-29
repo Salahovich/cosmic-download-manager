@@ -16,7 +16,7 @@ export interface Options {
 export interface StagedLink {
   url: string
   name: string
-  /** True once the person typed a name, so the server's answer must not replace it. */
+  /** True once the person or the browser gave a name, so the server's answer must not replace it. */
   renamed: boolean
   /** Whether it is downloaded with the others. */
   chosen: boolean
@@ -30,10 +30,11 @@ export interface StagedLink {
   problem?: string
 }
 
-export const stagedLink = (url: string, name: string): StagedLink => ({
+/** A browser knows the name that it would have used, and the server may tell Cosmic another one. */
+export const stagedLink = (url: string, name: string, given = ''): StagedLink => ({
   url,
-  name,
-  renamed: false,
+  name: given || name,
+  renamed: Boolean(given),
   chosen: true,
   own: {},
 })

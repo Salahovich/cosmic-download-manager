@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Cosmic Download Manager",
+  "short_name": "Cosmic",
+  "version": "1.0.0",
+  "description": "Sends downloads, videos and links to Cosmic on this computer.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyoEisL40Hlnf4sw7M68Q83H17QjIxhZJjpsfzlvILLCm2rfg8o1Xl6GNIKsCsUE5vPebZ0K0uYABZpgCVTmXR7qEQR5eXZIAT4gm4hYXOEtoNHvKFl0XpW40CWmANoryiYHQrNWGnFjVQjt36ww/RDNIiY+CuVsLvJM7N9LsXiazXC7kU7fJmIAXmz+zkJdD3+2TyeGJo/t7UvcMI9klIMxE05AjNUceqcUGmg7wygh0mN9uMXrB6xD+CKbptE3oj+sNyo2iJmaCcI/mdnHFCfEHGnwKOzB2t4Ck5MvBx0iGGl3XTZFmVdAEeUpcnL0dDPr4H/Aflbg/NwxGoJpU/wIDAQAB",
+  "minimum_chrome_version": "123",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    },
+    "default_title": "Cosmic"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "downloads",
+    "contextMenus",
+    "cookies",
+    "nativeMessaging",
+    "storage",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ]
+}

@@ -56,3 +56,8 @@ test('shows a video as the file it will become', () => {
   expect(fileOf(link!, '1080')).toEqual({ name: 'Episode 1.5.mp4', kind: 'video' })
   expect(fileOf(link!, 'audio')).toEqual({ name: 'Episode 1.5.m4a', kind: 'audio' })
 })
+
+test('keeps the name a browser gave', () => {
+  const link = stagedLink('a', 'download.php', 'Report.pdf')
+  expect(answer([link], 'a', info('a', { name: 'x.bin' }))[0]!.name).toBe('Report.pdf')
+})

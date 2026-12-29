@@ -10,10 +10,14 @@ import (
 	"slices"
 
 	"github.com/Salahovich/cosmic-download-manager/internal/app"
+	"github.com/Salahovich/cosmic-download-manager/internal/browser"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
+
+// id is the name of Cosmic for other programs.
+const id = "com.salahovich.cosmic"
 
 //go:embed all:frontend/dist
 var assets embed.FS
@@ -22,17 +26,25 @@ var assets embed.FS
 var trayIcon []byte
 
 func main() {
-	settings, err := os.UserConfigDir()
-	if err != nil {
-		log.Fatal(err)
-	}
 	// Unlike the settings, what is in here is not worth a backup.
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		log.Fatal(err)
 	}
+	folder := filepath.Join(cache, "Cosmic")
+	bridge := browser.New(filepath.Join(folder, "browser"), id)
+	if browser.StartedByBrowser(os.Args[1:]) {
+		if err := bridge.Pass(os.Stdin, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	settings, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal(err)
+	}
 	notifier := notifications.New()
-	service := app.New(filepath.Join(settings, "Cosmic"), filepath.Join(cache, "Cosmic"), notifier)
+	service := app.New(filepath.Join(settings, "Cosmic"), folder, notifier, bridge)
 
 	var window *application.WebviewWindow
 	show := func() {
@@ -53,9 +65,11 @@ func main() {
 		},
 		Services: []application.Service{application.NewService(notifier), application.NewService(service)},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: "com.salahovich.cosmic",
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
-				show()
+			UniqueID: id,
+			OnSecondInstanceLaunch: func(second application.SecondInstanceData) {
+				if !slices.Contains(second.Args, app.HiddenFlag) {
+					show()
+				}
 			},
 		},
 	})
@@ -74,6 +88,9 @@ func main() {
 		BackgroundColour: application.NewRGB(10, 10, 10),
 		URL:              "/",
 		Hidden:           hidden,
+	})
+	cosmic.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		app.ListenToBrowsers(service, show)
 	})
 	notifier.OnNotificationResponse(func(notifications.NotificationResult) { show() })
 

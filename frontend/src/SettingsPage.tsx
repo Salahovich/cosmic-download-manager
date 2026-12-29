@@ -6,6 +6,7 @@ import {
   Gauge,
   History,
   Info,
+  Globe,
   type LucideIcon,
   Palette,
   SlidersHorizontal,
@@ -14,6 +15,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { AppState, Density, Download, Layout, Settings, Theme, ToolsStatus } from './backend/types'
+import { BrowsersSection } from './BrowsersSection'
 import { ConnectionsSelect } from './ConnectionsSelect'
 import { Dialog } from './Dialog'
 import { FileIcon } from './FileIcon'
@@ -33,6 +35,7 @@ export type Section =
   | 'general'
   | 'appearance'
   | 'downloads'
+  | 'browsers'
   | 'videos'
   | 'speed'
   | 'files'
@@ -44,6 +47,7 @@ const SECTIONS: Record<Section, { name: string; icon: LucideIcon }> = {
   general: { name: 'General', icon: SlidersHorizontal },
   appearance: { name: 'Appearance', icon: Palette },
   downloads: { name: 'Downloads', icon: DownloadIcon },
+  browsers: { name: 'Browsers', icon: Globe },
   videos: { name: 'Video sites', icon: Clapperboard },
   speed: { name: 'Speed limits', icon: Gauge },
   files: { name: 'Files', icon: Folder },
@@ -59,7 +63,7 @@ interface PageProps {
   run: Run
 }
 
-interface SectionProps {
+export interface SectionProps {
   settings: Settings
   tools: ToolsStatus
   downloads: Download[]
@@ -113,6 +117,7 @@ const CONTENT: Record<Section, (props: SectionProps) => ReactNode> = {
   general: GeneralSection,
   appearance: AppearanceSection,
   downloads: DownloadsSection,
+  browsers: BrowsersSection,
   videos: VideosSection,
   speed: SpeedSection,
   files: FilesSection,
@@ -121,7 +126,15 @@ const CONTENT: Record<Section, (props: SectionProps) => ReactNode> = {
   about: AboutSection,
 }
 
-function Setting({ title, note, children }: { title: string; note?: ReactNode; children?: ReactNode }) {
+export function Setting({
+  title,
+  note,
+  children,
+}: {
+  title: string
+  note?: ReactNode
+  children?: ReactNode
+}) {
   return (
     <div className="setting">
       <div>
@@ -133,7 +146,7 @@ function Setting({ title, note, children }: { title: string; note?: ReactNode; c
   )
 }
 
-function Switch(props: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function Switch(props: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <input
       type="checkbox"

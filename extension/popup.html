@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cosmic</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <header>
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <path class="slow" d="M11.48 1.52L2.35 7.08A2.6 2.6 0 1 0 5.92 10.65Z" />
+        <path class="fast" d="M21.64 2.36L5.96 12.25A4.2 4.2 0 1 0 11.75 18.04Z" />
+        <path class="even" d="M23.78 11.62L14.65 17.18A2.6 2.6 0 1 0 18.22 20.75Z" />
+      </svg>
+      <h1>Cosmic</h1>
+      <p id="status" role="status">Connecting</p>
+    </header>
+
+    <section id="setup" hidden>
+      <h2>One step is missing</h2>
+      <p>Open Cosmic on this computer, go to Settings, Browsers, and press Set up.</p>
+    </section>
+
+    <section id="actions" class="actions">
+      <button id="page" class="action">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>
+        <span><b>Download this page</b><small>For a page with a video, or a file</small></span>
+      </button>
+      <button id="files" class="action">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg>
+        <span><b>Files on this page</b><small id="count">Looking for links</small></span>
+      </button>
+    </section>
+
+    <section class="settings">
+      <label>
+        <span>Catch downloads<small>Cosmic takes over from the browser</small></span>
+        <input id="catching" type="checkbox" role="switch" />
+      </label>
+      <label id="siteRow">
+        <span>Also on <b id="site"></b></span>
+        <input id="here" type="checkbox" role="switch" />
+      </label>
+      <div class="sizes">
+        <span id="sizeLabel">From this size on</span>
+        <div role="radiogroup" aria-labelledby="sizeLabel" id="sizes"></div>
+      </div>
+    </section>
+
+    <p id="problem" role="alert" hidden></p>
+    <footer><button id="open" class="button">Open Cosmic</button></footer>
+  </body>
+</html>

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { backend } from './backend'
-import type { AppState, NewDownload } from './backend/types'
+import type { AppState, BrowserLink, NewDownload } from './backend/types'
 import { AddDialog } from './AddDialog'
 import { type Arrangement, DownloadsPage, PLAIN } from './DownloadsPage'
 import { Hero } from './Hero'
+import { holdKeys } from './holdKeys'
 import { findLinks, kindOf, nameFromLink } from './links'
 import { type Section, SettingsPage } from './SettingsPage'
 import { Sidebar } from './Sidebar'
@@ -42,7 +43,7 @@ export function App() {
   /** The downloads that were just added, for their entrance. */
   const [fresh, setFresh] = useState(NOTHING)
   /** Links that came while the dialog was closing. They open it again. */
-  const late = useRef<string[]>([])
+  const late = useRef<(string | BrowserLink)[]>([])
   const [dropping, setDropping] = useState(false)
   const links = useStaged((url) => state?.downloads.some((download) => download.url === url) ?? false)
   const { staged, stage, askAgain, clear } = links
@@ -90,7 +91,7 @@ export function App() {
   )
 
   const receive = useCallback(
-    (links: string[]) => {
+    (links: (string | BrowserLink)[]) => {
       if (document.querySelector('.add[data-closing]')) {
         late.current.push(...links)
         return
@@ -100,6 +101,18 @@ export function App() {
     },
     [stage],
   )
+
+  // The dialog cannot be on top of another one that waits for an answer.
+  const here = state !== undefined
+  useEffect(() => {
+    if (!here) return
+    return backend.onLinks((links) => {
+      const other = document.querySelector<HTMLDialogElement>('dialog:not(.add):not([data-closing])')
+      other?.dispatchEvent(new Event('cancel', { cancelable: true }))
+      holdKeys()
+      receive(links)
+    })
+  }, [here, receive])
 
   const narrow = state?.settings.narrowSidebar ?? false
   const sidebar = useMemo(

@@ -7,6 +7,8 @@ import { startOfHour, summarise } from './stats'
 import type {
   AppState,
   Backend,
+  Browser,
+  BrowserLink,
   Download,
   DownloadChanges,
   FileRecord,
@@ -47,11 +49,24 @@ const DEFAULTS: Settings = {
   closedSections: '',
   startWithSystem: false,
   offerCopiedLinks: true,
+  askBrowserLinks: true,
   notifyWhenFinished: true,
   notifyWhenFailed: true,
   videoQuality: '1080',
   signIn: '',
 }
+
+const EXTENSION = 'C:\\Users\\You\\AppData\\Local\\Cosmic\\browser\\'
+const browser = (id: string, name: string, page: string, folder: string): Browser => ({
+  id,
+  name,
+  icon: '',
+  installed: true,
+  setUp: false,
+  seen: 0,
+  page,
+  extension: EXTENSION + folder,
+})
 
 const TOOLS: ToolsStatus = { ready: false, installing: false, received: 0, size: 163 * MB }
 const VIDEO_SITES = new Set(
@@ -218,6 +233,12 @@ export class Simulator implements Backend {
   private state: AppState
   private inspected = new Map<string, LinkInfo>()
   private listeners = new Set<(state: AppState) => void>()
+  private found = [
+    browser('chrome', 'Google Chrome', 'chrome://extensions', 'chromium'),
+    browser('edge', 'Microsoft Edge', 'edge://extensions', 'chromium'),
+    browser('firefox', 'Firefox', 'about:debugging#/runtime/this-firefox', 'firefox\\manifest.json'),
+  ]
+  private browserListeners = new Set<() => void>()
   private files: FileRecord[]
   private hours: HourRecord[]
 
@@ -412,6 +433,40 @@ export class Simulator implements Backend {
 
   async updateSettings(changes: Partial<Settings>): Promise<void> {
     this.publish({ settings: { ...this.state.settings, ...changes } })
+  }
+
+  /** The page itself can play the extension: dispatchEvent(new CustomEvent('links', { detail: [{ url, name }] })). */
+  onLinks(listener: (links: BrowserLink[]) => void): () => void {
+    const receive = (event: Event): void => listener((event as CustomEvent<BrowserLink[]>).detail)
+    window.addEventListener('links', receive)
+    return () => window.removeEventListener('links', receive)
+  }
+
+  async browsers(): Promise<Browser[]> {
+    return this.found
+  }
+
+  onBrowsers(listener: () => void): () => void {
+    this.browserListeners.add(listener)
+    return () => this.browserListeners.delete(listener)
+  }
+
+  async setUpBrowser(id: string): Promise<void> {
+    this.changeBrowser(id, { setUp: true })
+    setTimeout(() => this.changeBrowser(id, { seen: Date.now() }), 6000)
+  }
+
+  async disconnectBrowser(id: string): Promise<void> {
+    this.changeBrowser(id, { setUp: false, seen: 0 })
+  }
+
+  async showExtension(): Promise<void> {
+    throw new Error('This is a preview, so there is no folder to show yet.')
+  }
+
+  private changeBrowser(id: string, changes: Partial<Browser>): void {
+    this.found = this.found.map((one) => (one.id === id ? { ...one, ...changes } : one))
+    for (const listener of this.browserListeners) listener()
   }
 
   async getStats(days: number): Promise<Stats> {
