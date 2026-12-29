@@ -33,7 +33,7 @@ import { qualitiesOf } from './quality'
 import { Shut } from './Shut'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
-import { SnoozePicker } from './SnoozePicker'
+import { SnoozePanel } from './SnoozePicker'
 import {
   fileOf,
   isUsable,
@@ -498,7 +498,7 @@ export function AddDialog(props: Props) {
                     trigger={<AlarmClock size={17} />}
                   >
                     {(close) => (
-                      <SnoozePicker
+                      <SnoozePanel
                         value={startAt}
                         onPick={(at) => {
                           setStartAt(at)

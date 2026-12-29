@@ -851,6 +851,22 @@ button.speed-note:hover {
   min-width: 0;
 }
 
+/* Without a bar beneath, the two lines need a little more air. */
+.row[data-status='finished'] .row-title {
+  gap: 4px;
+}
+
+[data-density='compact'] .row[data-status='finished'] .row-title {
+  gap: 1px;
+}
+
+.row-state svg {
+  display: inline;
+  margin-right: 5px;
+  vertical-align: -2px;
+  color: var(--accent-text);
+}
+
 .row-name,
 .row-site > span:last-child {
   overflow: hidden;
@@ -2218,7 +2234,7 @@ button.speed-note:hover {
   width: 320px;
   max-height: calc(100vh - 110px);
   overflow-y: auto;
-  padding: 10px 14px 14px;
+  padding: 12px 14px;
   transform-origin: center left;
   white-space: normal;
 }
@@ -2228,50 +2244,169 @@ button.speed-note:hover {
 }
 
 .snooze-times button {
-  justify-content: space-between;
   padding: 0 8px;
 }
 
-.snooze-times span {
+.snooze-times svg {
+  color: var(--muted);
+}
+
+.snooze-times :is(span, svg:last-child) {
+  margin-left: auto;
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
-.snooze-picker h3 {
-  margin: 10px 0 6px;
+.snooze-times hr {
+  margin: 5px 8px;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.snooze-picker {
+  display: grid;
+  gap: 10px;
+  animation: open 200ms var(--out);
+}
+
+/* So that the ring around what has the focus is not cut off while the panel grows. */
+.snooze-panel {
+  overflow: clip;
+  overflow-clip-margin: 10px;
+}
+
+.calendar {
+  display: grid;
+  gap: 4px;
+}
+
+.calendar header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.calendar h3 {
+  flex: 1;
+  padding-left: 4px;
+  font-weight: 600;
+}
+
+.calendar .icon-button:disabled {
+  opacity: 0.35;
+}
+
+.calendar-week,
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+}
+
+.calendar-week {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
+}
+
+.calendar-days {
+  row-gap: 1px;
+  animation: calendar 160ms ease-out;
+}
+
+@keyframes calendar {
+  from {
+    opacity: 0;
+  }
+}
+
+.calendar-days button {
+  position: relative;
+  justify-self: center;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border-radius: 9px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transition:
+    background-color 100ms,
+    color 100ms;
+}
+
+.calendar-days button:hover:not(:disabled) {
+  background: var(--selected);
+}
+
+.calendar-days [data-outside] {
+  color: var(--muted);
+}
+
+.calendar-days button:disabled {
+  color: var(--muted);
+  opacity: 0.45;
+}
+
+/* A dot marks today. */
+.calendar-days [aria-current]::after {
+  position: absolute;
+  bottom: 3px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent-text);
+  content: '';
+}
+
+.calendar-days button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.calendar-days [aria-pressed='true']::after {
+  background: #fff;
 }
 
 .snooze-own {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 104px auto;
+  display: flex;
   gap: 8px;
-  margin-bottom: 8px;
 }
 
-.snooze-own .select {
-  width: 100%;
-}
-
-.snooze-own input {
-  width: 100%;
+.snooze-clock {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
   height: 34px;
-  padding: 0 10px;
+  padding: 0 3px;
   border: 1px solid var(--control);
   border-radius: 10px;
   background: var(--background);
-  font-variant-numeric: tabular-nums;
 }
 
-.snooze-own input[aria-invalid] {
+.snooze-clock[data-problem] {
   border-color: var(--danger);
 }
 
-/* The menus of the app are the only ones here. */
-.snooze-own input::-webkit-calendar-picker-indicator {
+.snooze-clock input {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.snooze-clock .icon-button:disabled {
+  opacity: 0.35;
+}
+
+/* The calendar above it is the only one here. */
+.snooze-clock input::-webkit-calendar-picker-indicator {
   display: none;
+}
+
+.dialog-snooze {
+  width: 362px;
 }
 
 /* Dialogs */
@@ -3466,6 +3601,8 @@ kbd {
   .speed,
   .empty,
   .empty *,
+  .snooze-picker,
+  .calendar-days,
   .toolbar > *,
   .settings-column,
   .stats,

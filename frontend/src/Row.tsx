@@ -1,4 +1,4 @@
-import { Gauge, HardDrive, MonitorPlay, Timer, Zap } from 'lucide-react'
+import { AlarmClock, Gauge, HardDrive, ListOrdered, MonitorPlay, Timer, Zap } from 'lucide-react'
 import { type CSSProperties, memo, type MouseEvent, useCallback, useRef, useState } from 'react'
 import { type ItemProps, MainAction, MoreActions } from './actions'
 import type { Download } from './backend/types'
@@ -37,6 +37,21 @@ export function stateOf(download: Download): string {
     case 'finished':
       return formatDateTime(download.finishedAt ?? download.addedAt)
   }
+}
+
+/** The state, with an icon while it waits for a time or for its turn. */
+export function StateLabel({ download }: { download: Download }) {
+  const Icon = isSnoozed(download)
+    ? AlarmClock
+    : download.status === 'queued' && download.oneByOne
+      ? ListOrdered
+      : undefined
+  return (
+    <span className="row-state">
+      {Icon && <Icon size={14} aria-hidden />}
+      {stateOf(download)}
+    </span>
+  )
 }
 
 export const arrivalStyle = (arrival: number | undefined): CSSProperties | undefined =>
@@ -127,7 +142,7 @@ export const Row = memo(function Row(props: ItemProps) {
             </span>
           </span>
           <span className="row-side">
-            <span className="row-state">{stateOf(download)}</span>
+            <StateLabel download={download} />
             {beneath && <span className="row-left">{beneath}</span>}
           </span>
         </button>

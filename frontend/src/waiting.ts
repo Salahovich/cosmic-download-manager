@@ -26,7 +26,12 @@ function dayName(time: number, now: number): string {
   if (ahead === 1) return 'Tomorrow'
   const day = new Date(time)
   if (ahead > 0) return day.toLocaleDateString(undefined, { weekday: 'long' })
-  return day.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+  const sameYear = day.getFullYear() === new Date(now).getFullYear()
+  return day.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: sameYear ? undefined : 'numeric',
+  })
 }
 
 /** For a time to come: "Tomorrow, 2:00 AM". */
@@ -34,7 +39,7 @@ export const formatSoon = (time: number, now = Date.now()): string =>
   `${dayName(time, now)}, ${clockOf(time)}`
 
 export interface Suggestion {
-  name: string
+  name: 'In 1 hour' | 'In 3 hours' | 'Tonight' | 'Tomorrow morning'
   at: number
 }
 
@@ -44,17 +49,31 @@ export function suggestTimes(now: number): Suggestion[] {
   return [
     { name: 'In 1 hour', at: now + HOUR },
     { name: 'In 3 hours', at: now + 3 * HOUR },
-    ...(tonight - now >= HOUR ? [{ name: 'Tonight', at: tonight }] : []),
+    ...(tonight - now >= HOUR ? [{ name: 'Tonight', at: tonight } as const] : []),
     { name: 'Tomorrow morning', at: new Date(dayAfter(now, 1)).setHours(8, 0, 0, 0) },
   ]
 }
 
-/** The next two weeks, each day by its midnight. */
-export const daysAhead = (now: number): { value: number; name: string }[] =>
-  Array.from({ length: 14 }, (_, days) => {
-    const value = dayAfter(now, days)
-    return { value, name: dayName(value, now) }
-  })
+/** Midnight of the first day of the month that is this many months later. */
+export function monthAfter(time: number, months: number): number {
+  const day = new Date(time)
+  return new Date(day.getFullYear(), day.getMonth() + months, 1).getTime()
+}
+
+/** The day a week starts with where the person lives: 0 for Sunday, 1 for Monday, 6 for Saturday. */
+export function firstWeekday(): number {
+  // Not every version of TypeScript knows it yet.
+  const locale = new Intl.Locale(navigator.language) as Intl.Locale & {
+    getWeekInfo?: () => { firstDay: number }
+  }
+  return (locale.getWeekInfo?.().firstDay ?? 7) % 7
+}
+
+/** Six whole weeks with the month in them, each day by its midnight. */
+export function monthDays(month: number, first: number): number[] {
+  const before = (new Date(month).getDay() - first + 7) % 7
+  return Array.from({ length: 42 }, (_, day) => dayAfter(month, day - before))
+}
 
 /** What a time field shows: "08:30". */
 export function toClock(time: number): string {
@@ -68,6 +87,10 @@ export function atClock(day: number, clock: string): number | undefined {
   if (hours === undefined || minutes === undefined || Number.isNaN(hours + minutes)) return undefined
   return new Date(day).setHours(hours, minutes, 0, 0)
 }
+
+/** The half hour on the clock after a time, and the one before it. */
+export const halfHourAfter = (time: number): number => (Math.floor(time / (HOUR / 2)) + 1) * (HOUR / 2)
+export const halfHourBefore = (time: number): number => (Math.ceil(time / (HOUR / 2)) - 1) * (HOUR / 2)
 
 /** The next half hour that is at least 30 minutes away. */
 export const nextHalfHour = (now: number): number => Math.ceil(now / (HOUR / 2) + 1) * (HOUR / 2)

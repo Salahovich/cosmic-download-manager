@@ -96,7 +96,10 @@ export function GroupHead(props: Props) {
             </span>
           </span>
           <span className="row-side">
-            <span className="row-state">{state}</span>
+            <span className="row-state">
+              {state === 'Snoozed' && <AlarmClock size={14} aria-hidden />}
+              {state}
+            </span>
             {beneath && <span className="row-left">{beneath}</span>}
           </span>
         </button>

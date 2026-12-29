@@ -1,3 +1,4 @@
+import { AlarmClock } from 'lucide-react'
 import { type ItemProps, MainAction } from './actions'
 import type { Download } from './backend/types'
 import { Connections } from './Connections'
@@ -29,7 +30,10 @@ export function DetailsDialog({ download, run, onClose }: Props) {
             </span>
             <h3 title={name}>{name}</h3>
             <p className="add-facts">
-              <span>{snoozed ? `Starts ${formatSoon(download.startAt!)}` : stateOf(download)}</span>
+              <span>
+                {snoozed && <AlarmClock size={14} aria-hidden />}
+                {snoozed ? `Starts ${formatSoon(download.startAt!)}` : stateOf(download)}
+              </span>
               <span>{formatAmount(download)}</span>
               {average > 0 && (
                 <span>

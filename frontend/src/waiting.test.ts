@@ -3,10 +3,13 @@ import type { Download } from './backend/types'
 import {
   atClock,
   dayAfter,
-  daysAhead,
   formatSoon,
+  halfHourAfter,
+  halfHourBefore,
   isInLine,
   isSnoozed,
+  monthAfter,
+  monthDays,
   nextHalfHour,
   suggestTimes,
   toClock,
@@ -45,12 +48,30 @@ test('suggests tonight only while it is not night yet', () => {
 })
 
 test('puts a clock time on a day', () => {
-  const days = daysAhead(at(29, 22, 15))
-  expect(days.slice(0, 2).map(({ name }) => name)).toEqual(['Today', 'Tomorrow'])
-  expect(new Set(days.map(({ name }) => name)).size).toBe(14)
-  expect(atClock(days[2]!.value, '06:05')).toBe(at(31, 6, 5))
-  expect(atClock(days[0]!.value, '')).toBeUndefined()
+  expect(atClock(at(31, 0), '06:05')).toBe(at(31, 6, 5))
+  expect(atClock(at(31, 0), '')).toBeUndefined()
   expect(toClock(at(31, 6, 5))).toBe('06:05')
   expect(nextHalfHour(at(29, 22, 15))).toBe(at(29, 23))
   expect(nextHalfHour(at(29, 22, 0))).toBe(at(29, 22, 30))
+})
+
+test('steps by half hours on the clock', () => {
+  expect(halfHourAfter(at(29, 23, 45))).toBe(at(30, 0))
+  expect(halfHourAfter(at(29, 8))).toBe(at(29, 8, 30))
+  expect(halfHourBefore(at(29, 8))).toBe(at(29, 7, 30))
+  expect(halfHourBefore(at(29, 8, 10))).toBe(at(29, 8))
+})
+
+test('shows a month in whole weeks', () => {
+  const december = monthAfter(at(29, 22), 0)
+  for (const first of [0, 1, 6]) {
+    const days = monthDays(december, first)
+    expect(days).toHaveLength(42)
+    expect(new Date(days[0]!).getDay()).toBe(first)
+    expect(days[0]).toBeLessThanOrEqual(december)
+    expect(days).toContain(at(1, 0))
+    expect(days).toContain(at(31, 0))
+    expect(days.every((day) => new Date(day).getHours() === 0)).toBe(true)
+  }
+  expect(monthAfter(december, 1)).toBe(new Date(2027, 0, 1).getTime())
 })

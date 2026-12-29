@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { Download } from './backend/types'
@@ -12,15 +13,18 @@ export function SnoozeDialog(props: {
   onClose: () => void
 }) {
   const { downloads, run, onDone, onClose } = props
+  const [picking, setPicking] = useState(false)
   return (
     <Dialog
       title={downloads.length === 1 ? 'Snooze download' : `Snooze ${downloads.length} downloads`}
-      className="dialog-small"
+      className="dialog-snooze"
       onClose={onClose}
     >
       {(close) => (
         <SnoozePicker
           value={downloads[0]?.startAt}
+          picking={picking}
+          onPicking={setPicking}
           onPick={(at) => {
             close()
             void run(() =>

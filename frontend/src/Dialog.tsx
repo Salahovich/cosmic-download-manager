@@ -66,7 +66,7 @@ async function settle(dialog: HTMLDialogElement): Promise<void> {
 }
 
 /** Grows and shrinks to a new size instead of jumping there, after every change of what is in it. */
-function useSmoothSize(ref: RefObject<HTMLElement | null>): void {
+export function useSmoothSize(ref: RefObject<HTMLElement | null>): void {
   const last = useRef<{ width: number; height: number; move?: Animation }>(undefined)
   useLayoutEffect(() => {
     const element = ref.current!
