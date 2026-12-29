@@ -42,7 +42,7 @@ Such a download gets a small window of its own, so Cosmic itself stays in the tr
 file is there. Both that and the question before each download can be turned off.
 
 The extension is not in the stores yet, so you load it from a folder that Cosmic shows you. Firefox forgets such an
-extension when it closes.
+extension when it closes. The extension needs Firefox 140 or later.
 
 ## Video sites
 

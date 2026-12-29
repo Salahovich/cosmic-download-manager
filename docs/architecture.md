@@ -315,6 +315,10 @@ the person uses its menu or opens its panel.
 Browsers want the person to load the extension by hand while it is not in their stores. Firefox also forgets it when it
 closes, until Mozilla has signed it.
 
+For Mozilla, handing something to an app counts as collecting data, even when it stays on the computer. So the manifest
+for Firefox names what Cosmic gets: the links, the page they are on, and the cookies for them. Firefox shows that when it
+installs the extension, from version 140 on.
+
 ## Storage
 
 SQLite in the settings folder of the user, through `modernc.org/sqlite`, which needs no C compiler.

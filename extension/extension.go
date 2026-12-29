@@ -22,6 +22,15 @@ const (
 	FirefoxID  = "cosmic@salahovich.com"
 )
 
+// firefoxData is what the extension hands to Cosmic, in the words of Mozilla. It
+// stays on the computer, but for Mozilla an app outside the browser counts too.
+var firefoxData = []string{
+	"authenticationInfo", // the cookies of a sign-in, for the website of a link
+	"browsingActivity",   // the links, and the page they are on
+	"websiteActivity",    // which downloads the person starts
+	"websiteContent",     // the links that a page contains
+}
+
 // Files returns the files by their paths. Host is the name under which the
 // browser finds Cosmic.
 func Files(host string, firefox bool) (map[string][]byte, error) {
@@ -43,8 +52,10 @@ func Files(host string, firefox bool) (map[string][]byte, error) {
 			delete(manifest, "minimum_chrome_version")
 			manifest["background"] = map[string]any{"scripts": []string{"background.js"}, "type": "module"}
 			manifest["browser_specific_settings"] = map[string]any{"gecko": map[string]any{
-				"id": FirefoxID, "strict_min_version": "128.0",
-				"data_collection_permissions": map[string]any{"required": []string{"none"}},
+				"id": FirefoxID,
+				// The first version that asks for the data below when it installs the extension.
+				"strict_min_version":          "140.0",
+				"data_collection_permissions": map[string]any{"required": firefoxData},
 			}}
 		})
 	}
