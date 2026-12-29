@@ -9,6 +9,7 @@ import type {
   Download,
   DownloadChanges,
   FileRecord,
+  Group,
   HourRecord,
   LinkInfo,
   NewDownload,
@@ -39,6 +40,8 @@ const DEFAULTS: Settings = {
   speedLimit: 0,
   theme: 'system',
   density: 'comfortable',
+  layout: 'list',
+  showSpeed: true,
   startWithSystem: false,
   offerCopiedLinks: true,
   notifyWhenFinished: true,
@@ -187,6 +190,26 @@ function samples(): Download[] {
   ]
 }
 
+/** A long list, to see how the interface copes: open the preview with ?downloads=5000. */
+export const manySamples = (count: number): Download[] => [
+  ...samples(),
+  ...Array.from({ length: count }, (_, index) =>
+    sample(
+      `https://files${index % 40}.example.org/${index}.${['zip', 'mp4', 'pdf', 'png'][index % 4]}`,
+      5000 + index,
+      {
+        name: `Old file ${index + 1}.${['zip', 'mp4', 'pdf', 'png'][index % 4]}`,
+        size: (1 + (index % 900)) * MB,
+        received: (1 + (index % 900)) * MB,
+        status: 'finished',
+        seconds: 10,
+        peakSpeed: 20 * MB,
+        finishedAt: Date.now() - (5000 + index) * 60_000,
+      },
+    ),
+  ),
+]
+
 export class Simulator implements Backend {
   simulated = true
   private state: AppState
@@ -196,7 +219,7 @@ export class Simulator implements Backend {
   private hours: HourRecord[]
 
   constructor(downloads = samples(), settings: Partial<Settings> = {}) {
-    this.state = { downloads, settings: { ...DEFAULTS, ...settings }, tools: TOOLS }
+    this.state = { downloads, groups: [], settings: { ...DEFAULTS, ...settings }, tools: TOOLS }
     const finished = downloads.filter((download) => download.status === 'finished')
     const past = downloads.length ? sampleHistory(Date.now()) : { files: [], hours: [] }
     this.files = [...past.files, ...finished.map(recordOf)]
@@ -257,8 +280,9 @@ export class Simulator implements Backend {
     return 'C:\\Users\\You\\cookies.txt'
   }
 
-  async add(downloads: NewDownload[]): Promise<void> {
+  async add(downloads: NewDownload[], group = ''): Promise<void> {
     const now = Date.now()
+    const together = group.trim() && downloads.length > 1 ? newGroup(group) : undefined
     const added = downloads.map((entry, index): Download => {
       const given = entry.name || nameFromLink(entry.url)
       const name = entry.quality ? `${given}${entry.quality === 'audio' ? '.m4a' : '.mp4'}` : given
@@ -276,13 +300,35 @@ export class Simulator implements Backend {
         connections: entry.connections,
         speedLimit: entry.speedLimit,
         quality: entry.quality,
+        group: together?.id,
         seconds: 0,
         peakSpeed: 0,
         resumable: true,
         addedAt: now + index,
       }
     })
-    this.publish({ downloads: [...this.state.downloads, ...added] })
+    this.publish({
+      downloads: [...this.state.downloads, ...added],
+      groups: together ? [...this.state.groups, together] : this.state.groups,
+    })
+  }
+
+  async group(ids: string[], name: string): Promise<void> {
+    const group = newGroup(name)
+    this.publish({ groups: [...this.state.groups, group] })
+    this.change(ids, (download) =>
+      download.status === 'finished' ? download : { ...download, group: group.id },
+    )
+  }
+
+  async ungroup(ids: string[]): Promise<void> {
+    this.change(ids, (download) => ({ ...download, group: undefined }))
+  }
+
+  async editGroup(id: string, changes: Partial<Omit<Group, 'id'>>): Promise<void> {
+    this.publish({
+      groups: this.state.groups.map((group) => (group.id === id ? { ...group, ...changes } : group)),
+    })
   }
 
   async edit(ids: string[], changes: DownloadChanges): Promise<void> {
@@ -310,7 +356,8 @@ export class Simulator implements Backend {
   }
 
   async remove(ids: string[]): Promise<void> {
-    this.publish({ downloads: this.state.downloads.filter((download) => !ids.includes(download.id)) })
+    const gone = new Set(ids)
+    this.publish({ downloads: this.state.downloads.filter((download) => !gone.has(download.id)) })
   }
 
   async open(): Promise<void> {
@@ -393,16 +440,33 @@ export class Simulator implements Backend {
   }
 
   private change(ids: string[], update: (download: Download) => Download): void {
+    const wanted = new Set(ids)
     this.publish({
       downloads: this.state.downloads.map((download) =>
-        ids.includes(download.id) ? update(download) : download,
+        wanted.has(download.id) ? update(download) : download,
       ),
     })
   }
 
   private publish(changes: Partial<AppState>): void {
-    this.state = { ...this.state, ...changes }
+    this.state = changes.downloads ? tidy({ ...this.state, ...changes }) : { ...this.state, ...changes }
     for (const listener of this.listeners) listener(this.state)
+  }
+}
+
+const newGroup = (name: string): Group => ({ id: `g${++lastId}`, name: name.trim(), collapsed: false })
+
+/** Dissolves the groups that have nothing left to download. */
+function tidy(state: AppState): AppState {
+  if (!state.groups.length) return state
+  const busy = new Set(state.downloads.flatMap(({ status, group }) => (status === 'finished' ? [] : [group])))
+  if (state.groups.every(({ id }) => busy.has(id))) return state
+  return {
+    ...state,
+    groups: state.groups.filter(({ id }) => busy.has(id)),
+    downloads: state.downloads.map((download) =>
+      download.group && !busy.has(download.group) ? { ...download, group: undefined } : download,
+    ),
   }
 }
 

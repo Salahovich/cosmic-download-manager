@@ -5,7 +5,13 @@ import type { FileRecord, HourRecord } from './types'
 const NOW = new Date(2026, 5, 15, 12).getTime()
 const at = (day: number, hour: number): number => new Date(2026, 5, day, hour).getTime()
 
-const file = (name: string, day: number, size: number, seconds: number, url = 'https://a.com/f'): FileRecord => ({
+const file = (
+  name: string,
+  day: number,
+  size: number,
+  seconds: number,
+  url = 'https://a.com/f',
+): FileRecord => ({
   name,
   url,
   kind: 'other',

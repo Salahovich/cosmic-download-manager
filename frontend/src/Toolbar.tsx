@@ -1,6 +1,9 @@
 import {
   ArrowDownUp,
   Check,
+  Group as GroupIcon,
+  LayoutGrid,
+  LayoutList,
   Link,
   ListFilter,
   type LucideIcon,
@@ -11,9 +14,18 @@ import {
   X,
 } from 'lucide-react'
 import type { Run } from './App'
-import { AGES, countFilters, type Filters, NO_FILTERS, SIZES, SORTS, type Sort, type SortKey } from './arrange'
+import {
+  AGES,
+  countFilters,
+  type Filters,
+  NO_FILTERS,
+  SIZES,
+  SORTS,
+  type Sort,
+  type SortKey,
+} from './arrange'
 import { backend } from './backend'
-import type { Download } from './backend/types'
+import type { Download, Layout } from './backend/types'
 import { Checkbox } from './Checkbox'
 import { KindIcon } from './KindIcon'
 import { Popover } from './Popover'
@@ -24,15 +36,19 @@ import { KINDS, VIEW_NAMES } from './views'
 interface Props {
   /** Every download in this view, before the filters. */
   all: Download[]
-  shown: Download[]
+  /** How many are left after the search and the filters. */
+  shown: number
   selected: Download[]
   filters: Filters
   sort: Sort
+  layout: Layout
   onFilters: (filters: Filters) => void
   onSort: (sort: Sort) => void
+  onLayout: (layout: Layout) => void
   onSelectAll: () => void
   onClear: () => void
   onEdit: (downloads: Download[]) => void
+  onGroup: (downloads: Download[]) => void
   onRemove: (downloads: Download[]) => void
   run: Run
 }
@@ -40,7 +56,7 @@ interface Props {
 /** Above the list: what to show and in which order, or what to do with the selected rows. */
 export function Toolbar(props: Props) {
   const { all, shown, selected, filters, sort, onSelectAll, onClear } = props
-  const everything = selected.length === shown.length && shown.length > 0
+  const everything = selected.length === shown && shown > 0
   return (
     <div className="toolbar" role="toolbar" aria-label="Downloads">
       <Checkbox
@@ -54,7 +70,7 @@ export function Toolbar(props: Props) {
       ) : (
         <>
           <span className="toolbar-count">
-            {shown.length === all.length ? count(all.length) : `${shown.length} of ${count(all.length)}`}
+            {shown === all.length ? count(all.length) : `${shown} of ${count(all.length)}`}
           </span>
           {countFilters(filters) > 0 && (
             <button className="text-button" onClick={() => props.onFilters(NO_FILTERS)}>
@@ -64,6 +80,7 @@ export function Toolbar(props: Props) {
           <div className="toolbar-end">
             <FilterButton all={all} filters={filters} onFilters={props.onFilters} />
             <SortButton sort={sort} onSort={props.onSort} />
+            <LayoutButtons layout={props.layout} onLayout={props.onLayout} />
           </div>
         </>
       )}
@@ -73,11 +90,40 @@ export function Toolbar(props: Props) {
 
 const count = (downloads: number): string => (downloads === 1 ? '1 download' : `${downloads} downloads`)
 
-function SelectionActions({ selected, onClear, onEdit, onRemove, run }: Props) {
+const LAYOUTS: Record<Layout, { name: string; icon: LucideIcon }> = {
+  list: { name: 'List', icon: LayoutList },
+  cards: { name: 'Icons', icon: LayoutGrid },
+}
+
+function LayoutButtons({ layout, onLayout }: Pick<Props, 'layout' | 'onLayout'>) {
+  return (
+    <div className="layouts" role="radiogroup" aria-label="View">
+      {(Object.keys(LAYOUTS) as Layout[]).map((key) => {
+        const { name, icon: Icon } = LAYOUTS[key]
+        return (
+          <button
+            key={key}
+            role="radio"
+            className="icon-button"
+            aria-label={name}
+            title={name}
+            aria-checked={key === layout}
+            onClick={() => onLayout(key)}
+          >
+            <Icon size={16} />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function SelectionActions({ selected, onClear, onEdit, onGroup, onRemove, run }: Props) {
   const ids = (statuses: Download['status'][]): string[] =>
     selected.filter((download) => statuses.includes(download.status)).map((download) => download.id)
   const running = ids(['active', 'queued'])
   const stopped = ids(['paused', 'failed'])
+  const unfinished = selected.filter(({ status }) => status !== 'finished')
 
   const action = (label: string, Icon: LucideIcon, onClick: () => void, danger = false) => (
     <button
@@ -97,12 +143,18 @@ function SelectionActions({ selected, onClear, onEdit, onRemove, run }: Props) {
       </span>
       {running.length > 0 && action('Pause', Pause, () => run(() => backend.pause(running)))}
       {stopped.length > 0 && action('Resume', Play, () => run(() => backend.resume(stopped)))}
+      {unfinished.length > 1 && action('Group', GroupIcon, () => onGroup(unfinished))}
       {action('Edit', Pencil, () => onEdit(selected))}
       {action('Copy links', Link, () =>
         run(() => navigator.clipboard.writeText(selected.map((download) => download.url).join('\n'))),
       )}
       {action('Remove', Trash2, () => onRemove(selected), true)}
-      <button className="icon-button toolbar-end" aria-label="Clear selection" title="Clear selection" onClick={onClear}>
+      <button
+        className="icon-button toolbar-end"
+        aria-label="Clear selection"
+        title="Clear selection"
+        onClick={onClear}
+      >
         <X size={16} />
       </button>
     </>
@@ -155,14 +207,6 @@ interface FilterProps {
 
 function FilterButton({ all, filters, onFilters }: FilterProps) {
   const active = countFilters(filters)
-  const sites = new Map<string, { url: string; files: number }>()
-  for (const { url } of all) {
-    const { name } = siteOf(url)
-    sites.set(name, { url, files: (sites.get(name)?.files ?? 0) + 1 })
-  }
-  const kinds = KINDS.filter((kind) => all.some((download) => download.kind === kind))
-  const flip = <Item,>(list: Item[], item: Item): Item[] =>
-    list.includes(item) ? list.filter((each) => each !== item) : [...list, item]
 
   return (
     <Popover
@@ -176,52 +220,66 @@ function FilterButton({ all, filters, onFilters }: FilterProps) {
         </>
       }
     >
-      {() => (
-        <>
-          <h3>Website</h3>
-          <div className="filter-sites">
-            {[...sites]
-              .toSorted(([a, one], [b, other]) => other.files - one.files || a.localeCompare(b))
-              .map(([name, { url, files }]) => (
-                <button
-                  key={name}
-                  role="checkbox"
-                  aria-checked={filters.sites.includes(name)}
-                  onClick={() => onFilters({ ...filters, sites: flip(filters.sites, name) })}
-                >
-                  <SiteIcon url={url} size={16} />
-                  <span>{name}</span>
-                  <span className="filter-count">{files}</span>
-                  <Check size={15} aria-hidden />
-                </button>
-              ))}
-          </div>
-          <h3>File type</h3>
-          <div className="filter-kinds">
-            {kinds.map((kind) => (
-              <button
-                key={kind}
-                role="checkbox"
-                aria-checked={filters.kinds.includes(kind)}
-                onClick={() => onFilters({ ...filters, kinds: flip(filters.kinds, kind) })}
-              >
-                <KindIcon kind={kind} size={14} /> {VIEW_NAMES[kind]}
-              </button>
-            ))}
-          </div>
-          <div className="filter-row">
-            <label>
-              Size
-              <Choice options={SIZES} value={filters.size} onChange={(size) => onFilters({ ...filters, size })} />
-            </label>
-            <label>
-              Added
-              <Choice options={AGES} value={filters.age} onChange={(age) => onFilters({ ...filters, age })} />
-            </label>
-          </div>
-        </>
-      )}
+      {() => <FilterPanel all={all} filters={filters} onFilters={onFilters} />}
     </Popover>
+  )
+}
+
+/** Only there while it is open, because it looks at every download. */
+function FilterPanel({ all, filters, onFilters }: FilterProps) {
+  const sites = new Map<string, { url: string; files: number }>()
+  for (const { url } of all) {
+    const { name } = siteOf(url)
+    sites.set(name, { url, files: (sites.get(name)?.files ?? 0) + 1 })
+  }
+  const kinds = KINDS.filter((kind) => all.some((download) => download.kind === kind))
+  const flip = <Item,>(list: Item[], item: Item): Item[] =>
+    list.includes(item) ? list.filter((each) => each !== item) : [...list, item]
+
+  return (
+    <>
+      <h3>Website</h3>
+      <div className="filter-sites">
+        {[...sites]
+          .toSorted(([a, one], [b, other]) => other.files - one.files || a.localeCompare(b))
+          .map(([name, { url, files }]) => (
+            <button
+              key={name}
+              role="checkbox"
+              aria-checked={filters.sites.includes(name)}
+              onClick={() => onFilters({ ...filters, sites: flip(filters.sites, name) })}
+            >
+              <SiteIcon url={url} size={16} />
+              <span>{name}</span>
+              <span className="filter-count">{files}</span>
+              <Check size={15} aria-hidden />
+            </button>
+          ))}
+      </div>
+      <h3>File type</h3>
+      <div className="filter-kinds">
+        {kinds.map((kind) => (
+          <button
+            key={kind}
+            role="checkbox"
+            aria-checked={filters.kinds.includes(kind)}
+            onClick={() => onFilters({ ...filters, kinds: flip(filters.kinds, kind) })}
+          >
+            <KindIcon kind={kind} size={14} /> {VIEW_NAMES[kind]}
+          </button>
+        ))}
+      </div>
+      <div className="filter-row">
+        <label>
+          Size
+          <Choice options={SIZES} value={filters.size} onChange={(size) => onFilters({ ...filters, size })} />
+        </label>
+        <label>
+          Added
+          <Choice options={AGES} value={filters.age} onChange={(age) => onFilters({ ...filters, age })} />
+        </label>
+      </div>
+    </>
   )
 }
 

@@ -1,4 +1,5 @@
-import { type ReactNode, useId, useRef } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 interface Props {
   /** What the button shows. */
@@ -15,6 +16,8 @@ export function Popover({ trigger, className, panelClassName, label, title, chil
   const id = useId()
   const anchor = `--anchor-${id.replace(/\W/g, '')}`
   const panel = useRef<HTMLDivElement>(null)
+  // A list has many of these, so what is in them is only made when they open.
+  const [open, setOpen] = useState(false)
 
   const move = (step: number): void => {
     const controls = [...(panel.current?.querySelectorAll('button') ?? [])]
@@ -40,7 +43,12 @@ export function Popover({ trigger, className, panelClassName, label, title, chil
         popover="auto"
         className={`panel ${panelClassName}`}
         style={{ positionAnchor: anchor }}
-        onToggle={(event) => event.newState === 'open' && panel.current?.querySelector('button')?.focus()}
+        onBeforeToggle={(event) => event.newState === 'open' && flushSync(() => setOpen(true))}
+        onToggle={(event) => {
+          if (event.newState === 'open') panel.current?.querySelector('button')?.focus()
+          // It still fades out.
+          else setTimeout(() => panel.current?.matches(':popover-open') || setOpen(false), 200)
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
           if (event.target instanceof HTMLSelectElement) return
@@ -48,7 +56,7 @@ export function Popover({ trigger, className, panelClassName, label, title, chil
           move(event.key === 'ArrowDown' ? 1 : -1)
         }}
       >
-        {children(() => panel.current?.hidePopover())}
+        {open && children(() => panel.current?.hidePopover())}
       </div>
     </>
   )

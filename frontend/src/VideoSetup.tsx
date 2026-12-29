@@ -13,7 +13,8 @@ export function VideoSetup({ tools, onInstall }: { tools: ToolsStatus; onInstall
         <p className="note" data-problem={(problem && !installing) || undefined}>
           {installing
             ? `${formatBytes(received)} of ${formatBytes(size)}`
-            : (problem ?? `Cosmic gets yt-dlp, Deno and FFmpeg from GitHub. They are free, ${formatBytes(size)} together.`)}
+            : (problem ??
+              `Cosmic gets yt-dlp, Deno and FFmpeg from GitHub. They are free, ${formatBytes(size)} together.`)}
         </p>
       </div>
       {installing ? (

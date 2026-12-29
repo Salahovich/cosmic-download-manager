@@ -1,0 +1,91 @@
+import {
+  FolderOpen,
+  Link,
+  Pause,
+  Pencil,
+  Play,
+  RotateCw,
+  SquareArrowOutUpRight,
+  Trash2,
+  Ungroup,
+  X,
+} from 'lucide-react'
+import { memo } from 'react'
+import type { Run } from './App'
+import { backend } from './backend'
+import type { Download } from './backend/types'
+import { Menu, type MenuItem } from './Menu'
+
+/** What rows and cards need to know about their download, and what they can do with it. */
+export interface ItemProps {
+  download: Download
+  open: boolean
+  selected: boolean
+  grouped: boolean
+  /** Its place among the downloads that were just added. */
+  arrival?: number
+  onToggle: (id: string) => void
+  onSelect: (id: string, range: boolean) => void
+  onEdit: (download: Download) => void
+  onRemove: (download: Download, deleteFile: boolean) => void
+  run: Run
+}
+
+const MAIN = {
+  queued: { name: 'Pause', title: (name: string) => `Pause ${name}`, icon: Pause },
+  active: { name: 'Pause', title: (name: string) => `Pause ${name}`, icon: Pause },
+  paused: { name: 'Resume', title: (name: string) => `Resume ${name}`, icon: Play },
+  failed: { name: 'Try again', title: (name: string) => `Try ${name} again`, icon: RotateCw },
+  finished: { name: 'Open', title: (name: string) => `Open ${name}`, icon: SquareArrowOutUpRight },
+}
+
+/** The one button that makes the most sense in the state of a download. */
+export const MainAction = memo(function MainAction({
+  id,
+  name,
+  status,
+  run,
+}: Pick<Download, 'id' | 'name' | 'status'> & { run: Run }) {
+  const { name: action, title, icon: Icon } = MAIN[status]
+  const act = (): Promise<void> => {
+    if (status === 'finished') return backend.open(id)
+    return status === 'active' || status === 'queued' ? backend.pause([id]) : backend.resume([id])
+  }
+  return (
+    <button className="icon-button" aria-label={title(name)} title={action} onClick={() => run(act)}>
+      {/* The key makes a new icon, which pops in. */}
+      <Icon key={action} size={16} className="pop" />
+    </button>
+  )
+})
+
+export function MoreActions({
+  download,
+  grouped,
+  onEdit,
+  onRemove,
+  run,
+}: Omit<ItemProps, 'open' | 'selected'>) {
+  const { id, name, url, status } = download
+  const finished = status === 'finished'
+  const items = (): MenuItem[] => [
+    ...(finished
+      ? [
+          { label: 'Open', icon: SquareArrowOutUpRight, onSelect: () => run(() => backend.open(id)) },
+          { label: 'Show in folder', icon: FolderOpen, onSelect: () => run(() => backend.showInFolder(id)) },
+        ]
+      : []),
+    { label: 'Edit', icon: Pencil, onSelect: () => onEdit(download) },
+    { label: 'Copy link', icon: Link, onSelect: () => run(() => navigator.clipboard.writeText(url)) },
+    ...(grouped
+      ? [{ label: 'Take out of the group', icon: Ungroup, onSelect: () => run(() => backend.ungroup([id])) }]
+      : []),
+    finished
+      ? { label: 'Remove from list', icon: X, onSelect: () => onRemove(download, false) }
+      : { label: 'Cancel download', icon: X, danger: true, onSelect: () => onRemove(download, true) },
+    ...(finished
+      ? [{ label: 'Delete file', icon: Trash2, danger: true, onSelect: () => onRemove(download, true) }]
+      : []),
+  ]
+  return <Menu label={`More for ${name}`} items={items} />
+}

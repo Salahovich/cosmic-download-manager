@@ -7,13 +7,20 @@ const tools: ToolsStatus = { ready: false, installing: false, received: 0, size:
 const state: Numbered = {
   number: 4,
   downloads: [download('a'), download('b')],
+  groups: [],
   settings: { tries: 5 } as Settings,
   tools,
 }
 
 test('replaces, removes and appends', () => {
   const next = merge(state, { number: 5, downloads: [download('c'), download('b', 9)], removed: ['a'] })
-  expect(next).toEqual({ number: 5, downloads: [download('b', 9), download('c')], settings: state.settings, tools })
+  expect(next).toEqual({
+    number: 5,
+    downloads: [download('b', 9), download('c')],
+    groups: [],
+    settings: state.settings,
+    tools,
+  })
 })
 
 test('takes over new settings', () => {
@@ -23,7 +30,9 @@ test('takes over new settings', () => {
 
 test('takes over the status of the video tools', () => {
   const ready = { ...tools, ready: true }
-  expect(merge(state, { number: 5, downloads: [], removed: [], tools: ready })).toMatchObject({ tools: ready })
+  expect(merge(state, { number: 5, downloads: [], removed: [], tools: ready })).toMatchObject({
+    tools: ready,
+  })
 })
 
 test('leaves out changes it already has, and notices missing ones', () => {

@@ -9,6 +9,7 @@ import { Hero } from './Hero'
 import { findLinks, kindOf, nameFromLink } from './links'
 import { type Section, SettingsPage } from './SettingsPage'
 import { Sidebar } from './Sidebar'
+import { SpeedCard } from './SpeedCard'
 import { StatsPage } from './StatsPage'
 import { useCopiedLink } from './useCopiedLink'
 import { useStaged } from './useStaged'
@@ -158,9 +159,12 @@ export function App() {
   }
 
   /** Adds the downloads, shows them, and says where the first one is in the window. */
-  const download = async (batch: NewDownload[]): Promise<{ target?: DOMRect } | undefined> => {
+  const download = async (
+    batch: NewDownload[],
+    group?: string,
+  ): Promise<{ target?: DOMRect } | undefined> => {
     const before = new Set(downloads.map(({ id }) => id))
-    if (!(await run(() => backend.add(batch)))) return undefined
+    if (!(await run(() => backend.add(batch, group)))) return undefined
     const { downloads: now } = await backend.getState()
     const added = now.filter(({ id }) => !before.has(id)).map(({ id }) => id)
     flushSync(() => {
@@ -184,15 +188,7 @@ export function App() {
   return (
     <Problem value={problem}>
       <div className="app" data-density={settings.density}>
-        <Sidebar
-          state={state}
-          page={page}
-          onPage={openPage}
-          onLimit={() => {
-            setSection('speed')
-            openPage('settings')
-          }}
-        />
+        <Sidebar downloads={downloads} page={page} onPage={openPage} />
         <main className="main">
           {page === 'stats' ? (
             <StatsPage downloads={downloads} />
@@ -213,17 +209,30 @@ export function App() {
               fresh={fresh}
               run={run}
             >
-              <Hero
-                large={downloads.length === 0}
-                dropping={dropping}
-                copied={copied.link ? { link: copied.link, name: fileNameOf(copied.link) } : undefined}
-                onAdd={() => setAdding(true)}
-                onTake={() => {
-                  receive([copied.link!])
-                  copied.dismiss()
-                }}
-                onIgnore={copied.dismiss}
-              />
+              <div className="top-cards">
+                <Hero
+                  large={downloads.length === 0}
+                  dropping={dropping}
+                  copied={copied.link ? { link: copied.link, name: fileNameOf(copied.link) } : undefined}
+                  onAdd={() => setAdding(true)}
+                  onTake={() => {
+                    receive([copied.link!])
+                    copied.dismiss()
+                  }}
+                  onIgnore={copied.dismiss}
+                />
+                {settings.showSpeed && downloads.length > 0 && (
+                  <SpeedCard
+                    speed={downloads.reduce((total, { speed }) => total + speed, 0)}
+                    limit={settings.speedLimit}
+                    onLimit={() => {
+                      setSection('speed')
+                      openPage('settings')
+                    }}
+                    onHide={() => void run(() => backend.updateSettings({ showSpeed: false }))}
+                  />
+                )}
+              </div>
               {backend.simulated && (
                 <p className="preview-note">
                   Preview with sample downloads. Nothing is saved to your disk yet.

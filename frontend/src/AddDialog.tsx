@@ -18,6 +18,7 @@ import {
   optionsOf,
   sizeOf,
   type StagedLink,
+  suggestGroup,
   toDownload,
 } from './staged'
 import { VideoSetup } from './VideoSetup'
@@ -36,7 +37,7 @@ interface Props {
   onOpen: (link: StagedLink) => void
   onPickFolder: (current: string) => Promise<string | undefined>
   /** Resolves to where the new downloads are in the window, or to nothing when it failed. */
-  onDownload: (downloads: NewDownload[]) => Promise<{ target?: DOMRect } | undefined>
+  onDownload: (downloads: NewDownload[], group?: string) => Promise<{ target?: DOMRect } | undefined>
   onClose: () => void
 }
 
@@ -63,6 +64,9 @@ export function AddDialog(props: Props) {
     quality: settings.videoQuality,
   })
   const [opened, setOpened] = useState<string>()
+  const [together, setTogether] = useState(true)
+  /** Undefined until the person types one. */
+  const [groupName, setGroupName] = useState<string>()
   const [sending, setSending] = useState(false)
   // What was just added does not count as there already while the dialog closes.
   const downloads = sending ? NOTHING : props.downloads
@@ -74,6 +78,7 @@ export function AddDialog(props: Props) {
   const chosen = possible.filter((link) => link.chosen || link === only)
   const videos = possible.filter((link) => link.info?.video)
   const reading = chosen.some(isWaiting)
+  const group = groupName ?? (chosen.length ? suggestGroup(chosen) : '')
   const sizes = chosen.map((link) => sizeOf(link, optionsOf(link, common).quality))
   // Enter starts the download as soon as there is something to start.
   const send = useRef<HTMLButtonElement>(null)
@@ -100,7 +105,10 @@ export function AddDialog(props: Props) {
     if (chosen.length === 0 || reading || sending) return
     setSending(true)
     const [added] = await Promise.all([
-      props.onDownload(chosen.map((link) => toDownload(link, common))),
+      props.onDownload(
+        chosen.map((link) => toDownload(link, common)),
+        together && chosen.length > 1 ? group : undefined,
+      ),
       wait(DROP),
     ])
     if (added) dialog.current?.closeInto(added.target)
@@ -317,6 +325,23 @@ export function AddDialog(props: Props) {
                   onChange={(changes) => setCommon((all) => ({ ...all, ...changes }))}
                   onPickFolder={props.onPickFolder}
                 />
+                <div className="add-group">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={together}
+                      onChange={(event) => setTogether(event.target.checked)}
+                    />
+                    Keep together as a group
+                  </label>
+                  <input
+                    aria-label="Name of the group"
+                    value={group}
+                    disabled={!together}
+                    spellCheck={false}
+                    onChange={(event) => setGroupName(event.target.value)}
+                  />
+                </div>
               </div>
             </>
           )}

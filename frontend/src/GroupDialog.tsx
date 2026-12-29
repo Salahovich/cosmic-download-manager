@@ -1,0 +1,53 @@
+import { type FormEvent, useState } from 'react'
+import type { Run } from './App'
+import { backend } from './backend'
+import type { Group } from './backend/types'
+import { Dialog } from './Dialog'
+
+/** Either a group that gets another name, or downloads that become a new one. */
+export type GroupTask = { group: Group } | { ids: string[]; suggestion: string }
+
+/** Asks for the name of a group. */
+export function GroupDialog({ task, run, onClose }: { task: GroupTask; run: Run; onClose: () => void }) {
+  const [name, setName] = useState('group' in task ? task.group.name : task.suggestion)
+  const submit = async (event: FormEvent, close: () => void): Promise<void> => {
+    event.preventDefault()
+    if (!name.trim()) return
+    close()
+    await run(() =>
+      'group' in task
+        ? backend.editGroup(task.group.id, { name: name.trim() })
+        : backend.group(task.ids, name.trim()),
+    )
+  }
+  return (
+    <Dialog
+      title={'group' in task ? 'Rename group' : `Group ${task.ids.length} downloads`}
+      className="dialog-small"
+      onClose={onClose}
+    >
+      {(close) => (
+        <form className="fields" onSubmit={(event) => submit(event, close)}>
+          <label className="field">
+            Name
+            <input
+              value={name}
+              data-focus
+              spellCheck={false}
+              onFocus={(event) => event.target.select()}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          <div className="dialog-actions">
+            <button type="button" className="button" onClick={close}>
+              Cancel
+            </button>
+            <button className="button button-primary" disabled={!name.trim()}>
+              {'group' in task ? 'Rename' : 'Group'}
+            </button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  )
+}

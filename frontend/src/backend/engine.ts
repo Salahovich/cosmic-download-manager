@@ -6,6 +6,7 @@ import type {
   Backend,
   DownloadChanges,
   FileRecord,
+  Group,
   HourRecord,
   LinkInfo,
   NewDownload,
@@ -47,8 +48,20 @@ export class GoEngine implements Backend {
     return call('Inspect', url)
   }
 
-  add(downloads: NewDownload[]): Promise<void> {
-    return this.act('Add', downloads)
+  add(downloads: NewDownload[], group = ''): Promise<void> {
+    return this.act('Add', downloads, group)
+  }
+
+  group(ids: string[], name: string): Promise<void> {
+    return this.act('Group', ids, name)
+  }
+
+  ungroup(ids: string[]): Promise<void> {
+    return this.act('Ungroup', ids)
+  }
+
+  editGroup(id: string, changes: Partial<Omit<Group, 'id'>>): Promise<void> {
+    return this.act('EditGroup', id, changes)
   }
 
   edit(ids: string[], changes: DownloadChanges): Promise<void> {
@@ -104,13 +117,31 @@ export class GoEngine implements Backend {
     return call('ClearHistory')
   }
 
-  /** The new state is there when the action resolves, without waiting for the next change. */
+  /** The new state is there when the action resolves. */
   private async act(method: string, ...values: unknown[]): Promise<void> {
     try {
       await call(method, ...values)
     } finally {
-      await this.load()
+      await this.catchUp()
     }
+  }
+
+  /** Waits for the changes that are on their way. The whole list can be long, so it is only read when they get lost. */
+  private async catchUp(): Promise<void> {
+    const number = await call<number>('Sync')
+    const there = (): boolean => (this.state?.number ?? -1) >= number
+    if (there()) return
+    await new Promise<void>((resolve) => {
+      const done = (): void => {
+        clearTimeout(timer)
+        this.listeners.delete(check)
+        resolve()
+      }
+      const check = (): void => void (there() && done())
+      const timer = setTimeout(done, 400)
+      this.listeners.add(check)
+    })
+    if (!there()) await this.load()
   }
 
   private async load(): Promise<void> {

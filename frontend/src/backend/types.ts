@@ -5,6 +5,7 @@ export type Kind = 'video' | 'audio' | 'image' | 'document' | 'archive' | 'progr
 export type Status = 'queued' | 'active' | 'paused' | 'finished' | 'failed'
 export type Theme = 'system' | 'light' | 'dark'
 export type Density = 'comfortable' | 'compact'
+export type Layout = 'list' | 'cards'
 
 /**
  * Bytes per second for one download. Null follows the global limit. A number
@@ -67,8 +68,17 @@ export interface Download {
   failure?: Failure
   /** Only for a video from a page. */
   quality?: QualityId
+  /** The id of the group it belongs to. */
+  group?: string
   /** What an active video is busy with when it is not downloading. */
   step?: 'preparing' | 'joining'
+}
+
+/** Keeps unfinished downloads together in the list. It ends when all of them are finished. */
+export interface Group {
+  id: string
+  name: string
+  collapsed: boolean
 }
 
 /** What the server said about a link before it was downloaded. */
@@ -130,6 +140,9 @@ export interface Settings {
   speedLimit: number
   theme: Theme
   density: Density
+  layout: Layout
+  /** Shows the total speed above the list. */
+  showSpeed: boolean
   startWithSystem: boolean
   offerCopiedLinks: boolean
   notifyWhenFinished: boolean
@@ -153,6 +166,7 @@ export interface ToolsStatus {
 
 export interface AppState {
   downloads: Download[]
+  groups: Group[]
   settings: Settings
   tools: ToolsStatus
 }
@@ -220,7 +234,13 @@ export interface Backend {
   onState(listener: (state: AppState) => void): () => void
   /** Asks the server about a link. Rejects with a readable message. */
   inspect(url: string): Promise<LinkInfo>
-  add(downloads: NewDownload[]): Promise<void>
+  /** Two or more downloads can be kept together in a new group. */
+  add(downloads: NewDownload[], group?: string): Promise<void>
+  /** Moves unfinished downloads into a new group. */
+  group(ids: string[], name: string): Promise<void>
+  /** Takes downloads out of their groups. */
+  ungroup(ids: string[]): Promise<void>
+  editGroup(id: string, changes: Partial<Omit<Group, 'id'>>): Promise<void>
   edit(ids: string[], changes: DownloadChanges): Promise<void>
   pause(ids: string[]): Promise<void>
   /** Continues paused downloads and retries failed ones. */

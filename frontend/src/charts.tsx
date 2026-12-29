@@ -30,12 +30,16 @@ interface ChartProps {
 /** Lines through the known points. Days without data are bridged, not drawn as zero. */
 export function LineChart(props: ChartProps) {
   return (
-    <Plot {...props} place={(index, count, width) => LEFT + (index / Math.max(1, count - 1)) * (width - LEFT - RIGHT)}>
+    <Plot
+      {...props}
+      place={(index, count, width) => LEFT + (index / Math.max(1, count - 1)) * (width - LEFT - RIGHT)}
+    >
       {({ x, y }) =>
         props.series.map(({ name, color, values }) => {
           const points = values.flatMap((value, index) => (value === undefined ? [] : [[x(index), y(value)]]))
           // A line needs two points. The first day of use has only one.
-          if (points.length === 1) return <circle key={name} fill={color} cx={points[0]![0]} cy={points[0]![1]} r={4} />
+          if (points.length === 1)
+            return <circle key={name} fill={color} cx={points[0]![0]} cy={points[0]![1]} r={4} />
           return <polyline key={name} className="chart-line" stroke={color} points={points.join(' ')} />
         })
       }
@@ -93,7 +97,10 @@ function Plot({ label, height, positions, marks, series, unit = '', format, plac
 
   const count = positions.length
   const base = height - BOTTOM
-  const ticks = axisTicks(Math.max(...series.flatMap(({ values }) => values.map((value) => value ?? 0))), unit)
+  const ticks = axisTicks(
+    Math.max(...series.flatMap(({ values }) => values.map((value) => value ?? 0))),
+    unit,
+  )
   const top = ticks.at(-1)!.value
   const x = (index: number): number => place(index, count, width)
   const y = (value: number): number => base - (value / top) * (base - TOP)

@@ -3,6 +3,7 @@ import { backend } from './backend'
 import type { Download, FileRecord, Stats } from './backend/types'
 import { ColumnChart, LineChart } from './charts'
 import { formatBytes, formatDuration, formatSpeed, formatWhen } from './format'
+import { NoStatistics } from './Empty'
 import { FileIcon } from './FileIcon'
 import { KindIcon } from './KindIcon'
 import { SiteIcon } from './SiteIcon'
@@ -49,17 +50,8 @@ export function StatsPage({ downloads }: { downloads: Download[] }) {
           ))}
         </div>
       </Titlebar>
-      <div className="list">{stats && (stats.bytes > 0 ? <Report stats={stats} /> : <NoStats />)}</div>
+      <div className="list">{stats && (stats.bytes > 0 ? <Report stats={stats} /> : <NoStatistics />)}</div>
     </>
-  )
-}
-
-function NoStats() {
-  return (
-    <div className="empty">
-      <h2>No downloads in this period</h2>
-      <p>Download something, and this page shows how fast your internet is and where your files come from.</p>
-    </div>
   )
 }
 
@@ -71,7 +63,9 @@ function comparison(stats: Stats, days: number): string {
 }
 
 function rushHour(hours: Stats['hours']): { best: number; text: string } | undefined {
-  const known = hours.flatMap((speed, hour) => (speed ? [{ speed, hour }] : [])).toSorted((a, b) => b.speed - a.speed)
+  const known = hours
+    .flatMap((speed, hour) => (speed ? [{ speed, hour }] : []))
+    .toSorted((a, b) => b.speed - a.speed)
   if (known.length < 3) return undefined
   const best = known[0]!.hour
   const worst = known.at(-1)!.hour
@@ -100,10 +94,26 @@ function Report({ stats }: { stats: Stats }) {
       </div>
 
       <dl className="figures">
-        <Figure name="Highest speed" value={peak ? formatSpeed(peak.speed) : 'None'} note={peak && formatDay(peak.at)} />
-        <Figure name="Downloaded" value={formatBytes(stats.bytes)} note={stats.files === 1 ? '1 file' : `${stats.files} files`} />
-        <Figure name="Average time" value={stats.files ? formatDuration(stats.averageSeconds) : 'None yet'} note="for one file" />
-        <Figure name="Average size" value={stats.files ? formatBytes(stats.averageSize) : 'None yet'} note="for one file" />
+        <Figure
+          name="Highest speed"
+          value={peak ? formatSpeed(peak.speed) : 'None'}
+          note={peak && formatDay(peak.at)}
+        />
+        <Figure
+          name="Downloaded"
+          value={formatBytes(stats.bytes)}
+          note={stats.files === 1 ? '1 file' : `${stats.files} files`}
+        />
+        <Figure
+          name="Average time"
+          value={stats.files ? formatDuration(stats.averageSeconds) : 'None yet'}
+          note="for one file"
+        />
+        <Figure
+          name="Average size"
+          value={stats.files ? formatBytes(stats.averageSize) : 'None yet'}
+          note="for one file"
+        />
       </dl>
 
       <Block
@@ -146,7 +156,10 @@ function Report({ stats }: { stats: Stats }) {
             series={[{ name: 'Average speed', color: 'var(--series-1)', values: hours }]}
           />
         </Block>
-        <Block title="Downloaded each day" note={`${formatBytes(stats.bytes / days.length)} a day on average.`}>
+        <Block
+          title="Downloaded each day"
+          note={`${formatBytes(stats.bytes / days.length)} a day on average.`}
+        >
           <ColumnChart
             label="Amount downloaded each day"
             height={150}
@@ -161,7 +174,11 @@ function Report({ stats }: { stats: Stats }) {
       <Block title="Records">
         <ul className="records">
           <RecordRow name="Largest file" file={stats.largest} value={(file) => formatBytes(file.size)} />
-          <RecordRow name="Longest download" file={stats.longest} value={(file) => formatDuration(file.seconds)} />
+          <RecordRow
+            name="Longest download"
+            file={stats.longest}
+            value={(file) => formatDuration(file.seconds)}
+          />
           <RecordRow
             name="Fastest download"
             file={stats.fastest}

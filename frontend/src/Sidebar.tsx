@@ -1,23 +1,19 @@
 import { ArrowDownToLine, ChartLine, CircleAlert, CircleCheck, List, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { AppState } from './backend/types'
+import type { Download } from './backend/types'
 import { KindIcon } from './KindIcon'
 import { Logo } from './Logo'
-import { SpeedGraph } from './SpeedGraph'
-import { useSpeedHistory } from './useSpeedHistory'
 import { inView, KINDS, type Page, type View, VIEW_NAMES } from './views'
 
 interface Props {
-  state: AppState
+  downloads: Download[]
   page: Page
   onPage: (page: Page) => void
-  onLimit: () => void
 }
 
-export function Sidebar({ state, page, onPage, onLimit }: Props) {
-  const speed = state.downloads.reduce((total, download) => total + download.speed, 0)
-  const history = useSpeedHistory(speed)
-  const count = (of: View): number => state.downloads.filter((download) => inView(download, of)).length
+export function Sidebar({ downloads, page, onPage }: Props) {
+  const count = (of: View): number =>
+    downloads.reduce((total, download) => total + Number(inView(download, of)), 0)
 
   const entry = (to: Page, name: string, icon: ReactNode, amount?: number) => (
     <button
@@ -48,7 +44,6 @@ export function Sidebar({ state, page, onPage, onLimit }: Props) {
         <h2 className="views-heading">Categories</h2>
         {KINDS.map((kind) => view(kind, <KindIcon kind={kind} />))}
       </nav>
-      <SpeedGraph history={history} speed={speed} limit={state.settings.speedLimit} onLimit={onLimit} />
       <nav className="sidebar-end" aria-label="Application">
         {entry('stats', 'Statistics', <ChartLine size={16} aria-hidden />)}
         {entry('settings', 'Settings', <Settings size={16} aria-hidden />)}

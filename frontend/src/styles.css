@@ -27,7 +27,10 @@
   --track: light-dark(#e9e9ec, #1e1e20);
   --landed: light-dark(#5f6b8c, #7383ab);
 
-  font: 14px/1.45 'DM Sans Variable', system-ui, sans-serif;
+  font:
+    14px/1.45 'DM Sans Variable',
+    system-ui,
+    sans-serif;
   color: var(--text);
   background: var(--background);
 }
@@ -283,54 +286,6 @@ svg {
   padding: 8px;
 }
 
-.speed {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 8px;
-  padding: 12px 18px 0;
-  white-space: nowrap;
-}
-
-.speed-now {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  font-variant-numeric: tabular-nums;
-}
-
-.speed-limit {
-  padding: 0;
-  border-radius: 3px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.speed-limit:hover {
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.speed svg {
-  width: 100%;
-  height: 36px;
-  margin-top: 8px;
-}
-
-.speed polyline {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.speed polygon {
-  fill: var(--accent-wash);
-}
-
 /* List */
 
 .list {
@@ -340,16 +295,16 @@ svg {
   scrollbar-gutter: stable both-edges;
 }
 
-.list-column,
+.lines,
 .top {
   width: 100%;
-  max-width: 860px;
+  max-width: 1180px;
   margin: 0 auto;
 }
 
-.list-column {
-  display: grid;
-  gap: 20px;
+.lines {
+  position: relative;
+  isolation: isolate;
   padding: 0 2px 28px;
 }
 
@@ -380,7 +335,11 @@ svg {
   border: 1px solid var(--border);
   border-radius: 20px;
   background:
-    radial-gradient(90% 180% at 100% 0%, color-mix(in oklab, var(--shift-fast) 13%, transparent), transparent 70%),
+    radial-gradient(
+      90% 180% at 100% 0%,
+      color-mix(in oklab, var(--shift-fast) 13%, transparent),
+      transparent 70%
+    ),
     var(--surface);
   transition: border-color 160ms;
 }
@@ -484,24 +443,109 @@ svg {
   opacity: 0.13;
 }
 
+/* The speed of everything together, next to the way in */
+
+.top-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.top-cards:has(.speed) {
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 30%);
+}
+
+.speed {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 84px;
+  padding: 13px 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  animation: appear 240ms ease-out;
+}
+
+.speed-now {
+  position: relative;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-note {
+  position: relative;
+  padding: 0;
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+button.speed-note:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.speed svg:first-child {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 66%;
+}
+
+.speed polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.speed polygon {
+  fill: url(#speed-fill);
+}
+
+.speed-hide {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  opacity: 0;
+}
+
+.speed:hover .speed-hide,
+.speed-hide:focus-visible {
+  opacity: 1;
+}
+
 /* The list */
 
 .section-heading {
   display: flex;
   align-items: baseline;
-  padding: 0 14px 6px;
+  padding: 20px 14px 6px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.section-heading:first-child {
+  padding-top: 0;
 }
 
 .section-heading .text-button {
   margin-left: auto;
 }
 
-.row {
+.row,
+.group {
   /* Where the file name starts: checkbox, icon, and the gaps after them. */
   --row-text: 71px;
-  padding: 10px 14px 12px;
+  padding: 9px 12px 11px 14px;
   border-radius: 14px;
 }
 
@@ -510,11 +554,11 @@ svg {
 }
 
 [data-density='compact'] .row {
-  padding-block: 5px 7px;
+  padding-block: 4px 6px;
 }
 
 [data-density='compact'] .row[data-status='finished'] {
-  padding-block: 3px;
+  padding-block: 2px;
 }
 
 [data-density='compact'] .row-icon .file-icon {
@@ -551,85 +595,82 @@ svg {
   gap: 12px;
 }
 
+/* The widths are the same for every row, so the columns line up. */
 .row-main {
   display: grid;
   flex: 1;
-  grid-template-columns: 31px minmax(0, 1fr) auto;
-  column-gap: 12px;
-  align-items: baseline;
+  grid-template-columns: 31px minmax(0, 1fr) 128px 126px 138px;
+  gap: 12px;
+  align-items: center;
   min-width: 0;
+  min-height: 40px;
   padding: 0;
   border-radius: 6px;
 }
 
 .row-icon {
-  grid-row: 1 / 3;
-  align-self: center;
   display: grid;
 }
 
-.row-name {
+.row-title {
+  display: grid;
+  min-width: 0;
+}
+
+.row-name,
+.row-site > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.row-name {
   font-weight: 500;
 }
 
-.row-state,
-.row-meta,
-.row-left {
-  font-variant-numeric: tabular-nums;
-}
-
-.row-state,
-.row-left {
-  text-align: end;
-}
-
-.row-meta,
-.row-left {
+.row-site,
+.row-size,
+.row-side,
+.row-meta {
   color: var(--muted);
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* Keeps the line as tall as the others while there is nothing to say on it. */
-.row-left:empty::before {
-  content: '\200b';
+.row-site {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.row-side {
+  display: grid;
+  text-align: end;
 }
 
 .row-meta {
   display: flex;
-  gap: 14px;
+  gap: 12px;
   overflow: hidden;
-  white-space: nowrap;
 }
 
-.row-meta > span {
+.row-limit {
   display: flex;
-  flex: none;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
-.row-meta > .row-site {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.row-site > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.row[data-status='active'] .row-state {
+.row[data-status='active'] .row-state,
+.group:has([data-active]) .row-state {
+  color: var(--text);
+  font-size: 14px;
   font-weight: 600;
 }
 
-.row:not([data-status='active']) .row-state {
-  color: var(--muted);
-}
-
-.row[data-status='failed'] .row-state {
+.row[data-status='failed'] .row-state,
+.group-failed {
   color: var(--danger);
 }
 
@@ -637,13 +678,7 @@ svg {
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: flex-end;
   gap: 2px;
-  min-width: 62px;
-}
-
-.row-actions .text-button {
-  margin-right: 4px;
 }
 
 .row-failure {
@@ -654,6 +689,316 @@ svg {
 
 .row-failure span {
   color: var(--muted);
+}
+
+/* On its way out, behind what takes its place. Its entrance must not start again. */
+[data-leaving] {
+  z-index: -1;
+}
+
+[data-leaving],
+[data-leaving] * {
+  animation: none !important;
+}
+
+/* Groups */
+
+.group {
+  background: var(--hover);
+}
+
+.group ~ :not([data-grouped]) {
+  margin-top: 2px;
+}
+
+.group[data-open] {
+  border-radius: 14px 14px 5px 5px;
+}
+
+.row[data-grouped] {
+  margin-top: 2px;
+  margin-left: 26px;
+  border-radius: 8px;
+  background-color: var(--hover);
+}
+
+.row[data-grouped][data-selected] {
+  background-color: var(--accent-wash);
+}
+
+.group-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.group-name .row-name {
+  font-weight: 600;
+}
+
+.chevron {
+  color: var(--muted);
+  transition: rotate 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[aria-expanded='true'] .chevron {
+  rotate: 90deg;
+}
+
+.group-icon {
+  position: relative;
+  place-items: center;
+}
+
+.group-icon .file-icon {
+  grid-area: 1 / 1;
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.group-icon .file-icon:nth-child(1) {
+  z-index: 2;
+}
+
+.group-icon .file-icon:nth-child(2) {
+  z-index: 1;
+  transform: translate(5px, -3px) rotate(9deg);
+}
+
+.group-icon .file-icon:nth-child(3) {
+  transform: translate(-5px, -3px) rotate(-9deg);
+}
+
+.group[data-open] .group-icon .file-icon:nth-child(2) {
+  transform: translate(8px, -2px) rotate(16deg);
+}
+
+.group[data-open] .group-icon .file-icon:nth-child(3) {
+  transform: translate(-8px, -2px) rotate(-16deg);
+}
+
+/* The view with icons */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.cards > :is(.section-heading, .group) {
+  grid-column: 1 / -1;
+}
+
+.cards > .section-heading {
+  padding-top: 10px;
+}
+
+.card {
+  position: relative;
+  border-radius: 18px;
+}
+
+/* What follows a group starts on a line of its own. */
+.card[data-grouped] + .card:not([data-grouped]) {
+  grid-column-start: 1;
+}
+
+.card[data-grouped] {
+  background: var(--hover);
+}
+
+.card:hover {
+  background: var(--hover);
+}
+
+.card[data-selected] {
+  background: var(--accent-wash);
+}
+
+.card-main {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 16px 10px 14px;
+  border-radius: 18px;
+  text-align: center;
+}
+
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  margin-bottom: 10px;
+}
+
+.ring > svg {
+  position: absolute;
+  inset: 0;
+  /* Not the rotate property, because only transform is animated by the graphics card here. */
+  transform: rotate(-90deg);
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 5;
+}
+
+.ring-track {
+  stroke: var(--track);
+}
+
+.ring .ring-fill {
+  stroke: light-dark(#a6a6b0, #5a5a62);
+  stroke-linecap: round;
+  /* No transition: it changes four times a second, so one would never end. */
+}
+
+.ring[data-active] .ring-fill {
+  stroke: var(--pace, var(--accent));
+}
+
+.card[data-status='failed'] .ring-fill {
+  stroke: color-mix(in oklab, var(--danger) 65%, var(--track));
+}
+
+.ring[data-endless] > svg {
+  animation: around 1.6s linear infinite;
+}
+
+.ring-light {
+  stroke: rgb(255 255 255 / 75%);
+  stroke-linecap: round;
+  filter: blur(1.5px);
+  /* Turning is work for the graphics card, while moving the dash would draw the ring again. */
+  animation: light-around 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.ring[data-done] > svg {
+  opacity: 0;
+}
+
+.card-icon {
+  display: grid;
+  opacity: calc(0.3 + 0.7 * var(--shown));
+  filter: grayscale(calc(1 - var(--shown)));
+  transition:
+    opacity 400ms,
+    filter 400ms;
+}
+
+.card[data-status='finished'] .card-icon {
+  scale: 1.12;
+  transition: scale 420ms cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+
+.card-name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.card-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.card[data-status='failed'] .card-note {
+  color: var(--danger);
+}
+
+.card .checkbox {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+}
+
+.card-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  gap: 2px;
+}
+
+@media (hover: hover) {
+  .card:not(:hover, :focus-within, :has(:popover-open)) .card-actions {
+    opacity: 0;
+  }
+}
+
+.dialog-details {
+  width: min(720px, calc(100vw - 48px));
+}
+
+.card-details {
+  --row-text: 0px;
+}
+
+.card-details .add-one {
+  grid-template-columns: 42px minmax(0, 1fr) 28px;
+}
+
+.card-details h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-details .add-facts {
+  grid-area: 2 / 2;
+}
+
+.card-details .add-one > .icon-button {
+  grid-area: 1 / 3 / 3;
+}
+
+.card-details .progress {
+  margin: 14px 0 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 0 24px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager select {
+  height: 30px;
+  margin: 0 3px;
+  color: var(--text);
+}
+
+.icon-button:disabled {
+  opacity: 0.35;
+  pointer-events: none;
 }
 
 /* Icons of files and websites */
@@ -704,7 +1049,7 @@ svg {
 
 /* The boxes in the rows wait for the pointer, the keyboard, or a first selection. */
 @media (hover: hover) {
-  .list:not([data-selecting]) .row:not(:hover, :focus-within) .checkbox {
+  .list:not([data-selecting]) :is(.row, .group, .card):not(:hover, :focus-within) .checkbox {
     opacity: 0;
   }
 }
@@ -721,7 +1066,7 @@ svg {
   align-items: center;
   gap: 2px;
   width: calc(100% - 20px);
-  max-width: 860px;
+  max-width: 1180px;
   height: 44px;
   margin: 0 auto;
   padding: 0 4px 0 16px;
@@ -746,12 +1091,25 @@ svg {
 
 .toolbar-end {
   display: flex;
+  align-items: center;
   margin-left: auto;
 }
 
 .icon-button.toolbar-end {
   display: grid;
   margin-right: 8px;
+}
+
+.layouts {
+  display: flex;
+  gap: 2px;
+  margin: 0 8px 0 6px;
+}
+
+:is(.layouts, .titlebar) [aria-checked='true'],
+.titlebar [aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--text);
 }
 
 .button-quiet-danger:hover:not(:disabled) {
@@ -783,28 +1141,45 @@ svg {
 
 .bar {
   flex: 1;
-  height: 8px;
+  container-type: inline-size;
+  height: 10px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: 5px;
   background: var(--track);
 }
 
+/* As wide as the bar and pushed to the left, so that the light in it keeps its shape. */
 .bar > span {
+  position: relative;
   display: block;
   height: 100%;
-  border-radius: 4px;
-  background: var(--accent);
-  transform-origin: left;
+  overflow: hidden;
+  border-radius: 5px;
+  background: light-dark(#a6a6b0, #5a5a62);
+  translate: calc((var(--progress) - 1) * 100%);
   /* In steps, because a smooth one redraws the window at the full refresh rate. */
-  transition: scale 250ms steps(5);
+  transition:
+    translate 250ms steps(5),
+    background-color 700ms;
 }
 
-.row:is([data-status='paused'], [data-status='queued']) .bar > span {
-  background: light-dark(#a6a6b0, #5a5a62);
+.bar[data-active] > span {
+  background-color: var(--pace, var(--accent));
+  background-image: linear-gradient(rgb(255 255 255 / 22%), transparent 55%);
 }
 
 .row[data-status='failed'] .bar > span {
   background: color-mix(in oklab, var(--danger) 65%, var(--track));
+}
+
+/* A light runs from the start to the front, and rests a moment. */
+.bar[data-active] > span::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 160px;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 85%), rgb(255 255 255 / 30%) 45%, transparent);
+  animation: light 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .percent {
@@ -823,12 +1198,44 @@ svg {
   display: block;
   width: 35%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  background: linear-gradient(90deg, transparent, var(--pace, var(--accent)), transparent);
   animation: sweep 2s steps(40) infinite alternate;
 }
 
 .bar[data-endless] > span {
   display: none;
+}
+
+@keyframes light {
+  from {
+    translate: calc(var(--progress) * -1 * 100cqw);
+  }
+  70%,
+  to {
+    translate: 100%;
+  }
+}
+
+@keyframes around {
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+@keyframes light-around {
+  from {
+    transform: rotate(-90deg);
+    opacity: 0;
+  }
+  12%,
+  55% {
+    opacity: 1;
+  }
+  70%,
+  to {
+    transform: rotate(calc(-90deg + (var(--part) - 5) * 3.6deg));
+    opacity: 0;
+  }
 }
 
 @keyframes sweep {
@@ -963,32 +1370,73 @@ svg {
 }
 
 .empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
   min-height: 100%;
-  padding: 24px;
+  padding: 16px 24px 32px;
   color: var(--muted);
+  font-size: 15px;
   text-align: center;
-}
-
-.empty h2 {
-  margin-top: 12px;
-  color: var(--text);
-  font-size: 20px;
-  letter-spacing: -0.015em;
-}
-
-.empty p {
-  max-width: 46ch;
-  text-wrap: balance;
+  animation: appear 260ms ease-out;
 }
 
 .empty .button {
-  margin-top: 10px;
+  margin-top: 12px;
   color: var(--text);
+}
+
+.empty-art {
+  display: grid;
+  place-items: center;
+  width: 190px;
+  height: 138px;
+}
+
+.empty-art > * {
+  grid-area: 1 / 1;
+}
+
+/* Three files, spread like cards in a hand. */
+.empty-art .file-icon {
+  animation: spread 620ms cubic-bezier(0.2, 1.2, 0.3, 1) both;
+}
+
+.empty-art .file-icon:nth-child(1) {
+  --at: translate(-46px, 7px) rotate(-14deg) scale(0.86);
+  opacity: 0.55;
+}
+
+.empty-art .file-icon:nth-child(2) {
+  --at: translate(0, 0);
+  z-index: 1;
+}
+
+.empty-art .file-icon:nth-child(3) {
+  --at: translate(46px, 7px) rotate(14deg) scale(0.86);
+  opacity: 0.55;
+}
+
+@keyframes spread {
+  from {
+    transform: translate(0, 14px) scale(0.8);
+  }
+  to {
+    transform: var(--at);
+  }
+}
+
+.empty-badge {
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  border: 1px solid var(--border);
+  border-radius: 32px;
+  background: radial-gradient(circle at 50% 0%, var(--accent-wash), transparent 75%), var(--surface);
+  color: var(--accent-text);
+  animation: land 460ms cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
 /* Messages */
@@ -1124,6 +1572,47 @@ svg {
   color: var(--text);
 }
 
+:is(.button, .icon-button, .view) {
+  transition:
+    background-color 120ms,
+    color 120ms,
+    scale 120ms;
+}
+
+:is(.button, .icon-button):active:not(:disabled) {
+  scale: 0.95;
+}
+
+.pop {
+  animation: pop 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.4;
+    rotate: -30deg;
+  }
+}
+
+.details {
+  animation: open 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+
+/* What belongs to a page or a selection comes in together. */
+.toolbar > :is(.button, .toolbar-count, .toolbar-end),
+.settings-column,
+.stats {
+  animation: appear 200ms ease-out;
+}
+
 .text-button {
   padding: 0;
   border-radius: 3px;
@@ -1176,6 +1665,30 @@ option {
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
+}
+
+/* Panels grow out of their button, and go the same way. */
+.panel {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
+  transform-origin: top right;
+  transition:
+    opacity 130ms,
+    transform 170ms cubic-bezier(0.2, 0.9, 0.25, 1),
+    overlay 170ms allow-discrete,
+    display 170ms allow-discrete;
+}
+
+.panel:popover-open {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .panel:popover-open {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
 }
 
 .menu {
@@ -1722,6 +2235,26 @@ dialog[data-closing='fly'] .dialog-body {
   border-top: 1px solid var(--border);
 }
 
+.add-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.add-group > input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: var(--background);
+}
+
+.add-group > input:disabled {
+  opacity: 0.45;
+}
+
 .add-links {
   width: 100%;
   max-height: 120px;
@@ -1786,11 +2319,11 @@ dialog[data-closing='fly'] .dialog-body {
   }
 }
 
-.row[data-arrival] {
+:is(.row, .card)[data-arrival] {
   animation: arrive 700ms calc(300ms + var(--arrival) * 55ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
-.row[data-arrival] .file-icon {
+:is(.row, .card)[data-arrival] .file-icon {
   animation: land 460ms calc(330ms + var(--arrival) * 55ms) cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
 }
 
@@ -2321,9 +2854,58 @@ kbd {
     width: 140px;
   }
 
-  .hero:not([data-large]) :is(.hero-art, p span),
-  .row-meta:has(.row-limit) .row-site > span:last-child {
+  .hero:not([data-large]) :is(.hero-art, p span) {
     display: none;
+  }
+
+  /* Too narrow for all columns, so website and size go below the name. They still line up. */
+  .row-main {
+    grid-template: 'icon title title side' 'icon site size side' / 31px 16px minmax(0, 1fr) 128px;
+    gap: 0 8px;
+  }
+
+  .row-icon {
+    grid-area: icon;
+    margin-right: 4px;
+  }
+
+  .row-title {
+    display: flex;
+    grid-area: title;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .row-title .row-meta {
+    flex: none;
+  }
+
+  .row-site {
+    grid-area: site;
+  }
+
+  .row-site > span:last-child {
+    display: none;
+  }
+
+  .row-size {
+    grid-area: size;
+  }
+
+  .group .row-size {
+    grid-column: 2 / 4;
+  }
+
+  .row-side {
+    grid-area: side;
+  }
+
+  .hero:not([data-large]):has(+ .speed) .logo {
+    display: none;
+  }
+
+  .top-cards:has(.speed) {
+    grid-template-columns: minmax(0, 1fr) 150px;
   }
 
   .options {
@@ -2337,9 +2919,20 @@ kbd {
   }
 
   .bar[data-endless]::before,
+  .bar[data-active] > span::after,
+  .ring-light,
+  .ring[data-endless] > svg,
   .spin,
-  .row[data-arrival],
-  .row[data-arrival] .file-icon,
+  .pop,
+  .details,
+  .speed,
+  .empty,
+  .empty *,
+  .toolbar > *,
+  .settings-column,
+  .stats,
+  [data-arrival],
+  [data-arrival] .file-icon,
   .button-send[data-sending] svg,
   dialog,
   dialog::backdrop {
@@ -2348,5 +2941,14 @@ kbd {
 
   .bar[data-endless]::before {
     width: 100%;
+  }
+
+  .bar[data-active] > span::after,
+  .ring-light {
+    display: none;
+  }
+
+  .empty-art .file-icon {
+    transform: var(--at);
   }
 }

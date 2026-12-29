@@ -9,7 +9,11 @@ const DAYS = 180
 
 // Link, file names, and the usual size in MB. Repeated lines are downloaded more often.
 const SOURCES: [url: string, names: string[], size: number][] = [
-  ['https://www.youtube.com/watch', ['Deep field documentary.mp4', 'Telescope setup guide.mp4', 'Live launch.mp4'], 620],
+  [
+    'https://www.youtube.com/watch',
+    ['Deep field documentary.mp4', 'Telescope setup guide.mp4', 'Live launch.mp4'],
+    620,
+  ],
   ['https://www.youtube.com/watch', ['Lecture on pulsars.mp4', 'Concert recording.mp4'], 900],
   ['https://github.com/releases', ['toolkit-windows-x64.zip', 'editor-setup.exe', 'compiler.msi'], 95],
   ['https://drive.google.com/file', ['Course notes.pdf', 'Project files.zip', 'Interview.mp4'], 240],

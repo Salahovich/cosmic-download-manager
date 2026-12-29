@@ -42,7 +42,10 @@ export function summarise(files: FileRecord[], hours: HourRecord[], days: number
       { length: 24 },
       (_, clock) => total(recentHours.filter((hour) => new Date(hour.at).getHours() === clock)).averageSpeed,
     ),
-    kinds: group(recentFiles, (file) => file.kind).map(({ key, sample, ...rest }) => ({ kind: key, ...rest })),
+    kinds: group(recentFiles, (file) => file.kind).map(({ key, sample, ...rest }) => ({
+      kind: key,
+      ...rest,
+    })),
     sites: group(recentFiles, (file) => siteOf(file.url).name).map(({ key, sample, ...rest }) => ({
       url: sample.url,
       ...rest,

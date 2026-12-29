@@ -25,11 +25,23 @@ export function useSelection(shown: string[]) {
     })
   }, [])
 
+  /** For a group: all of its downloads, or none. */
+  const selectMany = useCallback((many: string[], on: boolean) => {
+    setIds((current) => {
+      const next = new Set(current)
+      for (const id of many) {
+        if (on) next.add(id)
+        else next.delete(id)
+      }
+      return next
+    })
+  }, [])
+
   const selectAll = useCallback(() => setIds(new Set(latest.current)), [])
   const clear = useCallback(() => {
     last.current = undefined
     setIds(new Set())
   }, [])
 
-  return { selected, toggle, selectAll, clear }
+  return { selected, toggle, selectMany, selectAll, clear }
 }

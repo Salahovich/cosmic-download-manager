@@ -1,13 +1,4 @@
-import {
-  AppWindow,
-  FileArchive,
-  File,
-  FileText,
-  Film,
-  Image,
-  type LucideIcon,
-  Music,
-} from 'lucide-react'
+import { AppWindow, FileArchive, File, FileText, Film, Image, type LucideIcon, Music } from 'lucide-react'
 import type { Kind } from './backend/types'
 
 const ICONS: Record<Kind, LucideIcon> = {

@@ -1,6 +1,7 @@
 import type { Kind, LinkInfo, NewDownload, OwnLimit, QualityId } from './backend/types'
 import { kindOf } from './links'
 import { fitQuality } from './quality'
+import { siteOf } from './sites'
 
 /** What can be chosen for a download before it starts. */
 export interface Options {
@@ -85,6 +86,17 @@ export function toDownload(link: StagedLink, common: Options): NewDownload {
     ...options,
     ...(link.info?.video && { quality: fitQuality(link.info.qualities, quality) }),
   }
+}
+
+/** A name for a group: the list the links come from, or else their website. */
+export function suggestGroup(links: { url: string; list?: string }[]): string {
+  const same = (values: (string | undefined)[]): string | undefined =>
+    new Set(values).size === 1 ? values[0] : undefined
+  return (
+    same(links.map(({ list }) => list)) ??
+    same(links.map(({ url }) => siteOf(url).name)) ??
+    `${links.length} downloads`
+  )
 }
 
 /** About how large the download will be. Only a file has an exact size before it starts. */

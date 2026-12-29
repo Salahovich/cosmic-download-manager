@@ -54,6 +54,32 @@ export function formatWhen(time: number, now = Date.now()): string {
   })
 }
 
+/** The day and the time, for the column of finished downloads. */
+export function formatDateTime(time: number, now = Date.now()): string {
+  const then = new Date(time)
+  const clock = then.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  const days = Math.round((startOfDay(now) - startOfDay(time)) / 86_400_000)
+  if (days === 0) return `Today, ${clock}`
+  if (days === 1) return `Yesterday, ${clock}`
+  const sameYear = then.getFullYear() === new Date(now).getFullYear()
+  const day = then.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: sameYear ? undefined : 'numeric',
+  })
+  return `${day}, ${clock}`
+}
+
+/** How much is there: "2.39 of 6.10 GB". The unit is said once when it is the same. */
+export function formatAmount({ size, received, status }: Download): string {
+  if (status === 'finished') return formatBytes(size ?? received)
+  if (!size) return received ? `${formatBytes(received)} so far` : ''
+  if (!received) return formatBytes(size)
+  const [have, all] = [formatBytes(received), formatBytes(size)]
+  const [number, unit] = have.split(' ')
+  return `${all.endsWith(` ${unit}`) ? number : have} of ${all}`
+}
+
 const startOfDay = (time: number): number => new Date(time).setHours(0, 0, 0, 0)
 
 /** From 0 to 1, or undefined when the size is not known. */

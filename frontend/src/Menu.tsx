@@ -8,7 +8,8 @@ export interface MenuItem {
   onSelect: () => void
 }
 
-export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
+/** The items are only asked for when the menu opens, because a list has many menus. */
+export function Menu({ label, items }: { label: string; items: () => MenuItem[] }) {
   return (
     <Popover
       trigger={<Ellipsis size={16} />}
@@ -18,7 +19,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
       title="More"
     >
       {(close) =>
-        items.map(({ label, icon: Icon, danger, onSelect }) => (
+        items().map(({ label, icon: Icon, danger, onSelect }) => (
           <button
             key={label}
             data-danger={danger || undefined}

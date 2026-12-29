@@ -13,7 +13,7 @@ import {
 import { type ReactNode, useState } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
-import type { AppState, Density, Download, Settings, Theme, ToolsStatus } from './backend/types'
+import type { AppState, Density, Download, Layout, Settings, Theme, ToolsStatus } from './backend/types'
 import { ConnectionsSelect } from './ConnectionsSelect'
 import { Dialog } from './Dialog'
 import { FileIcon } from './FileIcon'
@@ -190,6 +190,7 @@ function GeneralSection({ settings, save }: SectionProps) {
 }
 
 const THEMES: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' }
+const LAYOUTS: Record<Layout, string> = { list: 'List', cards: 'Icons' }
 const DENSITIES: Record<Density, string> = { comfortable: 'Comfortable', compact: 'Compact' }
 
 function AppearanceSection({ settings, save }: SectionProps) {
@@ -203,12 +204,27 @@ function AppearanceSection({ settings, save }: SectionProps) {
           onChange={(theme) => save({ theme })}
         />
       </Setting>
-      <Setting title="List" note="Compact fits more downloads on the screen.">
+      <Setting title="View" note="Icons show the progress as a circle around each file.">
         <Segments
-          label="List"
+          label="View"
+          options={LAYOUTS}
+          value={settings.layout}
+          onChange={(layout) => save({ layout })}
+        />
+      </Setting>
+      <Setting title="Rows" note="Compact fits more downloads on the screen.">
+        <Segments
+          label="Rows"
           options={DENSITIES}
           value={settings.density}
           onChange={(density) => save({ density })}
+        />
+      </Setting>
+      <Setting title="Total speed" note="A graph of the last minute above your downloads.">
+        <Switch
+          label="Total speed"
+          checked={settings.showSpeed}
+          onChange={(showSpeed) => save({ showSpeed })}
         />
       </Setting>
     </>

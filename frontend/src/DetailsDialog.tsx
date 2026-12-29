@@ -1,0 +1,45 @@
+import { type ItemProps, MainAction } from './actions'
+import type { Download } from './backend/types'
+import { Connections } from './Connections'
+import { Dialog } from './Dialog'
+import { FileIcon } from './FileIcon'
+import { formatAmount } from './format'
+import { Progress } from './Progress'
+import { stateOf } from './Row'
+
+interface Props {
+  download: Download
+  run: ItemProps['run']
+  onClose: () => void
+}
+
+/** What a row shows when it opens, for the view with cards. */
+export function DetailsDialog({ download, run, onClose }: Props) {
+  const { id, name, kind, status, failure } = download
+  return (
+    <Dialog title="Details" className="dialog-details" onClose={onClose}>
+      {() => (
+        <div data-status={status} className="card-details">
+          <div className="add-one">
+            <span className="add-icon">
+              <FileIcon name={name} kind={kind} size={52} />
+            </span>
+            <h3 title={name}>{name}</h3>
+            <p className="add-facts">
+              <span>{stateOf(download)}</span>
+              <span>{formatAmount(download)}</span>
+            </p>
+            <MainAction id={id} name={name} status={status} run={run} />
+          </div>
+          {status !== 'finished' && <Progress download={download} />}
+          {failure && (
+            <p className="row-failure">
+              {failure.message} <span>{failure.advice}</span>
+            </p>
+          )}
+          <Connections download={download} />
+        </div>
+      )}
+    </Dialog>
+  )
+}

@@ -1,15 +1,26 @@
-import { Pause, Play, Search, X } from 'lucide-react'
+import { Activity, Pause, Play, Search, X } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ItemProps } from './actions'
 import type { Run } from './App'
-import { type Filters, NO_FILTERS, passes, type Sort, sorted } from './arrange'
+import { countFilters, type Filters, NO_FILTERS, passes, type Sort, sorted } from './arrange'
 import { backend } from './backend'
-import type { AppState, Download } from './backend/types'
+import type { AppState, Download, Group } from './backend/types'
+import { Card } from './Card'
+import { DetailsDialog } from './DetailsDialog'
 import { EditDialog } from './EditDialog'
+import { EmptyView, NoMatches } from './Empty'
+import { GroupDialog, type GroupTask } from './GroupDialog'
+import { GroupHead } from './GroupHead'
+import { type Line, linesOf, PAGE_SIZE, pageOf, pagesOf, type SectionName } from './lines'
+import { Pager } from './Pager'
 import { RemoveDialog } from './RemoveDialog'
 import { Row } from './Row'
+import { suggestGroup } from './staged'
 import { Titlebar } from './Titlebar'
 import { Toolbar } from './Toolbar'
+import { useListMotion } from './useListMotion'
 import { useSelection } from './useSelection'
+import { useStable } from './useStable'
 import { inView, matches, type View, VIEW_NAMES } from './views'
 
 export interface Arrangement {
@@ -36,6 +47,8 @@ interface Props {
   children: ReactNode
 }
 
+const NO_GROUPS: Group[] = []
+
 /** Keys such as Delete belong to a text field, unless it is an empty one. */
 const isEditing = (target: EventTarget | null): boolean =>
   (target instanceof HTMLInputElement && target.type !== 'checkbox') ||
@@ -45,34 +58,68 @@ const isEditing = (target: EventTarget | null): boolean =>
 export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run, children }: Props) {
   const { downloads, settings } = state
   const { search, filters, sort } = arrangement
-  const [opened, setOpened] = useState<string>()
+  const { layout } = settings
+  const [opened, setOpened] = useState<{ id: string; layout: string }>()
   const [editing, setEditing] = useState<string[]>()
   const [removing, setRemoving] = useState<{ ids: string[]; deleteFiles: boolean }>()
+  const [grouping, setGrouping] = useState<GroupTask>()
+  // Another view or another order starts at the first page again.
+  const [paging, setPaging] = useState({ view, arrangement, page: 0 })
   const searchBox = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLUListElement>(null)
 
-  const all = downloads.filter((download) => inView(download, view))
-  const shown = all.filter(
-    (download) => (!search.trim() || matches(download, search.trim())) && passes(download, filters),
+  // Finished downloads can be many and hardly ever change, so they are only arranged when they do.
+  const all = useStable(downloads.filter((download) => inView(download, view)))
+  const words = search.trim()
+  const narrow = (entries: Download[]): Download[] =>
+    sorted(
+      entries.filter((download) => (!words || matches(download, words)) && passes(download, filters)),
+      sort,
+    )
+  const allFinished = useStable(all.filter(({ status }) => status === 'finished'))
+  const allFailed = useStable(all.filter(({ status }) => status === 'failed'))
+  const finished = useMemo(() => narrow(allFinished), [allFinished, words, filters, sort])
+  const failed = useMemo(() => narrow(allFailed), [allFailed, words, filters, sort])
+  const unfinished = narrow(all.filter(({ status }) => status !== 'finished' && status !== 'failed'))
+  const amount = unfinished.length + failed.length + finished.length
+
+  const narrowed = Boolean(words) || countFilters(filters) > 0
+  const lines = linesOf({
+    unfinished,
+    failed,
+    finished,
+    groups: view === 'failed' || view === 'finished' ? NO_GROUPS : state.groups,
+    open: narrowed,
+  })
+  const pages = pagesOf(lines)
+  const same = paging.view === view && paging.arrangement === arrangement
+  const page = same ? Math.min(paging.page, pages - 1) : 0
+  const shownLines = pages > 1 ? pageOf(lines, page) : lines
+  const goTo = (next: number): void => {
+    setPaging({ view, arrangement, page: next })
+    list.current?.closest('.list')?.scrollTo(0, 0)
+  }
+
+  const isOpen = (group: Group): boolean => narrowed || !group.collapsed
+  const ids = useStable(
+    lines.flatMap((line) =>
+      line.kind === 'download'
+        ? [line.id]
+        : line.kind === 'group' && !isOpen(line.group)
+          ? line.members.map(({ id }) => id)
+          : [],
+    ),
   )
-  const failed = sorted(
-    shown.filter(({ status }) => status === 'failed'),
-    sort,
-  )
-  const finished = sorted(
-    shown.filter(({ status }) => status === 'finished'),
-    sort,
-  )
-  const unfinished = sorted(
-    shown.filter(({ status }) => status !== 'finished' && status !== 'failed'),
-    sort,
-  )
-  const order = [...unfinished, ...failed, ...finished].map(({ id }) => id).join()
-  const ids = useMemo(() => (order ? order.split(',') : []), [order])
-  const { selected, toggle: select, selectAll, clear } = useSelection(ids)
-  const chosen = shown.filter(({ id }) => selected.has(id))
+  const { selected, toggle: select, selectMany, selectAll, clear } = useSelection(ids)
+  const chosen = selected.size
+    ? [...unfinished, ...failed, ...finished].filter(({ id }) => selected.has(id))
+    : []
   const byIds = (wanted: string[]): Download[] => downloads.filter(({ id }) => wanted.includes(id))
+  const openId = opened?.layout === layout ? opened.id : undefined
+  const details = layout === 'cards' && openId ? downloads.find(({ id }) => id === openId) : undefined
 
   useEffect(clear, [view, clear])
+  useListMotion(list, `${shownLines.map(({ id }) => id).join()} ${openId}`, `${layout} ${page}`)
 
   const askToRemove = useCallback(
     (ids: string[], deleteFiles: boolean) => setRemoving({ ids, deleteFiles }),
@@ -81,7 +128,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
 
   // The listener stays on the window, so it reads the latest selection here.
   const latest = useRef({ selected, busy: false })
-  latest.current = { selected, busy: Boolean(editing || removing) }
+  latest.current = { selected, busy: Boolean(editing || removing || grouping || details) }
   useEffect(() => {
     const keyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey
@@ -104,14 +151,24 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
     return () => window.removeEventListener('keydown', keyDown)
   }, [selectAll, clear, askToRemove])
 
-  // New downloads join the end of the queue, which may be out of sight.
+  // New downloads join the end of the queue, which may be out of sight or on another page.
+  const [seen, setSeen] = useState(fresh)
+  if (seen !== fresh) {
+    setSeen(fresh)
+    const at = lines.findIndex(({ id }) => id === fresh[0])
+    if (at >= 0) setPaging({ view, arrangement, page: Math.floor(at / PAGE_SIZE) })
+  }
   useLayoutEffect(() => {
     for (const id of [fresh.at(-1), fresh[0]]) {
       if (id) document.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' })
     }
   }, [fresh])
 
-  const toggle = useCallback((id: string) => setOpened((current) => (current === id ? undefined : id)), [])
+  const toggle = useCallback(
+    (id: string) =>
+      setOpened((current) => (current?.id === id && current.layout === layout ? undefined : { id, layout })),
+    [layout],
+  )
   const edit = useCallback((download: Download) => setEditing([download.id]), [])
   // Taking a finished download off the list loses nothing, so it needs no question.
   const remove = useCallback(
@@ -126,37 +183,56 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
   const pausable = unfinished.filter(({ status }) => status === 'active' || status === 'queued')
   const paused = unfinished.filter(({ status }) => status === 'paused')
 
-  const list = (entries: Download[]) => (
-    <ul>
-      {entries.map((entry) => (
-        <Row
-          key={entry.id}
-          download={entry}
-          open={opened === entry.id}
-          selected={selected.has(entry.id)}
-          arrival={fresh.includes(entry.id) ? fresh.indexOf(entry.id) : undefined}
-          onToggle={toggle}
-          onSelect={select}
-          onEdit={edit}
-          onRemove={remove}
+  const section = (name: SectionName): ReactNode => {
+    const [entries, action, act] =
+      name === 'failed'
+        ? [failed, 'Try all again', (ids: string[]) => backend.resume(ids)]
+        : [finished, 'Clear list', (ids: string[]) => backend.remove(ids, { deleteFiles: false })]
+    return (
+      <li key={name} className="section-heading" data-id={`section-${name}`}>
+        {view !== name && <h2>{VIEW_NAMES[name]}</h2>}
+        <button className="text-button" onClick={() => run(() => act(entries.map(({ id }) => id)))}>
+          {action}
+        </button>
+      </li>
+    )
+  }
+
+  const Item = layout === 'cards' ? Card : Row
+  const item = (line: Line): ReactNode => {
+    if (line.kind === 'section') return section(line.name)
+    if (line.kind === 'group') {
+      const { group, members } = line
+      return (
+        <GroupHead
+          key={line.id}
+          group={group}
+          members={members}
+          all={downloads.filter((download) => download.group === group.id)}
+          open={isOpen(group)}
+          selected={selected}
+          onSelect={selectMany}
+          onRename={(group) => setGrouping({ group })}
+          onRemove={(ids) => askToRemove(ids, true)}
           run={run}
         />
-      ))}
-    </ul>
-  )
-
-  const section = (name: View, entries: Download[], action: string, act: (ids: string[]) => Promise<void>) =>
-    entries.length > 0 && (
-      <section>
-        <div className="section-heading">
-          {view !== name && <h2>{VIEW_NAMES[name]}</h2>}
-          <button className="text-button" onClick={() => run(() => act(entries.map(({ id }) => id)))}>
-            {action}
-          </button>
-        </div>
-        {list(entries)}
-      </section>
-    )
+      )
+    }
+    const { id, download, grouped } = line
+    const props: ItemProps = {
+      download,
+      grouped,
+      open: openId === id,
+      selected: selected.has(id),
+      arrival: fresh.includes(id) ? fresh.indexOf(id) : undefined,
+      onToggle: toggle,
+      onSelect: select,
+      onEdit: edit,
+      onRemove: remove,
+      run,
+    }
+    return <Item key={id} {...props} />
+  }
 
   return (
     <>
@@ -175,6 +251,17 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
             onClick={() => run(() => backend.resume(paused.map(({ id }) => id)))}
           >
             <Play size={15} aria-hidden /> Resume all
+          </button>
+        )}
+        {downloads.length > 0 && (
+          <button
+            className="icon-button"
+            aria-label="Total speed"
+            aria-pressed={settings.showSpeed}
+            title={settings.showSpeed ? 'Hide the total speed' : 'Show the total speed'}
+            onClick={() => run(() => backend.updateSettings({ showSpeed: !settings.showSpeed }))}
+          >
+            <Activity size={16} />
           </button>
         )}
         <label className="search">
@@ -205,15 +292,20 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
       {all.length > 0 && (
         <Toolbar
           all={all}
-          shown={shown}
+          shown={amount}
           selected={chosen}
           filters={filters}
           sort={sort}
+          layout={layout}
           onFilters={(filters) => onArrange({ filters })}
           onSort={(sort) => onArrange({ sort })}
+          onLayout={(layout) => run(() => backend.updateSettings({ layout }))}
           onSelectAll={selectAll}
           onClear={clear}
           onEdit={(downloads) => setEditing(downloads.map(({ id }) => id))}
+          onGroup={(downloads) =>
+            setGrouping({ ids: downloads.map(({ id }) => id), suggestion: suggestGroup(downloads) })
+          }
           onRemove={(downloads) =>
             askToRemove(
               downloads.map(({ id }) => id),
@@ -225,23 +317,21 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
       )}
       {downloads.length > 0 && (
         <div className="list" data-selecting={selected.size > 0 || undefined}>
-          {shown.length > 0 ? (
-            <div className="list-column">
-              {unfinished.length > 0 && list(unfinished)}
-              {section('failed', failed, 'Try all again', (ids) => backend.resume(ids))}
-              {section('finished', finished, 'Clear list', (ids) =>
-                backend.remove(ids, { deleteFiles: false }),
-              )}
-            </div>
+          {amount > 0 ? (
+            <>
+              <ul ref={list} className={layout === 'cards' ? 'lines cards' : 'lines'}>
+                {shownLines.map(item)}
+              </ul>
+              {pages > 1 && <Pager page={page} pages={pages} onPage={goTo} />}
+            </>
+          ) : all.length > 0 ? (
+            <NoMatches onReset={() => onArrange({ search: '', filters: NO_FILTERS })} />
           ) : (
-            <Empty
-              view={view}
-              hidden={all.length}
-              onReset={() => onArrange({ search: '', filters: NO_FILTERS })}
-            />
+            <EmptyView key={view} view={view} />
           )}
         </div>
       )}
+      {details && <DetailsDialog download={details} run={run} onClose={() => setOpened(undefined)} />}
       {editing && (
         <EditDialog
           downloads={byIds(editing)}
@@ -258,36 +348,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
           onClose={() => setRemoving(undefined)}
         />
       )}
+      {grouping && <GroupDialog task={grouping} run={run} onClose={() => setGrouping(undefined)} />}
     </>
-  )
-}
-
-function Empty({ view, hidden, onReset }: { view: View; hidden: number; onReset: () => void }) {
-  if (hidden > 0) {
-    return (
-      <div className="empty">
-        <h2>No matches</h2>
-        <p>Nothing here fits your search and filters.</p>
-        <button className="button" onClick={onReset}>
-          Show all
-        </button>
-      </div>
-    )
-  }
-  if (view === 'failed') {
-    return (
-      <div className="empty">
-        <h2>No failed downloads</h2>
-        <p>When a download stops because of a problem, it waits here with the reason.</p>
-      </div>
-    )
-  }
-  return (
-    <div className="empty">
-      <h2>Nothing here yet</h2>
-      <p>
-        {view === 'unfinished' ? 'Every download has ended.' : 'Downloads of this kind will show up here.'}
-      </p>
-    </div>
   )
 }
