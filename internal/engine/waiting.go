@@ -34,6 +34,7 @@ func (e *Engine) StartNow(ids []string) error {
 	now := time.Now().UnixMilli()
 	return e.requeue(ids, func(d *model.Download) {
 		if d.Status != model.Active {
+			e.outage.since = time.Time{}
 			d.StartAt, d.OneByOne = &now, d.OneByOne && len(ids) > 1
 		}
 	})
@@ -70,11 +71,20 @@ func (e *Engine) schedule() {
 	active, snoozed := 0, false
 	waiting := []*model.Download{}
 	for _, d := range e.list {
+		snoozes := d.StartAt != nil && *d.StartAt > now
+		offline := d.Status == model.Queued && !snoozes && e.blocked(d)
+		if offline != (d.Step == model.Offline) {
+			d.Step = ""
+			if offline {
+				d.Step = model.Offline
+			}
+			e.touch(d)
+		}
 		switch {
 		case d.Status == model.Active:
 			active++
-		case d.Status != model.Queued:
-		case d.StartAt != nil && *d.StartAt > now:
+		case d.Status != model.Queued || offline:
+		case snoozes:
 			snoozed = true
 		// A job that is still stopping has the file open. It calls schedule at its end.
 		case e.jobs[d.ID] == nil:

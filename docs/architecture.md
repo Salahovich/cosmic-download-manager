@@ -37,6 +37,8 @@ from a command line.
 | `extension` | The extension itself, as files inside the program | Hold any download logic |
 | `internal/secret` | Locks text with the key of the Windows user | |
 | `internal/icons` | Gets the icons of websites and keeps them on disk | Ask anyone but the site itself |
+| `internal/network` | Knows whether there is internet, and which proxy leads to it | Know about downloads |
+| `internal/power` | Keeps the computer awake, sends it to sleep, shuts it down | Decide when |
 | `internal/disk` | Creates, writes, checks and renames files, cleans file names | Know about HTTP |
 | `internal/store` | Reads and writes SQLite | Hold state of its own |
 | `internal/model` | The shapes all of them share, with the JSON of `types.ts` | Do anything |
@@ -64,6 +66,35 @@ Both are ways to wait as `queued`, and the rules are in [waiting.go](../internal
 While something is snoozed, the engine looks at the clock at least every 20 seconds, because one long timer would
 be late after the computer slept. Cosmic does not wake the computer. A time that passed while Cosmic was closed or
 the computer slept counts as soon as they are back.
+
+### Without the internet
+
+When a connection breaks, the engine asks Windows whether there is internet at all
+([internet.go](../internal/engine/internet.go)). If not, the download goes back to `queued` with the step
+`offline`, instead of using up its tries and failing. Every 2 seconds the engine looks whether the internet is
+back. Windows can be wrong about it, so the downloads get one more try every 30 seconds anyway. Computers in the
+same building do not need the internet, so they never wait for it.
+
+### Awake, and what comes after
+
+The computer does not go to sleep while a download runs, and for up to 30 minutes while downloads wait for the
+internet. A setting turns that off.
+
+The person can also choose what happens once, when nothing is left to download: sleep, shut down, or close
+Cosmic ([done.go](../internal/engine/done.go)). Paused and failed downloads do not hold it up, snoozed ones do. The
+last minute shows a countdown, and anything new to download takes it back.
+
+### Checksum
+
+A checksum of the person is compared when the file is complete. The file stays even when they differ, because
+the checksum can be the wrong one too, but the list, the notification and the dialog say so.
+
+### Proxy
+
+All of Cosmic goes through the same proxy: files, icons, the video tools and yt-dlp. By default it is the one of
+Windows, with its exceptions and its script if there is one. Cosmic never searches the network for a script, as
+Windows can, because that is slow and anyone in the network could answer. The password is locked with the key of
+the Windows user, and other programs get it in their environment, where nobody else can see it.
 
 ## One download
 
@@ -459,8 +490,7 @@ progress to `engine`.
 
 1. Benchmarks against aria2 and IDM, on a server with a limit per connection and on a far one. The
    goal is to be at least as fast as the best of them everywhere.
-2. Waiting without failing while the computer has no network at all.
-3. An installer.
-4. A sign-in window for video sites, so that nobody needs Firefox or a `cookies.txt` file.
-5. The browser extension in the stores of Chrome, Edge and Firefox, and its cookies for video pages.
-6. Torrents.
+2. An installer.
+3. A sign-in window for video sites, so that nobody needs Firefox or a `cookies.txt` file.
+4. The browser extension in the stores of Chrome, Edge and Firefox, and its cookies for video pages.
+5. Torrents.

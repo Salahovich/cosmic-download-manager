@@ -1101,6 +1101,10 @@ button.speed-note:hover {
   opacity: 0.75;
 }
 
+.row-verdict[data-verdict='differs'] {
+  color: var(--danger);
+}
+
 .row[data-status='active'] .row-state,
 .group:has([data-active]) .row-state {
   color: var(--text);
@@ -1631,7 +1635,11 @@ button.speed-note:hover {
   color: var(--text);
 }
 
-.titlebar [aria-pressed='true'] {
+.when-done[data-pressed] {
+  color: var(--accent-text);
+}
+
+.titlebar :is([aria-pressed='true'], [data-pressed]:not(.when-done)) {
   background: var(--selected);
   color: var(--text);
 }
@@ -2399,6 +2407,12 @@ button.speed-note:hover {
   background: var(--selected);
 }
 
+.menu-title {
+  padding: 6px 10px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .menu svg {
   color: var(--muted);
 }
@@ -2898,6 +2912,7 @@ dialog[data-closing] {
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   justify-items: start;
   font-weight: 500;
@@ -3251,7 +3266,8 @@ dialog[data-closing] {
   --open: 230px;
 }
 
-.add-more {
+.add-more,
+.add-checksum {
   --open: 260px;
 }
 
@@ -3261,6 +3277,7 @@ dialog[data-closing] {
 }
 
 .add .icon-button[aria-pressed='true'],
+.add-checksum:has(> [data-set]) > .icon-button,
 .add-snooze[data-set] > .icon-button:first-child {
   color: var(--accent-text);
 }
@@ -3510,6 +3527,26 @@ dialog[data-closing] {
   white-space: nowrap;
 }
 
+.verdict[data-verdict='matches'] svg {
+  animation: settle 320ms var(--out);
+  color: var(--accent-text);
+}
+
+.verdict[data-verdict='differs'] {
+  color: var(--danger);
+}
+
+.field > .copy-line {
+  width: 100%;
+}
+
+.countdown {
+  display: inline-block;
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 .connected {
   display: flex;
   align-items: center;
@@ -3590,6 +3627,21 @@ kbd {
 .setting p {
   color: var(--muted);
   font-size: 13px;
+}
+
+.proxy {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.proxy > .field:first-child {
+  grid-column: 1 / -1;
+}
+
+.proxy > .button {
+  height: 36px;
 }
 
 .path {

@@ -5,7 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"log"
+	"net/http"
+	"net/url"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -15,6 +16,7 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/engine"
 	"github.com/Salahovich/cosmic-download-manager/internal/icons"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	"github.com/Salahovich/cosmic-download-manager/internal/power"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
@@ -47,7 +49,9 @@ type Service struct {
 // New keeps its data in the folder. What can be fetched again goes into cache:
 // the programs for video sites, and the icons of websites.
 func New(folder, cache string, notifier *notifications.NotificationService, bridge *browser.Bridge) *Service {
-	return &Service{folder: folder, cache: cache, notifier: notifier, bridge: bridge, smalls: map[string]*small{}, icons: icons.New(filepath.Join(cache, "icons"))}
+	s := &Service{folder: folder, cache: cache, notifier: notifier, bridge: bridge, smalls: map[string]*small{}}
+	s.icons = icons.New(filepath.Join(cache, "icons"), func(request *http.Request) (*url.URL, error) { return s.engine.Proxy(request) })
+	return s
 }
 
 // ServiceStartup is called by Wails before the window opens.
@@ -56,7 +60,9 @@ func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) er
 	if err != nil {
 		return err
 	}
-	s.engine, err = engine.Open(filepath.Join(s.folder, "cosmic.db"), downloads, filepath.Join(s.cache, "tools"), engine.Events{Changed: s.changed, Ended: s.ended})
+	s.engine, err = engine.Open(filepath.Join(s.folder, "cosmic.db"), downloads, filepath.Join(s.cache, "tools"), engine.Events{
+		Changed: s.changed, Ended: s.ended, Busy: power.KeepAwake, Done: s.done,
+	})
 	return err
 }
 
@@ -71,6 +77,10 @@ func (s *Service) ServiceShutdown() error {
 // changed tells the window what is new. A hidden window does not need to know.
 func (s *Service) changed(change engine.Change) {
 	s.changedSmall(change)
+	if change.WhenDone != nil && change.WhenDone.At != nil {
+		// The window only learns about it when it is open.
+		go s.lastMinute(change.WhenDone.Action)
+	}
 	if !s.hidden.Load() {
 		application.Get().Event.Emit("changes", change)
 	}
@@ -83,15 +93,15 @@ func (s *Service) ended(d model.Download) {
 	settings := s.engine.Settings()
 	options := notifications.NotificationOptions{ID: "download-" + d.ID, Title: "Download finished", Body: d.Name}
 	switch {
+	case d.Verdict == model.Differs:
+		options.Title, options.Body = "This file is not the right one", d.Name+"\nIts checksum differs from yours."
 	case d.Status == model.Finished && settings.NotifyWhenFinished:
 	case d.Status == model.Failed && settings.NotifyWhenFailed:
 		options.Title, options.Body = "Download failed", d.Name+"\n"+d.Failure.Message
 	default:
 		return
 	}
-	if err := s.notifier.SendNotification(options); err != nil {
-		log.Println("could not show a notification:", err)
-	}
+	s.notify(options)
 }
 
 // Shown and Hidden follow the window.

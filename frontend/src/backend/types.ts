@@ -70,12 +70,19 @@ export interface Download {
   quality?: QualityId
   /** The id of the group it belongs to. */
   group?: string
-  /** What an active video is busy with when it is not downloading. */
-  step?: 'preparing' | 'joining'
+  /**
+   * What it is busy with when it is not downloading: a queued one can wait for the
+   * internet, and a finished one can be compared with its checksum.
+   */
+  step?: 'preparing' | 'joining' | 'offline' | 'checking'
   /** When a snoozed download starts. It is queued until then. */
   startAt?: number
   /** Waits until nothing else runs, so that such downloads go one after another. */
   oneByOne?: boolean
+  /** What the finished file should have. */
+  checksum?: string
+  /** Whether it has it. Undefined until it was compared. */
+  verdict?: 'matches' | 'differs'
 }
 
 /** Keeps unfinished downloads together in the list. It ends when all of them are finished. */
@@ -116,6 +123,8 @@ export interface NewDownload {
   quality?: QualityId
   startAt?: number
   oneByOne?: boolean
+  /** Any text with a checksum in it. */
+  checksum?: string
 }
 
 /** What can still be changed after a download was added. */
@@ -130,6 +139,8 @@ export interface DownloadChanges {
   speedLimit?: OwnLimit
   /** Starts the video again. */
   quality?: QualityId
+  /** Any text with a checksum in it. An empty one takes it away. */
+  checksum?: string
 }
 
 export interface Settings {
@@ -165,6 +176,30 @@ export interface Settings {
   videoQuality: QualityId
   /** Where the person is signed in to video sites: '', 'firefox', or the path of a cookies.txt file. */
   signIn: string
+  /** Stops the computer from going to sleep while something is downloading. */
+  keepAwake: boolean
+  /** 'own' uses the address, name and password below it. */
+  proxy: 'system' | 'none' | 'own'
+  proxyAddress: string
+  proxyUser: string
+  proxyPassword: string
+}
+
+/** What the computer can do when nothing is left to download. */
+export type DoneAction = '' | 'sleep' | 'shutdown' | 'quit'
+
+export interface WhenDone {
+  action: DoneAction
+  /** When it happens. Only set in the last minute. */
+  at?: number
+}
+
+export interface Checksum {
+  /** The kind, such as SHA-256. */
+  name: string
+  value: string
+  /** Undefined when there was nothing to compare with. */
+  verdict?: 'matches' | 'differs'
 }
 
 /** The programs that video sites need. They are downloaded once. */
@@ -183,6 +218,7 @@ export interface AppState {
   groups: Group[]
   settings: Settings
   tools: ToolsStatus
+  whenDone: WhenDone
 }
 
 /** A finished download as the statistics remember it, even after it left the list. */
@@ -342,4 +378,10 @@ export interface Backend {
   /** Statistics for the last days, today included. */
   getStats(days: number): Promise<Stats>
   clearStats(): Promise<void>
+  /** Chooses what happens once, when nothing is left to download. */
+  setWhenDone(action: DoneAction): Promise<void>
+  /** Does it without waiting for the end of the last minute. */
+  doNow(): Promise<void>
+  /** Reads a finished file. An expected checksum is compared, and the download remembers the result. */
+  checksum(id: string, expected: string): Promise<Checksum>
 }

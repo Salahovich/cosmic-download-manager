@@ -5,6 +5,7 @@ package fetch
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
@@ -52,6 +54,32 @@ func (e *StatusError) lasting() bool {
 	return e.Code < 500 && e.Code != http.StatusTooManyRequests && e.Code != http.StatusRequestTimeout
 }
 
+// ProxyError is an answer from the proxy instead of the server.
+type ProxyError struct{ Code int }
+
+func (e *ProxyError) Error() string { return "the proxy answered " + strconv.Itoa(e.Code) }
+
+// ErrUnreachable is for other packages that could not reach a server.
+var ErrUnreachable = errors.New("the server could not be reached")
+
+// Unreachable tells whether an error can come from a missing connection to the
+// internet, and not from the server, the disk or the person.
+func Unreachable(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, ErrUnreachable) {
+		return true
+	}
+	var status *StatusError
+	var proxy *ProxyError
+	var write *WriteError
+	var certificate *tls.CertificateVerificationError
+	var failure *model.Failure
+	return !errors.As(err, &status) && !errors.As(err, &proxy) && !errors.As(err, &write) && !errors.As(err, &certificate) &&
+		!errors.As(err, &failure) && !errors.Is(err, ErrInsecure) && !errors.Is(err, ErrChanging)
+}
+
 // Info is what a server says about a file.
 type Info struct {
 	Name        string
@@ -82,6 +110,28 @@ type Client struct {
 	stall time.Duration
 	// header goes with every request.
 	header http.Header
+	way    *way
+}
+
+// way is how to reach the internet. All clients that come from one share it.
+type way struct {
+	proxy   atomic.Pointer[func(*http.Request) (*url.URL, error)]
+	offline atomic.Pointer[func() bool]
+}
+
+// SetProxy changes the way for all connections from now on.
+func (c *Client) SetProxy(choose func(*http.Request) (*url.URL, error)) {
+	c.way.proxy.Store(&choose)
+	c.http.CloseIdleConnections()
+}
+
+// SetOffline tells how to find out that there is no internet. More tries are
+// then a waste, and a download gives up at once.
+func (c *Client) SetOffline(offline func() bool) { c.way.offline.Store(&offline) }
+
+func (c *Client) hopeless(err error) bool {
+	offline := c.way.offline.Load()
+	return offline != nil && Unreachable(err) && (*offline)()
 }
 
 func NewClient() *Client {
@@ -89,10 +139,22 @@ func NewClient() *Client {
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	cookies, _ := cookiejar.New(nil)
-	return &Client{stall: stallTime, http: &http.Client{
+	way := &way{}
+	return &Client{stall: stallTime, way: way, http: &http.Client{
 		Jar: cookies,
 		Transport: &http.Transport{
-			Proxy:                 http.ProxyFromEnvironment,
+			Proxy: func(request *http.Request) (*url.URL, error) {
+				if choose := way.proxy.Load(); choose != nil {
+					return (*choose)(request)
+				}
+				return http.ProxyFromEnvironment(request)
+			},
+			OnProxyConnectResponse: func(_ context.Context, _ *url.URL, _ *http.Request, answer *http.Response) error {
+				if answer.StatusCode != http.StatusOK {
+					return &ProxyError{answer.StatusCode}
+				}
+				return nil
+			},
 			Protocols:             protocols,
 			DialContext:           (&net.Dialer{Timeout: 15 * time.Second}).DialContext,
 			TLSHandshakeTimeout:   15 * time.Second,
@@ -140,7 +202,7 @@ func (c *Client) As(access *model.Access) *Client {
 	if access.Agent != "" {
 		header.Set("User-Agent", access.Agent)
 	}
-	return &Client{http: &own, stall: c.stall, header: header}
+	return &Client{http: &own, stall: c.stall, header: header, way: c.way}
 }
 
 // source is where a file comes from.

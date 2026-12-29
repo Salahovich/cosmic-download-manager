@@ -1,6 +1,7 @@
 import {
   AlarmClock,
   ArrowDown,
+  Fingerprint,
   Group as GroupIcon,
   Link2,
   ListChecks,
@@ -22,6 +23,7 @@ import {
 } from 'react'
 import type { Download, NewDownload, QualityId, Settings, ToolsStatus } from './backend/types'
 import { Checkbox } from './Checkbox'
+import { findChecksum } from './checksum'
 import { FileIcon } from './FileIcon'
 import { formatBytes, formatClock } from './format'
 import { findLinks } from './links'
@@ -70,6 +72,7 @@ export interface AddProps {
 }
 
 const NOTHING: Download[] = []
+const NOT_A_CHECKSUM = 'That is not a checksum. Cosmic knows MD5, SHA-1, SHA-256, SHA-384 and SHA-512.'
 const NOT_A_LINK = 'That is not a web link. Links start with http:// or https://.'
 /** A line of the list with the gap after it, and the least and most height of all of them together. */
 const [LINE, LEAST, MOST] = [48, 190, 460]
@@ -97,6 +100,9 @@ export function AddForm(props: AddProps) {
   /** Waits until nothing else runs. */
   const [queued, setQueued] = useState(false)
   const [startAt, setStartAt] = useState<number>()
+  /** What the finished file should have. The field stays open while there is something in it. */
+  const [checksum, setChecksum] = useState('')
+  const [comparing, setComparing] = useState(false)
   const [sending, setSending] = useState(false)
   // What was just added does not count as there already while the dialog closes.
   const downloads = sending ? NOTHING : props.downloads
@@ -123,6 +129,9 @@ export function AddForm(props: AddProps) {
     ? sizes.reduce<number>((sum, size) => sum + size!, 0)
     : 0
   /** One file has nothing to wait for. */
+  /** Only one file can have it, and nobody knows it for a video. */
+  const compares = Boolean(only && isUsable(only) && only.info && !only.info.video)
+  const badChecksum = compares && checksum.trim() !== '' && !findChecksum(checksum)
   const inTurn = queued && chosen.length > 1
 
   const write = (value: string): void => {
@@ -152,10 +161,16 @@ export function AddForm(props: AddProps) {
     event.preventDefault()
     if (text.trim()) return void stageText(text)
     if (chosen.length === 0 || reading || sending) return
+    if (badChecksum) return complain(NOT_A_CHECKSUM)
     setSending(true)
     const [added] = await Promise.all([
       props.onDownload(
-        chosen.map((link) => ({ ...toDownload(link, common), startAt, oneByOne: inTurn })),
+        chosen.map((link) => ({
+          ...toDownload(link, common),
+          startAt,
+          oneByOne: inTurn,
+          ...(compares && { checksum }),
+        })),
         grouped ? group : undefined,
       ),
       wait(still.matches ? 0 : DROP),
@@ -488,7 +503,7 @@ export function AddForm(props: AddProps) {
             {/* The time makes room for the field of another link. */}
             <div
               className="swipe-field add-snooze"
-              data-open={(startAt !== undefined && !adding) || undefined}
+              data-open={(startAt !== undefined && !adding && !comparing) || undefined}
               data-set={startAt !== undefined || undefined}
             >
               <Popover
@@ -523,6 +538,32 @@ export function AddForm(props: AddProps) {
                 </>
               )}
             </div>
+            {compares && (
+              <SwipeField
+                className="add-checksum"
+                label="Checksum from the website"
+                action={checksum ? 'Checksum: compared when the file is there' : 'Compare with a checksum'}
+                icon={<Fingerprint size={17} />}
+                open={comparing && !adding}
+                onOpen={(open) => {
+                  setAdding(false)
+                  setComparing(open)
+                }}
+                placeholder="Paste its checksum"
+                value={checksum}
+                aria-invalid={badChecksum || undefined}
+                data-set={checksum !== '' || undefined}
+                onChange={(event) => {
+                  if (badChecksum) forgive()
+                  setChecksum(event.target.value)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape') return
+                  event.preventDefault()
+                  setComparing(false)
+                }}
+              />
+            )}
           </div>
         )}
         <button type="button" className="button" onClick={props.onCancel}>

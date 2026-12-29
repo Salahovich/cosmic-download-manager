@@ -9,6 +9,7 @@ import {
   Globe,
   type LucideIcon,
   Palette,
+  Router,
   SlidersHorizontal,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
@@ -31,6 +32,7 @@ import { FileIcon } from './FileIcon'
 import { folderName, formatBytes, formatLimit, formatWhen } from './format'
 import { LimitField, MB, SpeedInput } from './LimitField'
 import { Logo } from './Logo'
+import { ProxyFields } from './ProxyFields'
 import { QualitySelect } from './QualitySelect'
 import { RemoveDialog } from './RemoveDialog'
 import { Select } from './Select'
@@ -46,6 +48,7 @@ export type Section =
   | 'browsers'
   | 'videos'
   | 'speed'
+  | 'network'
   | 'files'
   | 'notifications'
   | 'history'
@@ -58,6 +61,7 @@ const SECTIONS: Record<Section, { name: string; icon: LucideIcon }> = {
   browsers: { name: 'Browsers', icon: Globe },
   videos: { name: 'Video sites', icon: Clapperboard },
   speed: { name: 'Speed limits', icon: Gauge },
+  network: { name: 'Network', icon: Router },
   files: { name: 'Files', icon: Folder },
   notifications: { name: 'Notifications', icon: Bell },
   history: { name: 'History', icon: History },
@@ -128,6 +132,7 @@ const CONTENT: Record<Section, (props: SectionProps) => ReactNode> = {
   browsers: BrowsersSection,
   videos: VideosSection,
   speed: SpeedSection,
+  network: NetworkSection,
   files: FilesSection,
   notifications: NotificationsSection,
   history: HistorySection,
@@ -201,6 +206,16 @@ function GeneralSection({ settings, save }: SectionProps) {
           label="Start with Windows"
           checked={settings.startWithSystem}
           onChange={(startWithSystem) => save({ startWithSystem })}
+        />
+      </Setting>
+      <Setting
+        title="Keep the computer awake"
+        note="It does not go to sleep while something is downloading. The screen can still turn off."
+      >
+        <Switch
+          label="Keep the computer awake"
+          checked={settings.keepAwake}
+          onChange={(keepAwake) => save({ keepAwake })}
         />
       </Setting>
       <Setting title="Offer copied links" note="Copy a link, come back here, and add it with one click.">
@@ -424,6 +439,32 @@ function OwnLimitLine(props: { download: Download; globalLimit: number; onSave: 
       </span>
       <LimitField value={limit} globalLimit={globalLimit} onChange={setLimit} />
     </li>
+  )
+}
+
+function NetworkSection({ settings, save, run }: SectionProps) {
+  return (
+    <>
+      <Setting
+        title="Proxy"
+        note="A server between you and the internet. Most people do not have one, except at work."
+      >
+        <Select
+          label="Proxy"
+          value={settings.proxy}
+          choices={[
+            { value: 'system', name: 'Same as Windows' },
+            { value: 'none', name: 'No proxy' },
+            { value: 'own', name: 'Another one' },
+          ]}
+          onChange={(proxy) => save({ proxy })}
+        />
+      </Setting>
+      {settings.proxy === 'own' && <ProxyFields settings={settings} run={run} />}
+      <p className="settings-none">
+        When the internet is gone, your downloads wait and go on by themselves once it is back.
+      </p>
+    </>
   )
 }
 

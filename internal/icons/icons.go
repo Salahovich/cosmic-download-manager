@@ -51,12 +51,17 @@ type Store struct {
 	running map[string]chan struct{}
 }
 
-func New(folder string) *Store {
+// New keeps the icons in the folder. The proxy can be nil.
+func New(folder string, proxy func(*http.Request) (*url.URL, error)) *Store {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if proxy != nil {
+		transport.Proxy = proxy
+	}
 	return &Store{
 		folder:  folder,
 		slots:   make(chan struct{}, 4),
 		running: map[string]chan struct{}{},
-		http: &http.Client{CheckRedirect: func(next *http.Request, before []*http.Request) error {
+		http: &http.Client{Transport: transport, CheckRedirect: func(next *http.Request, before []*http.Request) error {
 			if len(before) >= 5 {
 				return errors.New("too many redirects")
 			}

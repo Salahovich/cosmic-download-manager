@@ -106,6 +106,8 @@ type fixture struct {
 	folder string
 	site   *site
 	ended  chan model.Download
+	done   chan string
+	awake  atomic.Bool
 }
 
 func setup(t *testing.T, s *site) *fixture {
@@ -123,7 +125,10 @@ func (f *fixture) database() string {
 func (f *fixture) open() {
 	f.t.Helper()
 	f.ended = make(chan model.Download, 100)
-	e, err := Open(f.database(), f.folder, filepath.Join(filepath.Dir(f.folder), "tools"), Events{Ended: func(d model.Download) { f.ended <- d }})
+	f.done = make(chan string, 1)
+	e, err := Open(f.database(), f.folder, filepath.Join(filepath.Dir(f.folder), "tools"), Events{
+		Ended: func(d model.Download) { f.ended <- d }, Busy: f.awake.Store, Done: func(action string) { f.done <- action },
+	})
 	if err != nil {
 		f.t.Fatal(err)
 	}

@@ -51,7 +51,7 @@ func (e *Engine) start(d *model.Download) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	j := &job{cancel: cancel, done: make(chan struct{}), counted: d.Received}
 	j.safe = fetch.Progress{Received: d.Received, Parts: d.Parts}
-	d.Status, d.Failure, d.StartAt = model.Active, nil, nil
+	d.Status, d.Failure, d.StartAt, d.Step = model.Active, nil, nil, ""
 	if d.Quality == "" && d.Path == "" && video.IsPage(d.URL) {
 		// It was added by a Cosmic that did not know video sites, or got a new link.
 		d.Quality = video.CleanQuality(e.settings.VideoQuality)
@@ -327,6 +327,8 @@ func (e *Engine) finish(j *job, id, path string, err error) {
 		// A small file can be done before its speed was ever measured.
 		d.Seconds = max(d.Seconds, 0.001)
 		d.PeakSpeed = max(d.PeakSpeed, float64(d.Received)/d.Seconds)
+	case d.Status == model.Active && !e.closing && e.cutOff(err, d.URL):
+		d.Status = model.Queued
 	case d.Status == model.Active && !e.closing:
 		d.Status, d.Failure = model.Failed, explain(err, d.URL, e.settings.Tries)
 	}
@@ -339,7 +341,9 @@ func (e *Engine) finish(j *job, id, path string, err error) {
 		}
 	}
 	over := *d
-	if d.Status == model.Finished || d.Status == model.Failed {
+	if d.Status == model.Finished && d.Checksum != "" {
+		e.verify(d)
+	} else if d.Status == model.Finished || d.Status == model.Failed {
 		e.justEnded = append(e.justEnded, over)
 	}
 	e.touch(d)

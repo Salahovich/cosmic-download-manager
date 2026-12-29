@@ -8,13 +8,24 @@ interface Props {
   panelClassName: string
   label?: string
   title?: string
+  /** For a button that shows whether something is on. */
+  pressed?: boolean
   /** For a panel to choose one thing from. */
   role?: 'listbox'
   children: (close: () => void) => ReactNode
 }
 
 /** A button with a panel that opens next to it and closes on Escape or a click elsewhere. */
-export function Popover({ trigger, className, panelClassName, label, title, role, children }: Props) {
+export function Popover({
+  trigger,
+  className,
+  panelClassName,
+  label,
+  title,
+  pressed,
+  role,
+  children,
+}: Props) {
   const id = useId()
   const anchor = `--anchor-${id.replace(/\W/g, '')}`
   const panel = useRef<HTMLDivElement>(null)
@@ -54,6 +65,7 @@ export function Popover({ trigger, className, panelClassName, label, title, role
         role={role && 'combobox'}
         aria-label={label}
         title={title}
+        data-pressed={pressed || undefined}
         popoverTarget={id}
         style={{ anchorName: anchor }}
         onKeyDown={(event) => {

@@ -177,7 +177,7 @@ func (p *Pieces) load(ctx context.Context, one *piece, from Piece) {
 		p.mu.Lock()
 		works := p.accepted
 		p.mu.Unlock()
-		if err := rest(ctx, err, failures, p.options.Tries, p.backoff(failures), works); err != nil {
+		if err := p.client.rest(ctx, err, failures, p.options.Tries, p.backoff(failures), works); err != nil {
 			p.mu.Lock()
 			if p.failed == nil {
 				p.failed = err

@@ -10,6 +10,7 @@ import { findLinks, kindOf, nameFromLink } from './links'
 import { sectionOf } from './lines'
 import { type Section, SettingsPage } from './SettingsPage'
 import { Sidebar } from './Sidebar'
+import { LastMinute } from './WhenDone'
 import { SpeedCard } from './SpeedCard'
 import { StatsPage } from './StatsPage'
 import { useCopiedLink } from './useCopiedLink'
@@ -290,6 +291,7 @@ export function App() {
           )}
         </main>
         <Toast />
+        {state.whenDone.at !== undefined && <LastMinute whenDone={state.whenDone} run={run} />}
         {adding && (
           <AddDialog
             staged={staged}

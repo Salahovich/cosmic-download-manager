@@ -6,11 +6,20 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
 	"github.com/Salahovich/cosmic-download-manager/internal/tools"
 )
 
 const signIn = "If you can watch it when you are signed in, set up your sign-in in Settings, Video sites."
+
+// unreachable is what yt-dlp says when there is no answer at all.
+var unreachable = regexp.MustCompile(`(?i)getaddrinfo|timed out|timeout|unable to connect|connection|TransportError`)
+
+// silent can be read as a failure, and as a sign that there is no internet.
+func silent(site string) error {
+	return errors.Join(fetch.ErrUnreachable, failure("%s does not answer.", "Check your internet connection, then try again.", site))
+}
 
 // problems turns what yt-dlp says into words for a person. The first match wins.
 var problems = []struct {
@@ -30,13 +39,12 @@ var problems = []struct {
 	{regexp.MustCompile(`(?i)HTTP Error 429|too many requests|rate.?limit`), "%s gets too many requests from you.", "Wait a while, then try again."},
 	{regexp.MustCompile(`(?i)HTTP Error (404|410)|not found|removed|deleted|no longer|unavailable|does not exist|not available|terminated`), "This video is no longer on %s.", "Check the link, or look for the video somewhere else."},
 	{regexp.MustCompile(`(?i)HTTP Error 403|forbidden`), "%s refused to show this video (403).", "Try again later. If it keeps happening, update the video tools in Settings, Video sites."},
-	{regexp.MustCompile(`(?i)getaddrinfo|timed out|timeout|unable to connect|connection|TransportError`), "%s does not answer.", "Check your internet connection, then try again."},
 }
 
 func explain(err error, site string) error {
 	var run *tools.RunError
 	if errors.Is(err, context.DeadlineExceeded) {
-		return failure("%s does not answer.", "Check your internet connection, then try again.", site)
+		return silent(site)
 	}
 	if !errors.As(err, &run) {
 		return err
@@ -50,6 +58,9 @@ func explain(err error, site string) error {
 		if problem.said.MatchString(said) {
 			return failure(problem.message, problem.advice, site)
 		}
+	}
+	if unreachable.MatchString(said) {
+		return silent(site)
 	}
 	return failure("Cosmic could not read this page on %s.", "The site may have changed. Update the video tools in Settings, Video sites, then try again.", site)
 }

@@ -6,6 +6,8 @@ import type {
   Backend,
   Browser,
   BrowserLink,
+  Checksum,
+  DoneAction,
   Download,
   DownloadChanges,
   FileRecord,
@@ -199,6 +201,18 @@ export class GoEngine implements Backend {
 
   clearStats(): Promise<void> {
     return call('ClearHistory')
+  }
+
+  setWhenDone(action: DoneAction): Promise<void> {
+    return this.act('SetWhenDone', action)
+  }
+
+  doNow(): Promise<void> {
+    return call('DoNow')
+  }
+
+  checksum(id: string, expected: string): Promise<Checksum> {
+    return call('Checksum', id, expected)
   }
 
   /** The new state is there when the action resolves. */

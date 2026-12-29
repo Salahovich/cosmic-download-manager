@@ -10,6 +10,7 @@ const state: Numbered = {
   groups: [],
   settings: { tries: 5 } as Settings,
   tools,
+  whenDone: { action: '' },
 }
 
 test('replaces, removes and appends', () => {
@@ -20,7 +21,13 @@ test('replaces, removes and appends', () => {
     groups: [],
     settings: state.settings,
     tools,
+    whenDone: { action: '' },
   })
+})
+
+test('takes over what happens when everything is done', () => {
+  const whenDone = { action: 'sleep', at: 9 } as const
+  expect(merge(state, { number: 5, downloads: [], removed: [], whenDone })).toMatchObject({ whenDone })
 })
 
 test('takes over new settings', () => {

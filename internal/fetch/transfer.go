@@ -237,11 +237,11 @@ func (t *Transfer) begin(ctx context.Context, ranges bool) (*connection, error) 
 
 // rest waits before the next try, or returns the error when there is no next try.
 func (t *Transfer) rest(ctx context.Context, err error, failures int) error {
-	return rest(ctx, err, failures, t.options.Tries, t.backoff(failures), t.works())
+	return t.client.rest(ctx, err, failures, t.options.Tries, t.backoff(failures), t.works())
 }
 
 // rest gets works as true when the server has sent something during this run.
-func rest(ctx context.Context, err error, failures, tries int, wait time.Duration, works bool) error {
+func (client *Client) rest(ctx context.Context, err error, failures, tries int, wait time.Duration, works bool) error {
 	var status *StatusError
 	if errors.As(err, &status) {
 		// From a link that just worked, "forbidden" can mean "too many connections".
@@ -255,7 +255,8 @@ func rest(ctx context.Context, err error, failures, tries int, wait time.Duratio
 		}
 	}
 	var write *WriteError
-	if errors.As(err, &write) || errors.Is(err, ErrInsecure) || failures >= tries {
+	var proxy *ProxyError
+	if errors.As(err, &write) || errors.As(err, &proxy) || errors.Is(err, ErrInsecure) || failures >= tries || client.hopeless(err) {
 		return err
 	}
 	select {

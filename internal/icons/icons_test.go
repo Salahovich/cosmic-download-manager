@@ -52,7 +52,7 @@ func (w *web) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func open(t *testing.T, pages map[string]string) (*Store, *web) {
 	w := &web{pages: pages}
-	s := New(t.TempDir())
+	s := New(t.TempDir(), nil)
 	s.http.Transport = w
 	return s, w
 }
@@ -120,7 +120,7 @@ func TestAsksOnce(t *testing.T) {
 	// What is on disk is there after a restart, also for a site without an icon.
 	s.Get(ctx, "https://none.example.org/1", true)
 	asked := len(w.asked)
-	again := New(s.folder)
+	again := New(s.folder, nil)
 	again.http.Transport = w
 	if again.Get(ctx, "https://a.example.com/2", false) == "" || again.Get(ctx, "https://none.example.org/2", true) != "" {
 		t.Error("forgot what it knew")

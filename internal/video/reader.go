@@ -42,6 +42,8 @@ type Reader struct {
 	asking chan struct{}
 	// SignIn is where to find the cookies of the person: "", "firefox" or a file.
 	SignIn func() string
+	// Environment has the proxy for yt-dlp. It can be nil.
+	Environment func() []string
 
 	mu    sync.Mutex
 	pages map[string]reading
@@ -176,7 +178,11 @@ func (r *Reader) ask(ctx context.Context, paths tools.Paths, link string) (*page
 		}
 		cookies, forget := r.cookies()
 		arguments = append(arguments, cookies...)
-		text, err := tools.Run(ctx, paths.YtDlp, append(arguments, "--", address)...)
+		var environment []string
+		if r.Environment != nil {
+			environment = r.Environment()
+		}
+		text, err := tools.RunWith(ctx, environment, paths.YtDlp, append(arguments, "--", address)...)
 		forget()
 		if err != nil {
 			return nil, explain(err, siteOf(link))

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { Download, DownloadChanges } from './backend/types'
+import { findChecksum } from './checksum'
 import { ConnectionsField } from './ConnectionsField'
 import { Dialog } from './Dialog'
 import { folderName } from './format'
@@ -22,11 +23,13 @@ export function EditDialog({ download, globalLimit, run, onClose }: Props) {
 
   const unfinished = download.status !== 'finished'
   const { name, url, folder, connections, speedLimit, quality } = { ...download, ...changes }
+  const { checksum = '' } = { ...download, ...changes }
+  const badChecksum = checksum.trim() !== '' && !findChecksum(checksum)
   const badName = !name.trim()
   const badLink = changes.url !== undefined && findLinks(changes.url).length !== 1
 
   const save = async (close: () => void): Promise<void> => {
-    if (badName || badLink) return
+    if (badName || badLink || badChecksum) return
     // It may have finished while the dialog was open. Then only these two can still change.
     const { name, folder, url, ...rest } = changes
     const next = {
@@ -116,13 +119,29 @@ export function EditDialog({ download, globalLimit, run, onClose }: Props) {
               </div>
             </>
           )}
+          {unfinished && !quality && (
+            <label className="field">
+              Checksum
+              <input
+                value={checksum}
+                spellCheck={false}
+                placeholder="None"
+                onChange={(event) => change({ checksum: event.target.value })}
+              />
+              {badChecksum ? (
+                <span className="field-error">This is not an MD5 or SHA checksum.</span>
+              ) : (
+                <span className="note">Cosmic compares it when the file is there.</span>
+              )}
+            </label>
+          )}
           <div className="dialog-actions">
             <button type="button" className="button" onClick={close}>
               Cancel
             </button>
             <button
               className="button button-primary"
-              disabled={badName || badLink || Object.keys(changes).length === 0}
+              disabled={badName || badLink || badChecksum || Object.keys(changes).length === 0}
             >
               Save changes
             </button>

@@ -57,6 +57,9 @@ func (e *Engine) count(d *model.Download, j *job, passed float64) int64 {
 		}
 	}
 	fresh := max(progress.Received-j.counted, 0)
+	if fresh > 0 {
+		e.outage.began = time.Time{}
+	}
 	j.counted = progress.Received
 	d.Received, d.Parts, d.Speed = progress.Received, progress.Parts, progress.Speed
 	if j.video != nil {

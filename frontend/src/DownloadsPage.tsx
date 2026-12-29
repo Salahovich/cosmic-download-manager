@@ -7,6 +7,7 @@ import { countFilters, type Filters, NO_FILTERS, passes, type Sort, sorted } fro
 import { backend } from './backend'
 import type { AppState, Download, Group } from './backend/types'
 import { Card } from './Card'
+import { ChecksumDialog } from './ChecksumDialog'
 import { DetailsDialog } from './DetailsDialog'
 import { EditDialog } from './EditDialog'
 import { EmptyView, NoMatches } from './Empty'
@@ -27,6 +28,7 @@ import { useSelection } from './useSelection'
 import { useStable } from './useStable'
 import { inView, matches, type View, VIEW_NAMES } from './views'
 import { isInLine } from './waiting'
+import { WhenDoneButton } from './WhenDone'
 
 export interface Arrangement {
   search: string
@@ -91,6 +93,7 @@ export function DownloadsPage(props: Props) {
   const [removing, setRemoving] = useState<{ ids: string[]; deleteFiles: boolean }>()
   const [grouping, setGrouping] = useState<GroupTask>()
   const [snoozing, setSnoozing] = useState<string[]>()
+  const [checking, setChecking] = useState<string>()
   // Another view or another order starts at the first page again.
   const [paging, setPaging] = useState({ view, arrangement, page: 0 })
   /** It also stays open while there is something in it. */
@@ -149,6 +152,7 @@ export function DownloadsPage(props: Props) {
     : []
   const byIds = (wanted: string[]): Download[] => downloads.filter(({ id }) => wanted.includes(id))
   const edited = editing ? downloads.find(({ id }) => id === editing) : undefined
+  const checked = checking ? downloads.find(({ id }) => id === checking) : undefined
   const openId = opened?.layout === layout ? opened.id : undefined
   const details = layout === 'cards' && openId ? downloads.find(({ id }) => id === openId) : undefined
 
@@ -168,7 +172,10 @@ export function DownloadsPage(props: Props) {
 
   // The listener stays on the window, so it reads the latest selection here.
   const latest = useRef({ selected, busy: false })
-  latest.current = { selected, busy: Boolean(edited || removing || grouping || snoozing || details) }
+  latest.current = {
+    selected,
+    busy: Boolean(edited || removing || grouping || snoozing || checked || details),
+  }
   useEffect(() => {
     const keyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey
@@ -285,6 +292,7 @@ export function DownloadsPage(props: Props) {
       onSelect: select,
       onEdit: edit,
       onSnooze: setSnoozing,
+      onCheck: setChecking,
       onRemove: remove,
       run,
     }
@@ -294,6 +302,13 @@ export function DownloadsPage(props: Props) {
   return (
     <>
       <Titlebar title={VIEW_NAMES[view]}>
+        {downloads.length > 0 && (
+          <WhenDoneButton
+            action={state.whenDone.action}
+            busy={downloads.some(({ status }) => status === 'active' || status === 'queued')}
+            run={run}
+          />
+        )}
         {downloads.length > 0 && (
           <button
             className="icon-button"
@@ -422,6 +437,7 @@ export function DownloadsPage(props: Props) {
           onClose={() => setSnoozing(undefined)}
         />
       )}
+      {checked && <ChecksumDialog download={checked} onClose={() => setChecking(undefined)} />}
       {grouping && (
         <GroupDialog task={grouping} run={run} onGrouped={clear} onClose={() => setGrouping(undefined)} />
       )}

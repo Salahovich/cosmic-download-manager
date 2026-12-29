@@ -6,6 +6,7 @@ import {
   Pencil,
   Play,
   RotateCw,
+  ShieldCheck,
   SquareArrowOutUpRight,
   Trash2,
   Ungroup,
@@ -31,6 +32,8 @@ export interface ItemProps {
   onSelect: (id: string, range: boolean) => void
   onEdit: (download: Download) => void
   onSnooze: (ids: string[]) => void
+  /** Compares a finished file with its checksum. */
+  onCheck: (id: string) => void
   onRemove: (download: Download, deleteFile: boolean) => void
   run: Run
 }
@@ -79,6 +82,7 @@ export function MoreActions({
   grouped,
   onEdit,
   onSnooze,
+  onCheck,
   onRemove,
   run,
 }: Omit<ItemProps, 'open' | 'selected'>) {
@@ -98,6 +102,7 @@ export function MoreActions({
         ]),
     { label: 'Edit', icon: Pencil, onSelect: () => onEdit(download) },
     { label: 'Copy link', icon: Link, onSelect: () => run(() => copy(url, 'Link')) },
+    ...(finished ? [{ label: 'Checksum', icon: ShieldCheck, onSelect: () => onCheck(id) }] : []),
     ...(grouped
       ? [{ label: 'Take out of the group', icon: Ungroup, onSelect: () => run(() => backend.ungroup([id])) }]
       : []),

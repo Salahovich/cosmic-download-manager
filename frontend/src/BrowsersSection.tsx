@@ -1,8 +1,9 @@
-import { Check, CircleCheck, Copy, FolderOpen, Globe, LoaderCircle } from 'lucide-react'
+import { CircleCheck, FolderOpen, Globe, LoaderCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { Browser } from './backend/types'
+import { CopyLine } from './CopyLine'
 import { Dialog } from './Dialog'
 import { folderName, formatWhen } from './format'
 import { type SectionProps, Setting, Switch } from './SettingsPage'
@@ -141,7 +142,7 @@ function BrowserSteps({ browser, run, onClose }: { browser: Browser; run: Run; o
                   ? 'Press Load Temporary Add-on and open this file.'
                   : 'Press Load unpacked and open this folder.'}
               </p>
-              <CopyLine text={extension} name={firefox ? 'file' : 'folder'}>
+              <CopyLine text={extension} shown={folderName(extension)} name={firefox ? 'file' : 'folder'}>
                 <button
                   type="button"
                   className="icon-button"
@@ -181,30 +182,5 @@ function BrowserSteps({ browser, run, onClose }: { browser: Browser; run: Run; o
         </>
       )}
     </Dialog>
-  )
-}
-
-function CopyLine({ text, name, children }: { text: string; name: string; children?: React.ReactNode }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 1600)
-    return () => clearTimeout(timer)
-  }, [copied])
-  const label = copied ? 'Copied' : `Copy the ${name}`
-  return (
-    <div className="copy-line">
-      <code title={text}>{name === 'address' ? text : folderName(text)}</code>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label={label}
-        title={label}
-        onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
-      >
-        {copied ? <Check size={16} /> : <Copy size={16} />}
-      </button>
-      {children}
-    </div>
   )
 }

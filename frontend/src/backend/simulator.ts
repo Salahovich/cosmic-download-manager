@@ -1,4 +1,5 @@
 import { kindOf, nameFromLink } from '../links'
+import { findChecksum } from '../checksum'
 import { averageSpeed } from '../shift'
 import { siteOf } from '../sites'
 import { isSnoozed } from '../waiting'
@@ -9,6 +10,8 @@ import type {
   Backend,
   Browser,
   BrowserLink,
+  Checksum,
+  DoneAction,
   Download,
   DownloadChanges,
   FileRecord,
@@ -56,6 +59,11 @@ const DEFAULTS: Settings = {
   notifyWhenFailed: true,
   videoQuality: '1080',
   signIn: '',
+  keepAwake: true,
+  proxy: 'system',
+  proxyAddress: '',
+  proxyUser: '',
+  proxyPassword: '',
 }
 
 const EXTENSION = 'C:\\Users\\You\\AppData\\Local\\Cosmic\\browser\\'
@@ -248,7 +256,13 @@ export class Simulator implements Backend {
   private hours: HourRecord[]
 
   constructor(downloads = samples(), settings: Partial<Settings> = {}) {
-    this.state = { downloads, groups: [], settings: { ...DEFAULTS, ...settings }, tools: TOOLS }
+    this.state = {
+      downloads,
+      groups: [],
+      settings: { ...DEFAULTS, ...settings },
+      tools: TOOLS,
+      whenDone: { action: '' },
+    }
     const finished = downloads.filter((download) => download.status === 'finished')
     const past = downloads.length ? sampleHistory(Date.now()) : { files: [], hours: [] }
     this.files = [...past.files, ...finished.map(recordOf)]
@@ -336,6 +350,7 @@ export class Simulator implements Backend {
         addedAt: now + index,
         startAt: entry.startAt,
         oneByOne: entry.oneByOne,
+        checksum: findChecksum(entry.checksum ?? '')?.value,
       }
     })
     this.publish({
@@ -516,8 +531,48 @@ export class Simulator implements Backend {
     this.hours = []
   }
 
+  async setWhenDone(action: DoneAction): Promise<void> {
+    if (action && !this.busy()) throw new Error('There is nothing left to wait for.')
+    this.publish({ whenDone: { action } })
+  }
+
+  /** Nothing happens to the computer here. */
+  async doNow(): Promise<void> {
+    this.publish({ whenDone: { action: '' } })
+  }
+
+  /** Made from the name, so the same file always has the same one. */
+  async checksum(id: string, expected: string): Promise<Checksum> {
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    const { name } = this.state.downloads.find((download) => download.id === id)!
+    const wanted = findChecksum(expected)
+    const length = wanted?.value.length ?? 64
+    let turn = 7
+    const value = Array.from({ length }, (_, at) => {
+      turn = (turn * 31 + name.charCodeAt(at % name.length) + at) % 65521
+      return (turn % 16).toString(16)
+    }).join('')
+    const verdict = wanted && (wanted.value === value ? 'matches' : 'differs')
+    if (wanted) this.change([id], (download) => ({ ...download, checksum: wanted.value, verdict }))
+    return { name: wanted?.kind ?? 'SHA-256', value, verdict }
+  }
+
+  private busy(): boolean {
+    return this.state.downloads.some(({ status }) => status === 'active' || status === 'queued')
+  }
+
+  /** Starts the last minute, or ends it when there is something to do again. */
+  private checkDone(): void {
+    const { action, at } = this.state.whenDone
+    if (!action) return
+    if (at && Date.now() >= at) void this.doNow()
+    else if (at === undefined && !this.busy()) this.publish({ whenDone: { action, at: Date.now() + 60_000 } })
+    else if (at !== undefined && this.busy()) this.publish({ whenDone: { action } })
+  }
+
   /** Moves every running download forward, then fills free places from the queue. */
   tick(seconds: number): void {
+    this.checkDone()
     const { downloads, settings } = this.state
     const active = downloads.filter((download) => download.status === 'active')
     const running = active.length

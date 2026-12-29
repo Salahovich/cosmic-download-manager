@@ -17,6 +17,10 @@ type Step string
 const (
 	Preparing Step = "preparing"
 	Joining   Step = "joining"
+	// Offline is for a queued download that waits for the internet.
+	Offline Step = "offline"
+	// Checking is for a finished one that is compared with its checksum.
+	Checking Step = "checking"
 )
 
 // Part is one stretch of a file, fetched by one connection.
@@ -73,8 +77,12 @@ type Download struct {
 	StartAt *int64 `json:"startAt,omitempty"`
 	// OneByOne waits until nothing else runs.
 	OneByOne bool `json:"oneByOne,omitempty"`
-	// Step is what an active video is busy with when it is not downloading.
+	// Step is what a download is busy with when it is not downloading.
 	Step Step `json:"step,omitempty"`
+	// Checksum is what the finished file should have, in small hex letters. Empty for most.
+	Checksum string `json:"checksum,omitempty"`
+	// Verdict is Matches or Differs once the file was compared with it.
+	Verdict string `json:"verdict,omitempty"`
 
 	// Path is where the bytes are now: the .cosmic file, later the finished one.
 	Path string `json:"-"`
@@ -83,6 +91,33 @@ type Download struct {
 	LastModified string `json:"-"`
 	// Access is how the browser would have asked, for a download that came from one.
 	Access *Access `json:"-"`
+}
+
+const (
+	Matches = "matches"
+	Differs = "differs"
+)
+
+// Checksum is what Cosmic calculated from a file.
+type Checksum struct {
+	// Name is the kind, such as "SHA-256".
+	Name  string `json:"name"`
+	Value string `json:"value"`
+	// Verdict is empty when there was nothing to compare with.
+	Verdict string `json:"verdict,omitempty"`
+}
+
+// What the computer can do when everything is done.
+const (
+	SleepWhenDone    = "sleep"
+	ShutDownWhenDone = "shutdown"
+	QuitWhenDone     = "quit"
+)
+
+type WhenDone struct {
+	Action string `json:"action"`
+	// At is when it happens, in milliseconds. It is only set in the last minute.
+	At *int64 `json:"at,omitempty"`
 }
 
 // Access is what a browser tells a server so that it sends the file. Cookies can
@@ -148,6 +183,8 @@ type NewDownload struct {
 	// StartAt and OneByOne are the same as in Download.
 	StartAt  *int64 `json:"startAt"`
 	OneByOne bool   `json:"oneByOne"`
+	// Checksum can be any text with a checksum in it.
+	Checksum string `json:"checksum"`
 }
 
 type Settings struct {
@@ -180,6 +217,13 @@ type Settings struct {
 	AskBrowserLinks bool `json:"askBrowserLinks"`
 	// SmallWindow shows a download from a browser in a window of its own instead of the whole app.
 	SmallWindow bool `json:"smallWindow"`
+	// KeepAwake stops the computer from going to sleep while something is downloading.
+	KeepAwake bool `json:"keepAwake"`
+	// Proxy is "system", "none", or "own" for the one in the next three.
+	Proxy         string `json:"proxy"`
+	ProxyAddress  string `json:"proxyAddress"`
+	ProxyUser     string `json:"proxyUser"`
+	ProxyPassword string `json:"proxyPassword"`
 }
 
 func DefaultSettings(folder string) Settings {
@@ -197,6 +241,8 @@ func DefaultSettings(folder string) Settings {
 		VideoQuality:       "1080",
 		AskBrowserLinks:    true,
 		SmallWindow:        true,
+		KeepAwake:          true,
+		Proxy:              "system",
 	}
 }
 

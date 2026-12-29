@@ -1,4 +1,15 @@
-import { AlarmClock, Gauge, HardDrive, ListOrdered, MonitorPlay, Timer, Zap } from 'lucide-react'
+import {
+  AlarmClock,
+  Gauge,
+  HardDrive,
+  ListOrdered,
+  MonitorPlay,
+  ShieldAlert,
+  ShieldCheck,
+  Timer,
+  WifiOff,
+  Zap,
+} from 'lucide-react'
 import { type CSSProperties, memo, type MouseEvent, useCallback, useRef, useState } from 'react'
 import { type ItemProps, MainAction, MoreActions } from './actions'
 import type { Download } from './backend/types'
@@ -24,10 +35,12 @@ import { formatSoon, isSnoozed } from './waiting'
 export function stateOf(download: Download): string {
   switch (download.status) {
     case 'active':
-      if (download.step) return download.step === 'joining' ? 'Joining' : 'Preparing'
+      if (download.step === 'joining') return 'Joining'
+      if (download.step) return 'Preparing'
       return download.speed ? formatSpeed(download.speed) : 'Connecting'
     case 'queued':
       if (isSnoozed(download)) return 'Snoozed'
+      if (download.step === 'offline') return 'No internet'
       if (download.startAt) return 'Up next'
       return download.oneByOne ? 'In queue' : 'Waiting'
     case 'paused':
@@ -35,6 +48,7 @@ export function stateOf(download: Download): string {
     case 'failed':
       return 'Failed'
     case 'finished':
+      if (download.step === 'checking') return 'Checking'
       return formatDateTime(download.finishedAt ?? download.addedAt)
   }
 }
@@ -45,15 +59,19 @@ export const beneathOf = (download: Download): string =>
     ? formatSoon(download.startAt!)
     : download.status === 'active'
       ? timeLeftOf(download)
-      : ''
+      : download.step === 'offline'
+        ? 'Starts when it is back'
+        : ''
 
 /** The state, with an icon while it waits for a time or for its turn. */
 export function StateLabel({ download }: { download: Download }) {
   const Icon = isSnoozed(download)
     ? AlarmClock
-    : download.status === 'queued' && download.oneByOne
-      ? ListOrdered
-      : undefined
+    : download.step === 'offline'
+      ? WifiOff
+      : download.status === 'queued' && download.oneByOne
+        ? ListOrdered
+        : undefined
   return (
     <span className="row-state">
       {Icon && <Icon size={14} aria-hidden />}
@@ -76,7 +94,7 @@ export const clickOf =
 /** One download in the list. What is under its name lines up with all other rows. */
 export const Row = memo(function Row(props: ItemProps) {
   const { download, open, selected, grouped, arrival, onToggle, onSelect } = props
-  const { id, name, status, failure, speedLimit, quality } = download
+  const { id, name, status, failure, speedLimit, quality, verdict } = download
   const finished = status === 'finished'
   const item = useRef<HTMLLIElement>(null)
   useFinishMotion(item, status)
@@ -123,6 +141,16 @@ export const Row = memo(function Row(props: ItemProps) {
                 {amount && <HardDrive size={13} aria-hidden />}
                 {amount}
               </span>
+              {verdict && (
+                <span className="row-verdict" data-verdict={verdict}>
+                  {verdict === 'matches' ? (
+                    <ShieldCheck size={13} aria-hidden />
+                  ) : (
+                    <ShieldAlert size={13} aria-hidden />
+                  )}
+                  {verdict === 'matches' ? 'Checksum fits' : 'Wrong checksum'}
+                </span>
+              )}
               {average > 0 && (
                 <>
                   <span title="Average speed">

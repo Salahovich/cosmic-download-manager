@@ -4,6 +4,7 @@ package engine
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -18,6 +19,7 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/disk"
 	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	"github.com/Salahovich/cosmic-download-manager/internal/network"
 	"github.com/Salahovich/cosmic-download-manager/internal/store"
 	"github.com/Salahovich/cosmic-download-manager/internal/tools"
 	"github.com/Salahovich/cosmic-download-manager/internal/video"
@@ -39,6 +41,7 @@ type State struct {
 	Groups    []model.Group    `json:"groups"`
 	Settings  model.Settings   `json:"settings"`
 	Tools     tools.Status     `json:"tools"`
+	WhenDone  model.WhenDone   `json:"whenDone"`
 }
 
 // Change holds only what is new since the change with the number before.
@@ -50,6 +53,7 @@ type Change struct {
 	Groups   *[]model.Group  `json:"groups,omitempty"`
 	Settings *model.Settings `json:"settings,omitempty"`
 	Tools    *tools.Status   `json:"tools,omitempty"`
+	WhenDone *model.WhenDone `json:"whenDone,omitempty"`
 }
 
 // Events are called one after another, never at the same time.
@@ -57,6 +61,10 @@ type Events struct {
 	Changed func(Change)
 	// Ended is called when a download finished or failed.
 	Ended func(model.Download)
+	// Busy is called with true when the computer should stay awake, and with false when it may sleep.
+	Busy func(bool)
+	// Done is called with what the person wants when nothing is left to download.
+	Done func(action string)
 }
 
 type Engine struct {
@@ -91,6 +99,15 @@ type Engine struct {
 	watching bool
 	// access is how a browser would ask for links it has sent.
 	access map[string]*model.Access
+	outage outage
+	// awake is what Busy was called with last. Only the loop changes it.
+	awake    bool
+	whenDone model.WhenDone
+	// checking counts the files that are compared with their checksum.
+	checking int
+	// life ends when Cosmic closes.
+	life context.Context
+	end  context.CancelFunc
 
 	number          int64
 	changed         map[string]bool
@@ -98,6 +115,7 @@ type Engine struct {
 	groupsChanged   bool
 	settingsChanged bool
 	toolsChanged    bool
+	whenDoneChanged bool
 	justEnded       []model.Download
 
 	meter meter
@@ -124,8 +142,9 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 		client: fetch.NewClient(), store: db, events: events,
 		asking: make(chan struct{}, inspections), wake: make(chan struct{}, 1), quit: make(chan struct{}), ended: make(chan struct{}),
 		jobs: map[string]*job{}, changed: map[string]bool{}, access: map[string]*model.Access{},
-		settings: model.DefaultSettings(downloadsFolder),
+		settings: model.DefaultSettings(downloadsFolder), outage: outage{known: network.Offline, local: network.IsLocal},
 	}
+	e.life, e.end = context.WithCancel(context.Background())
 	e.list, err = db.Downloads()
 	var problem error
 	e.groups, problem = db.Groups()
@@ -134,15 +153,21 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 		return nil, err
 	}
 	e.global = fetch.NewLimiter(e.settings.SpeedLimit)
+	e.client.SetProxy(e.Proxy)
+	e.client.SetOffline(func() bool { return e.outage.known() })
 	e.tools = box(e.client, e.noteTools)
 	e.videos = video.NewReader(e.client, e.tools, func() string { return e.Settings().SignIn })
-	for _, d := range e.list {
-		if d.Status == model.Active {
-			d.Status = model.Queued
-		}
-	}
+	e.videos.Environment = func() []string { return proxyOf(e.Settings()).Environment() }
 	go e.loop()
 	e.mu.Lock()
+	for _, d := range e.list {
+		switch {
+		case d.Status == model.Active:
+			d.Status = model.Queued
+		case d.Status == model.Finished && d.Checksum != "" && d.Verdict == "":
+			e.verify(d)
+		}
+	}
 	e.tidyGroups()
 	e.schedule()
 	e.mu.Unlock()
@@ -157,6 +182,7 @@ func (e *Engine) Close() error {
 		return nil
 	}
 	e.closing = true
+	e.end()
 	for _, j := range e.jobs {
 		j.cancel(errStopped)
 	}
@@ -165,6 +191,9 @@ func (e *Engine) Close() error {
 	e.tools.Close()
 	close(e.quit)
 	<-e.ended
+	if e.awake && e.events.Busy != nil {
+		e.events.Busy(false)
+	}
 	e.saveHour()
 	return e.store.Close()
 }
@@ -189,7 +218,11 @@ func (e *Engine) loop() {
 				e.saveHour()
 			}
 		}
+		e.mu.Lock()
+		e.checkDone()
+		e.mu.Unlock()
 		e.report()
+		e.stayAwake()
 
 		// Nothing runs most of the time, and then nothing should wake the computer.
 		e.mu.Lock()
@@ -220,7 +253,7 @@ func (e *Engine) report() {
 	ended := e.justEnded
 	e.justEnded = nil
 	var change *Change
-	if len(e.changed) > 0 || len(e.removed) > 0 || e.groupsChanged || e.settingsChanged || e.toolsChanged {
+	if len(e.changed) > 0 || len(e.removed) > 0 || e.groupsChanged || e.settingsChanged || e.toolsChanged || e.whenDoneChanged {
 		e.number++
 		change = &Change{Number: e.number, Downloads: []model.Download{}, Removed: append([]string{}, e.removed...)}
 		for _, d := range e.list {
@@ -237,8 +270,11 @@ func (e *Engine) report() {
 		if e.toolsChanged {
 			change.Tools = new(e.tools.Status())
 		}
+		if e.whenDoneChanged {
+			change.WhenDone = new(e.whenDone)
+		}
 		clear(e.changed)
-		e.removed, e.groupsChanged, e.settingsChanged, e.toolsChanged = nil, false, false, false
+		e.removed, e.groupsChanged, e.settingsChanged, e.toolsChanged, e.whenDoneChanged = nil, false, false, false, false
 	}
 	e.mu.Unlock()
 	if change != nil && e.events.Changed != nil {
@@ -320,7 +356,7 @@ func (e *Engine) save(ids ...string) error {
 func (e *Engine) State() State {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	state := State{Number: e.number, Downloads: make([]model.Download, 0, len(e.list)), Groups: e.copyGroups(), Settings: e.settings, Tools: e.tools.Status()}
+	state := State{Number: e.number, Downloads: make([]model.Download, 0, len(e.list)), Groups: e.copyGroups(), Settings: e.settings, Tools: e.tools.Status(), WhenDone: e.whenDone}
 	for _, d := range e.list {
 		state.Downloads = append(state.Downloads, *d)
 	}
@@ -362,6 +398,10 @@ func (e *Engine) add(entries []model.NewDownload, group string) ([]*model.Downlo
 		if err := checkLink(entry.URL); err != nil {
 			return nil, err
 		}
+		checksum, err := takeChecksum(entry.Checksum)
+		if err != nil {
+			return nil, err
+		}
 		name := cmp.Or(strings.TrimSpace(entry.Name), model.NameFromLink(entry.URL))
 		quality := entry.Quality
 		if quality == "" && video.IsPage(entry.URL) {
@@ -376,7 +416,7 @@ func (e *Engine) add(entries []model.NewDownload, group string) ([]*model.Downlo
 			URL: entry.URL, Name: name, Kind: model.KindOf(name), Folder: cmp.Or(entry.Folder, settings.Folder),
 			Status: model.Queued, Parts: []model.Part{}, Connections: clampConnections(entry.Connections),
 			SpeedLimit: entry.SpeedLimit, Quality: quality, Resumable: true, AddedAt: now + int64(index),
-			StartAt: entry.StartAt, OneByOne: entry.OneByOne, Access: e.accessTo(entry.URL),
+			StartAt: entry.StartAt, OneByOne: entry.OneByOne, Access: e.accessTo(entry.URL), Checksum: checksum,
 		}
 		if settings.SortByKind {
 			d.Folder = filepath.Join(d.Folder, d.Kind.Folder())
@@ -444,6 +484,7 @@ func (e *Engine) Resume(ids []string) error {
 			continue
 		}
 		d.Status, d.Failure = model.Queued, nil
+		e.outage.since = time.Time{}
 		e.touch(d)
 		changed = append(changed, d.ID)
 	}
@@ -536,6 +577,8 @@ type Changes struct {
 	SpeedLimit  OwnLimit `json:"speedLimit"`
 	// Quality only applies to videos from pages.
 	Quality *string `json:"quality"`
+	// Checksum can be any text with a checksum in it. An empty one takes it away.
+	Checksum *string `json:"checksum"`
 }
 
 // OwnLimit tells apart "not mentioned" and null, which means the global limit.
@@ -555,12 +598,22 @@ func (e *Engine) Edit(ids []string, changes Changes) error {
 			return err
 		}
 	}
+	checksum := ""
+	if changes.Checksum != nil {
+		var err error
+		if checksum, err = takeChecksum(*changes.Checksum); err != nil {
+			return err
+		}
+	}
 	e.mu.Lock()
 	finished := []model.Download{}
 	for _, d := range e.pick(ids) {
 		if d.Status == model.Finished {
 			finished = append(finished, *d)
 			continue
+		}
+		if changes.Checksum != nil {
+			d.Checksum = checksum
 		}
 		if changes.Name != nil {
 			d.Name = disk.CleanName(*changes.Name)
@@ -681,6 +734,11 @@ func (e *Engine) UpdateSettings(changes map[string]json.RawMessage) error {
 	next.Connections = clampConnections(next.Connections)
 	next.Tries = min(max(next.Tries, 1), 100)
 	next.SpeedLimit = max(next.SpeedLimit, 0)
+	if err := proxyOf(next).Check(); err != nil {
+		e.mu.Unlock()
+		return err
+	}
+	otherProxy := proxyOf(next) != proxyOf(e.settings)
 	connections := next.Connections != e.settings.Connections
 	e.settings, e.settingsChanged = next, true
 	e.global.Set(next.SpeedLimit)
@@ -692,6 +750,10 @@ func (e *Engine) UpdateSettings(changes map[string]json.RawMessage) error {
 	e.schedule()
 	e.nudge()
 	e.mu.Unlock()
+	if otherProxy {
+		// Connections that wait for more work still go the old way.
+		e.client.SetProxy(e.Proxy)
+	}
 	return e.store.SaveSettings(next)
 }
 

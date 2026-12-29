@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -23,7 +24,13 @@ func (e *RunError) Unwrap() error { return e.Err }
 // Run starts a program without a window and returns what it writes. When the
 // context ends, or Cosmic itself, the program ends with everything it started.
 func Run(ctx context.Context, program string, arguments ...string) ([]byte, error) {
+	return RunWith(ctx, nil, program, arguments...)
+}
+
+// RunWith does the same with more variables in the environment, such as "NAME=value".
+func RunWith(ctx context.Context, environment []string, program string, arguments ...string) ([]byte, error) {
 	command := exec.Command(program, arguments...)
+	command.Env = append(os.Environ(), environment...)
 	var out bytes.Buffer
 	var problems tail
 	command.Stdout, command.Stderr = &out, &problems

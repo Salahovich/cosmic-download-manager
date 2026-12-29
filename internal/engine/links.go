@@ -83,10 +83,18 @@ func explain(err error, link string, tries int) *model.Failure {
 	var write *fetch.WriteError
 	var name *net.DNSError
 	var certificate *tls.CertificateVerificationError
+	var proxy *fetch.ProxyError
+	var dial *net.OpError
 	var timeout net.Error
 	switch {
 	case errors.As(err, &failure):
 		return failure
+	case errors.As(err, &proxy) && proxy.Code == http.StatusProxyAuthRequired, errors.As(err, &status) && status.Code == http.StatusProxyAuthRequired:
+		return &model.Failure{Message: "The proxy wants a name and a password.", Advice: "Enter them in Settings, Network, then try again."}
+	case errors.As(err, &proxy):
+		return &model.Failure{Message: fmt.Sprintf("The proxy refused the connection to %s (%d).", host, proxy.Code), Advice: "Check the proxy in Settings, Network."}
+	case errors.As(err, &dial) && (dial.Op == "proxyconnect" || dial.Op == "socks connect"):
+		return &model.Failure{Message: "The proxy does not answer.", Advice: "Check the proxy in Settings, Network, then try again."}
 	case errors.As(err, &status):
 		return explainStatus(status.Code, host)
 	case errors.As(err, &space):
