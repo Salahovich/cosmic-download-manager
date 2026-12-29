@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { ConnectionsField } from './ConnectionsField'
 import { LimitField } from './LimitField'
 import type { Quality } from './backend/types'
+import { folderName } from './format'
 import { fitQuality } from './quality'
 import { QualitySelect } from './QualitySelect'
 import type { Options } from './staged'
@@ -48,8 +49,7 @@ export function OptionFields({ options, globalLimit, qualities, onChange, onPick
             if (folder) onChange({ folder })
           }}
         >
-          {/* The end of a path says more than its start. */}
-          <bdi>{options.folder}</bdi>
+          <span className="path">{folderName(options.folder)}</span>
         </button>
       </Field>
       <Field name="Connections" icon={Network}>

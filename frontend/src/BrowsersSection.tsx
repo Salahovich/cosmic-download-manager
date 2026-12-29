@@ -4,7 +4,7 @@ import type { Run } from './App'
 import { backend } from './backend'
 import type { Browser } from './backend/types'
 import { Dialog } from './Dialog'
-import { formatWhen } from './format'
+import { folderName, formatWhen } from './format'
 import { type SectionProps, Setting, Switch } from './SettingsPage'
 
 /** Which browsers there are, up to date while their extensions speak. */
@@ -194,7 +194,7 @@ function CopyLine({ text, name, children }: { text: string; name: string; childr
   const label = copied ? 'Copied' : `Copy the ${name}`
   return (
     <div className="copy-line">
-      <code title={text}>{text}</code>
+      <code title={text}>{name === 'address' ? text : folderName(text)}</code>
       <button
         type="button"
         className="icon-button"

@@ -6,7 +6,7 @@ import { backend } from './backend'
 import type { BrowserLink, Download, SmallState, ToolsStatus } from './backend/types'
 import { drawsWindowButtons, inDesktop } from './desktop'
 import { FileIcon } from './FileIcon'
-import { averageOf, formatAmount, formatDuration, formatSpeed, progressOf } from './format'
+import { averageOf, folderName, formatAmount, formatDuration, formatSpeed, progressOf } from './format'
 import { holdKeys } from './holdKeys'
 import { Logo } from './Logo'
 import { Bar } from './Progress'
@@ -263,7 +263,7 @@ function Running({ download, first }: { download: Download; first: boolean }) {
               : 'Your file is ready'}
           </p>
           <p className="small-place" title={folder}>
-            {folder}
+            {folderName(folder)}
           </p>
         </div>
       ) : failure ? (

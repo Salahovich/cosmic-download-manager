@@ -1,5 +1,5 @@
 import type { Download } from './backend/types'
-import { averageOf, formatBytes, formatDuration, formatLimit, formatSpeed } from './format'
+import { averageOf, folderName, formatBytes, formatDuration, formatLimit, formatSpeed } from './format'
 import { hostOf } from './links'
 import { Strip } from './Strip'
 import { isDone, scaleOf, shiftColor, shiftOf } from './shift'
@@ -63,7 +63,7 @@ export function Connections({ download }: { download: Download }) {
         <dt>Link</dt>
         <dd>{download.url}</dd>
         <dt>Saved in</dt>
-        <dd>{download.folder}</dd>
+        <dd title={download.folder}>{folderName(download.folder)}</dd>
         {download.speedLimit !== null && (
           <>
             <dt>Speed limit</dt>

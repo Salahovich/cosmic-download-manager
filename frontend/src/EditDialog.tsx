@@ -4,6 +4,7 @@ import { backend } from './backend'
 import type { Download, DownloadChanges } from './backend/types'
 import { ConnectionsField } from './ConnectionsField'
 import { Dialog } from './Dialog'
+import { folderName } from './format'
 import { LimitField } from './LimitField'
 import { findLinks } from './links'
 import { QualitySelect } from './QualitySelect'
@@ -74,7 +75,9 @@ export function EditDialog({ download, globalLimit, run, onClose }: Props) {
           <div className="field">
             Save to
             <div className="field-row">
-              <span className="path">{folder}</span>
+              <span className="path" title={folder}>
+                {folderName(folder)}
+              </span>
               <button
                 type="button"
                 className="button"

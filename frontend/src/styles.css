@@ -3104,13 +3104,6 @@ dialog[data-closing] {
   font-weight: 400;
 }
 
-/* Cuts off the start of a long path instead of its end. */
-.option-folder bdi {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  direction: rtl;
-}
-
 .add-pick {
   display: flex;
   align-items: center;

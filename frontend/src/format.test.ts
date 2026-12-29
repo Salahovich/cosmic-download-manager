@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatClock, formatBytes, formatDuration, formatTimeLeft } from './format'
+import { folderName, formatClock, formatBytes, formatDuration, formatTimeLeft } from './format'
 
 test('sizes match Windows Explorer', () => {
   expect(formatBytes(1)).toBe('1 byte')
@@ -7,6 +7,16 @@ test('sizes match Windows Explorer', () => {
   expect(formatBytes(1024 * 1024)).toBe('1.00 MB')
   expect(formatBytes(6.1 * 1024 ** 3)).toBe('6.10 GB')
   expect(formatBytes(412 * 1024 ** 2)).toBe('412 MB')
+})
+
+test('a folder goes by its last name', () => {
+  expect(folderName('C:\\Users\\You\\Downloads')).toBe('Downloads')
+  expect(folderName('C:\\Users\\You\\My files\\')).toBe('My files')
+  expect(folderName('D:\\')).toBe('D:')
+  expect(folderName('\\\\server\\share')).toBe('share')
+  expect(folderName('/home/you/Downloads')).toBe('Downloads')
+  expect(folderName('/')).toBe('/')
+  expect(folderName('')).toBe('')
 })
 
 test('time left uses the largest useful unit', () => {

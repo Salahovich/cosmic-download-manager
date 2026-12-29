@@ -28,7 +28,7 @@ import { BrowsersSection } from './BrowsersSection'
 import { ConnectionsField } from './ConnectionsField'
 import { Dialog } from './Dialog'
 import { FileIcon } from './FileIcon'
-import { formatBytes, formatLimit, formatWhen } from './format'
+import { folderName, formatBytes, formatLimit, formatWhen } from './format'
 import { LimitField, MB, SpeedInput } from './LimitField'
 import { Logo } from './Logo'
 import { QualitySelect } from './QualitySelect'
@@ -430,7 +430,14 @@ function OwnLimitLine(props: { download: Download; globalLimit: number; onSave: 
 function FilesSection({ settings, save, run }: SectionProps) {
   return (
     <>
-      <Setting title="Save to" note={<span className="path">{settings.folder}</span>}>
+      <Setting
+        title="Save to"
+        note={
+          <span className="path" title={settings.folder}>
+            {folderName(settings.folder)}
+          </span>
+        }
+      >
         <button
           className="button"
           onClick={() =>

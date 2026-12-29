@@ -32,6 +32,12 @@ export function formatDuration(seconds: number): string {
   return `${Math.round(hours / 24)} days`
 }
 
+/** The last folder of a path, which is all a label shows: Downloads, or D: for a whole drive. */
+export function folderName(path: string): string {
+  const parts = path.split(/[\\/]+/).filter(Boolean)
+  return parts.at(-1) ?? path
+}
+
 /** For the length of a video: 3:07 or 1:02:45. */
 export function formatClock(seconds: number): string {
   const whole = Math.round(seconds)
