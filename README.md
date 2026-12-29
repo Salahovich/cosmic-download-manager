@@ -9,12 +9,13 @@ TikTok and many other sites. [docs/architecture.md](docs/architecture.md) explai
 
 ![Cosmic with several downloads, one opened to show its connections](docs/cosmic.png)
 
-Paste a link anywhere in the window, or press New download. The bar of a download is blue while it runs
-as fast as it can and turns red when it falls behind. Click a download to see what each connection is
-doing: the coloured strip is the whole file, and each connection fills its own stretch.
+Paste a link anywhere in the window, or press New download. Click a download to see what each connection is
+doing: the coloured strip is the whole file, and each connection fills its own stretch. Blue ones are the
+fastest, red ones the slowest.
 
 Several links at once become a group that opens and closes with a click. Unfinished downloads can also be
-selected and grouped later.
+selected and grouped later. The headings of the list close with a click too, and `Ctrl` `B` shrinks the
+sidebar to its icons.
 
 ![The same downloads as icons, with their progress around them](docs/icons.png)
 

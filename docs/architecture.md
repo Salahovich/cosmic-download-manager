@@ -282,7 +282,13 @@ in the app with 10,000 finished files: the list is there about 0.8 seconds after
 
 **Motion.** What enters, moves or leaves the list is animated with `transform` and `opacity` only
 ([useListMotion.ts](../frontend/src/useListMotion.ts)), because the graphics card does those without a new
-layout. Windows can turn animations off, and then Cosmic has none.
+layout. Each change moves in its own way: icons fly between the list and the icon view, a group closes like a
+shutter, pages slide to the side, and another view fades in as a whole. Times and curves are shared through
+[motion.ts](../frontend/src/motion.ts) and the variables at the top of `styles.css`. Windows can turn
+animations off, and then Cosmic has none.
+
+**Buttons** for a whole list or a selection never come and go. One with nothing to do is dimmed, and its tooltip
+says why. Whatever removes something asks first ([RemoveDialog.tsx](../frontend/src/RemoveDialog.tsx)).
 
 **Opening files** goes straight to `ShellExecuteW`. The usual way with `rundll32` does nothing, and reports
 no error, when a name has characters outside the code page of the computer, such as Arabic or an emoji.
