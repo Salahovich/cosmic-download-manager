@@ -91,6 +91,7 @@ func main() {
 	tray.OnClick(show)
 
 	if err := cosmic.Run(); err != nil {
+		alert("Cosmic could not start.\n\n" + err.Error())
 		log.Fatal(err)
 	}
 }

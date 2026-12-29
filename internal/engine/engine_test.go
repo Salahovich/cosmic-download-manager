@@ -48,11 +48,13 @@ type site struct {
 	size, speed int
 	noRanges    bool
 	broken      atomic.Bool
+	requests    atomic.Int32
 }
 
 func (s *site) data(path string) []byte { return content(path[1], s.size).data }
 
 func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.requests.Add(1)
 	if s.broken.Load() {
 		w.WriteHeader(http.StatusForbidden)
 		return
@@ -461,7 +463,11 @@ func TestKill(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(e.State().Downloads) == 0 {
+		list := e.State().Downloads
+		if len(list) == 1 && list[0].Status == model.Finished {
+			os.Exit(0) // it was killed right after the end
+		}
+		if len(list) == 0 {
 			if err := e.Add([]model.NewDownload{{URL: os.Getenv("COSMIC_TEST_LINK")}}); err != nil {
 				t.Fatal(err)
 			}
@@ -481,9 +487,24 @@ func TestKill(t *testing.T) {
 		if err := child.Start(); err != nil {
 			t.Fatal(err)
 		}
-		timer := time.AfterFunc(time.Duration(400+rand.IntN(1400))*time.Millisecond, func() { child.Process.Kill() })
+		// A busy computer starts the child slowly, so the time counts from its first request.
+		ended := make(chan struct{})
+		go func(before int32) {
+			for s.requests.Load() == before {
+				select {
+				case <-ended:
+					return
+				case <-time.After(10 * time.Millisecond):
+				}
+			}
+			select {
+			case <-ended:
+			case <-time.After(time.Duration(300+rand.IntN(1200)) * time.Millisecond):
+				child.Process.Kill()
+			}
+		}(s.requests.Load())
 		err := child.Wait()
-		timer.Stop()
+		close(ended)
 		if err == nil {
 			t.Logf("finished after %d kills", round)
 			break

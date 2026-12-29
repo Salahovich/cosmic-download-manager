@@ -60,6 +60,15 @@ func TestEverythingComesBack(t *testing.T) {
 	}
 }
 
+func TestPartsWithoutADownload(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "x.db"))
+	_, err := s.db.Exec("PRAGMA foreign_keys = 0; INSERT INTO parts VALUES (9, 0, 1, 1)")
+	check(t, err)
+	if _, err := s.Downloads(); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestSettings(t *testing.T) {
 	s := open(t, filepath.Join(t.TempDir(), "x.db"))
 	want := model.DefaultSettings(`D:\In`)

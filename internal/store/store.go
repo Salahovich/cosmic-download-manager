@@ -166,6 +166,9 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 			return nil, err
 		}
 		d := byID[id]
+		if d == nil {
+			continue
+		}
 		part.ID = len(d.Parts)
 		d.Parts = append(d.Parts, part)
 	}
