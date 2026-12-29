@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net"
 	"net/http"
@@ -18,7 +19,10 @@ import (
 	"time"
 )
 
-const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Cosmic/0.1"
+const (
+	userAgent   = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Cosmic/0.1"
+	longestText = 32 << 20
+)
 
 var (
 	ErrInsecure = errors.New("a protected link leads to an unprotected one")
@@ -106,40 +110,72 @@ func NewClient() *Client {
 	}}
 }
 
+// source is where a file comes from.
+type source struct {
+	link string
+	// header goes with every request, for servers that only answer their own page.
+	header http.Header
+	// most is the largest range to ask for at once. 0 means any.
+	most int64
+}
+
 // Inspect asks about a link without downloading it.
 func (c *Client) Inspect(ctx context.Context, link string) (Info, error) {
-	resp, info, err := c.open(ctx, link, true)
+	resp, info, err := c.open(ctx, source{link: link}, true)
 	if err == nil {
 		resp.Body.Close()
 	}
 	return info, err
 }
 
+// Get reads a small text, such as a playlist, and the address it finally came from.
+func (c *Client) Get(ctx context.Context, link string, header http.Header) (text []byte, from string, err error) {
+	resp, err := c.get(ctx, source{link: link, header: header}, "", "")
+	if err != nil {
+		return nil, "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, "", statusError(resp)
+	}
+	stall := time.AfterFunc(c.stall, func() { resp.Body.Close() })
+	defer stall.Stop()
+	text, err = io.ReadAll(io.LimitReader(resp.Body, longestText+1))
+	if len(text) > longestText {
+		err = errors.New("this text is too long")
+	}
+	return text, resp.Request.URL.String(), err
+}
+
 // open starts at the first byte. HEAD would be cheaper, but many servers answer it wrongly.
-func (c *Client) open(ctx context.Context, link string, ranges bool) (*http.Response, Info, error) {
+func (c *Client) open(ctx context.Context, from source, ranges bool) (*http.Response, Info, error) {
 	if ranges {
-		resp, err := c.get(ctx, link, "bytes=0-", "")
+		wanted := "bytes=0-"
+		if from.most > 0 {
+			wanted += strconv.FormatInt(from.most-1, 10)
+		}
+		resp, err := c.get(ctx, from, wanted, "")
 		if err != nil {
 			return nil, Info{}, err
 		}
 		start, size, ok := contentRange(resp)
 		if resp.StatusCode == http.StatusPartialContent && ok && start == 0 {
-			info := describe(resp, link)
+			info := describe(resp, from.link)
 			info.Size, info.Resumable = size, true
 			return resp, info, nil
 		}
 		odd := resp.StatusCode == http.StatusPartialContent || resp.StatusCode == http.StatusRequestedRangeNotSatisfiable
 		if !odd {
-			return whole(resp, link)
+			return whole(resp, from.link)
 		}
 		// An empty file, or a server that does not say how large it is.
 		resp.Body.Close()
 	}
-	resp, err := c.get(ctx, link, "", "")
+	resp, err := c.get(ctx, from, "", "")
 	if err != nil {
 		return nil, Info{}, err
 	}
-	return whole(resp, link)
+	return whole(resp, from.link)
 }
 
 func whole(resp *http.Response, link string) (*http.Response, Info, error) {
@@ -153,15 +189,15 @@ func whole(resp *http.Response, link string) (*http.Response, Info, error) {
 }
 
 // part asks for the bytes from start up to end, and refuses anything else.
-func (c *Client) part(ctx context.Context, link string, info Info, start, end int64) (*http.Response, error) {
-	resp, err := c.get(ctx, link, fmt.Sprintf("bytes=%d-%d", start, end-1), info.validator())
+func (c *Client) part(ctx context.Context, from source, info Info, start, end int64) (*http.Response, error) {
+	resp, err := c.get(ctx, from, fmt.Sprintf("bytes=%d-%d", start, end-1), info.validator())
 	if err != nil {
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusPartialContent {
-		from, size, ok := contentRange(resp)
+		first, size, ok := contentRange(resp)
 		tag := strongTag(resp)
-		if ok && from == start && size == info.Size && (tag == "" || info.ETag == "" || tag == info.ETag) {
+		if ok && first == start && size == info.Size && (tag == "" || info.ETag == "" || tag == info.ETag) {
 			return resp, nil
 		}
 		err = ErrChanging
@@ -174,13 +210,16 @@ func (c *Client) part(ctx context.Context, link string, info Info, start, end in
 	return nil, err
 }
 
-func (c *Client) get(ctx context.Context, link, bytes, ifRange string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+func (c *Client) get(ctx context.Context, from source, bytes, ifRange string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, from.link, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "*/*")
+	for key, values := range from.header {
+		req.Header[http.CanonicalHeaderKey(key)] = values
+	}
 	req.Header.Set("Accept-Encoding", "identity")
 	if bytes != "" {
 		req.Header.Set("Range", bytes)

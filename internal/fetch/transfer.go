@@ -36,6 +36,8 @@ var (
 	// errRefused ends one connection. The others go on and take over its part.
 	errRefused = errors.New("the server does not want this many connections")
 	errSlow    = errors.New("this connection is much slower than the others")
+	// errMore means that all went well, and the part needs another request.
+	errMore = errors.New("this was only the first piece of the part")
 )
 
 // WriteError is a problem with the disk, not with the internet.
@@ -46,6 +48,11 @@ func (e *WriteError) Unwrap() error { return e.Err }
 
 type Options struct {
 	URL string
+	// Header goes with every request.
+	Header http.Header
+	// Most is the largest range to ask for at once. Some servers send larger ones
+	// slowly. 0 means any.
+	Most int64
 	// Info, Parts and File continue an earlier run. Leave Parts empty to start.
 	Info  Info
 	Parts []model.Part
@@ -66,6 +73,7 @@ type Options struct {
 type Transfer struct {
 	client  *Client
 	options Options
+	from    source
 	limiter atomic.Pointer[Limiter]
 	backoff func(failures int) time.Duration
 
@@ -105,13 +113,10 @@ type segment struct {
 func (s *segment) left() int64 { return s.end - s.claimed }
 
 func NewTransfer(client *Client, options Options) *Transfer {
-	t := &Transfer{client: client, options: options, info: options.Info, file: options.File, chosen: options.Connections}
+	t := &Transfer{client: client, options: options, from: source{options.URL, options.Header, options.Most}, info: options.Info, file: options.File, chosen: options.Connections}
 	t.options.Tries = max(1, options.Tries)
 	t.limiter.Store(options.Limiter)
-	t.backoff = func(failures int) time.Duration {
-		wait := min(time.Second<<min(failures-1, 10), longestWait)
-		return wait/2 + rand.N(wait)
-	}
+	t.backoff = backoff
 	for _, part := range options.Parts {
 		t.segments = append(t.segments, &segment{
 			id: part.ID, start: part.Start, end: part.Start + part.Length,
@@ -121,6 +126,11 @@ func NewTransfer(client *Client, options Options) *Transfer {
 		t.received += part.Received
 	}
 	return t
+}
+
+func backoff(failures int) time.Duration {
+	wait := min(time.Second<<min(failures-1, 10), longestWait)
+	return wait/2 + rand.N(wait)
 }
 
 // Run downloads until the file is complete, the context ends, or it gives up.
@@ -166,9 +176,11 @@ type connection struct {
 	end  context.CancelCauseFunc
 	// stall ends the connection when nothing arrives for a while.
 	stall *time.Timer
+	// until is where the answer ends on purpose, before the end of the part. Or 0.
+	until int64
 }
 
-func (t *Transfer) connect(ctx context.Context, ask func(context.Context) (*http.Response, error)) (*connection, error) {
+func (client *Client) connect(ctx context.Context, ask func(context.Context) (*http.Response, error)) (*connection, error) {
 	c := &connection{}
 	c.ctx, c.end = context.WithCancelCause(ctx)
 	resp, err := ask(c.ctx)
@@ -177,7 +189,7 @@ func (t *Transfer) connect(ctx context.Context, ask func(context.Context) (*http
 		return nil, err
 	}
 	c.resp = resp
-	c.stall = time.AfterFunc(t.client.stall, func() { c.end(ErrStalled) })
+	c.stall = time.AfterFunc(client.stall, func() { c.end(ErrStalled) })
 	return c, nil
 }
 
@@ -191,8 +203,8 @@ func (c *connection) close() {
 func (t *Transfer) begin(ctx context.Context, ranges bool) (*connection, error) {
 	for failures := 1; ; failures++ {
 		var info Info
-		first, err := t.connect(ctx, func(ctx context.Context) (resp *http.Response, err error) {
-			resp, info, err = t.client.open(ctx, t.options.URL, ranges)
+		first, err := t.client.connect(ctx, func(ctx context.Context) (resp *http.Response, err error) {
+			resp, info, err = t.client.open(ctx, t.from, ranges)
 			return resp, err
 		})
 		if err != nil {
@@ -216,27 +228,34 @@ func (t *Transfer) begin(ctx context.Context, ranges bool) (*connection, error) 
 		t.nextID++
 		t.received = 0
 		t.mu.Unlock()
+		if info.Resumable {
+			first.until = t.options.Most
+		}
 		return first, nil
 	}
 }
 
 // rest waits before the next try, or returns the error when there is no next try.
 func (t *Transfer) rest(ctx context.Context, err error, failures int) error {
-	wait := t.backoff(failures)
+	return rest(ctx, err, failures, t.options.Tries, t.backoff(failures), t.works())
+}
+
+// rest gets works as true when the server has sent something during this run.
+func rest(ctx context.Context, err error, failures, tries int, wait time.Duration, works bool) error {
 	var status *StatusError
 	if errors.As(err, &status) {
 		// From a link that just worked, "forbidden" can mean "too many connections".
-		if status.lasting() && !t.works() {
+		if status.lasting() && !works {
 			return err
 		}
 		// Right after a connection of ours ended, the server may still count it.
 		// So the first try comes soon, and only the next ones wait as asked.
-		if failures > 1 || !t.works() {
+		if failures > 1 || !works {
 			wait = max(wait, min(status.RetryAfter, longestAsked))
 		}
 	}
 	var write *WriteError
-	if errors.As(err, &write) || errors.Is(err, ErrInsecure) || failures >= t.options.Tries {
+	if errors.As(err, &write) || errors.Is(err, ErrInsecure) || failures >= tries {
 		return err
 	}
 	select {
@@ -438,9 +457,16 @@ func (t *Transfer) fetch(ctx context.Context, s *segment, conn *connection, buff
 			if from >= to {
 				return nil
 			}
-			conn, err = t.connect(ctx, func(ctx context.Context) (*http.Response, error) {
-				return t.client.part(ctx, t.options.URL, t.info, from, to)
+			until := int64(0)
+			if most := t.options.Most; most > 0 && to-from > most {
+				until, to = from+most, from+most
+			}
+			conn, err = t.client.connect(ctx, func(ctx context.Context) (*http.Response, error) {
+				return t.client.part(ctx, t.from, t.info, from, to)
 			})
+			if err == nil {
+				conn.until = until
+			}
 		}
 		if err == nil {
 			t.mu.Lock()
@@ -464,6 +490,9 @@ func (t *Transfer) fetch(ctx context.Context, s *segment, conn *connection, buff
 		}
 		if got > 0 {
 			failures = 0
+		}
+		if errors.Is(err, errMore) {
+			continue
 		}
 		failures++
 		if t.leave(s, err, failures) {
@@ -542,10 +571,19 @@ func (t *Transfer) pump(conn *connection, s *segment, buffer []byte) (got int64,
 			if t.info.Size < 0 {
 				return got, nil
 			}
+			if conn.until > 0 && t.reached(s, conn.until) {
+				return got, errMore
+			}
 			return got, io.ErrUnexpectedEOF
 		}
 		limiter.wait(conn.ctx, count)
 	}
+}
+
+func (t *Transfer) reached(s *segment, end int64) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return s.claimed >= end
 }
 
 // write saves the bytes that still belong to the part, and tells whether it is complete.
