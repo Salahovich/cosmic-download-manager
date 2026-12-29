@@ -16,6 +16,7 @@ import { type Line, linesOf, PAGE_SIZE, pageOf, pagesOf, type SectionName } from
 import { Pager } from './Pager'
 import { RemoveDialog } from './RemoveDialog'
 import { Row } from './Row'
+import { SnoozeDialog } from './SnoozeDialog'
 import { suggestGroup } from './staged'
 import { SwipeField } from './SwipeField'
 import { Titlebar } from './Titlebar'
@@ -25,6 +26,7 @@ import { useRoomMotion } from './useRoomMotion'
 import { useSelection } from './useSelection'
 import { useStable } from './useStable'
 import { inView, matches, type View, VIEW_NAMES } from './views'
+import { isInLine } from './waiting'
 
 export interface Arrangement {
   search: string
@@ -67,6 +69,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
   const [editing, setEditing] = useState<string>()
   const [removing, setRemoving] = useState<{ ids: string[]; deleteFiles: boolean }>()
   const [grouping, setGrouping] = useState<GroupTask>()
+  const [snoozing, setSnoozing] = useState<string[]>()
   // Another view or another order starts at the first page again.
   const [paging, setPaging] = useState({ view, arrangement, page: 0 })
   /** It also stays open while there is something in it. */
@@ -144,7 +147,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
 
   // The listener stays on the window, so it reads the latest selection here.
   const latest = useRef({ selected, busy: false })
-  latest.current = { selected, busy: Boolean(edited || removing || grouping || details) }
+  latest.current = { selected, busy: Boolean(edited || removing || grouping || snoozing || details) }
   useEffect(() => {
     const keyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey
@@ -232,6 +235,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
           open={isOpen(group)}
           selected={selected}
           onSelect={selectMany}
+          onSnooze={setSnoozing}
           onRename={(group) => setGrouping({ group })}
           onRemove={(ids) => askToRemove(ids, true)}
           run={run}
@@ -248,6 +252,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
       onToggle: toggle,
       onSelect: select,
       onEdit: edit,
+      onSnooze: setSnoozing,
       onRemove: remove,
       run,
     }
@@ -317,7 +322,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
           all={all}
           shown={amount}
           selectable={ids.length}
-          running={idsOf(unfinished.filter(({ status }) => status === 'active' || status === 'queued'))}
+          running={idsOf(unfinished.filter(isInLine))}
           paused={idsOf(unfinished.filter(({ status }) => status === 'paused'))}
           failed={idsOf(failed)}
           onRemoveAll={() => askToRemove(idsOf([...unfinished, ...failed, ...finished]), false)}
@@ -331,6 +336,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
           onSelectAll={selectAll}
           onClear={clear}
           onEdit={edit}
+          onSnooze={setSnoozing}
           onGroup={(downloads) =>
             setGrouping({ ids: downloads.map(({ id }) => id), suggestion: suggestGroup(downloads) })
           }
@@ -374,6 +380,14 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
           deleteFiles={removing.deleteFiles}
           run={run}
           onClose={() => setRemoving(undefined)}
+        />
+      )}
+      {snoozing && (
+        <SnoozeDialog
+          downloads={byIds(snoozing)}
+          run={run}
+          onDone={clear}
+          onClose={() => setSnoozing(undefined)}
         />
       )}
       {grouping && (

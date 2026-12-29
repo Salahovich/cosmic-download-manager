@@ -6,6 +6,7 @@ import { FileIcon } from './FileIcon'
 import { averageOf, formatAmount, formatDuration, formatSpeed } from './format'
 import { Progress } from './Progress'
 import { stateOf } from './Row'
+import { formatSoon, isSnoozed } from './waiting'
 
 interface Props {
   download: Download
@@ -16,6 +17,7 @@ interface Props {
 /** What a row shows when it opens, for the view with cards. */
 export function DetailsDialog({ download, run, onClose }: Props) {
   const { id, name, kind, status, failure } = download
+  const snoozed = isSnoozed(download)
   const average = status === 'finished' ? averageOf(download) : 0
   return (
     <Dialog title="Details" className="dialog-details" onClose={onClose}>
@@ -27,7 +29,7 @@ export function DetailsDialog({ download, run, onClose }: Props) {
             </span>
             <h3 title={name}>{name}</h3>
             <p className="add-facts">
-              <span>{stateOf(download)}</span>
+              <span>{snoozed ? `Starts ${formatSoon(download.startAt!)}` : stateOf(download)}</span>
               <span>{formatAmount(download)}</span>
               {average > 0 && (
                 <span>
@@ -35,7 +37,7 @@ export function DetailsDialog({ download, run, onClose }: Props) {
                 </span>
               )}
             </p>
-            <MainAction id={id} name={name} status={status} run={run} />
+            <MainAction id={id} name={name} status={status} snoozed={snoozed} run={run} />
           </div>
           {status !== 'finished' && <Progress download={download} />}
           {failure && (

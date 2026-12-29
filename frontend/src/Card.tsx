@@ -1,3 +1,4 @@
+import { AlarmClock } from 'lucide-react'
 import { memo, useRef } from 'react'
 import { type ItemProps, MainAction, MoreActions } from './actions'
 import type { Download } from './backend/types'
@@ -9,8 +10,10 @@ import { arrivalStyle, clickOf, stateOf } from './Row'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
 import { useFinishMotion } from './useFinishMotion'
+import { formatSoon, isSnoozed } from './waiting'
 
 function noteOf(download: Download): string {
+  if (isSnoozed(download)) return formatSoon(download.startAt!)
   const progress = progressOf(download)
   if (download.status === 'finished') return formatAmount(download)
   if (progress === undefined) {
@@ -46,14 +49,18 @@ export const Card = memo(function Card(props: ItemProps) {
         </Ring>
         <span className="card-name">{name}</span>
         <span className="card-note">
-          <SiteIcon url={url} size={12} />
+          {isSnoozed(download) ? (
+            <AlarmClock size={12} aria-label="Snoozed" />
+          ) : (
+            <SiteIcon url={url} size={12} />
+          )}
           <span className="sr-only">{siteOf(url).name}</span>
           <span>{noteOf(download)}</span>
         </span>
       </button>
       <Checkbox label={`Select ${name}`} checked={selected} onChange={(range) => onSelect(id, range)} />
       <div className="card-actions">
-        <MainAction id={id} name={name} status={status} run={props.run} />
+        <MainAction id={id} name={name} status={status} snoozed={isSnoozed(download)} run={props.run} />
         <MoreActions {...props} />
       </div>
     </li>

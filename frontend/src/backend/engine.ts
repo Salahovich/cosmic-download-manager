@@ -76,6 +76,14 @@ export class GoEngine implements Backend {
     return this.act('Resume', ids)
   }
 
+  snooze(ids: string[], at: number): Promise<void> {
+    return this.act('Snooze', ids, at)
+  }
+
+  startNow(ids: string[]): Promise<void> {
+    return this.act('StartNow', ids)
+  }
+
   remove(ids: string[], { deleteFiles }: { deleteFiles: boolean }): Promise<void> {
     return this.act('Remove', ids, deleteFiles)
   }

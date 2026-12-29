@@ -131,6 +131,12 @@ func TestStartNowLeavesTheQueue(t *testing.T) {
 	if d := f.get(id); d.Status != model.Queued {
 		t.Errorf("it did not wait: %+v", d)
 	}
+	f.check(f.Add([]model.NewDownload{{URL: f.site.URL + "/3.bin", OneByOne: true}}, ""))
+	other := f.State().Downloads[2].ID
+	f.check(f.StartNow([]string{id, other}))
+	if a, b := f.get(id), f.get(other); a.Status != model.Queued || b.Status != model.Queued {
+		t.Errorf("several did not keep their order: %+v %+v", a, b)
+	}
 	f.check(f.StartNow([]string{id}))
 	f.is(id, model.Active)
 }

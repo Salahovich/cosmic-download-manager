@@ -192,7 +192,7 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
   background: var(--raised);
 }
 
-.swipe-field .icon-button {
+.swipe-field > .icon-button {
   flex: none;
 }
 
@@ -200,7 +200,7 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
   background: none;
 }
 
-.swipe-field input {
+.swipe-field > input {
   flex: 1;
   min-width: 0;
   height: 100%;
@@ -213,15 +213,15 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
   transition: opacity 140ms;
 }
 
-.swipe-field[data-open] input {
+.swipe-field[data-open] > input {
   opacity: 1;
 }
 
-.swipe-field input::-webkit-search-cancel-button {
+.swipe-field > input::-webkit-search-cancel-button {
   display: none;
 }
 
-.swipe-field:has([aria-invalid]) {
+.swipe-field:has(> [aria-invalid]) {
   box-shadow: inset 0 0 0 1px var(--danger);
 }
 
@@ -1875,7 +1875,17 @@ button.speed-note:hover {
     scale 160ms var(--out);
 }
 
-:is(.row, .group, .card, .menu button, .filters button, .segments label, .add-list li, .select) {
+:is(
+  .row,
+  .group,
+  .card,
+  .menu button,
+  .snooze-times button,
+  .filters button,
+  .segments label,
+  .add-list li,
+  .select
+) {
   transition:
     background-color 100ms,
     color 100ms;
@@ -2064,7 +2074,7 @@ button.speed-note:hover {
   overscroll-behavior: contain;
 }
 
-.menu button {
+:is(.menu, .snooze-times) button {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -2074,7 +2084,7 @@ button.speed-note:hover {
   border-radius: 8px;
 }
 
-.menu button:is(:hover, :focus-visible) {
+:is(.menu, .snooze-times) button:is(:hover, :focus-visible) {
   outline: 0;
   background: var(--selected);
 }
@@ -2195,6 +2205,73 @@ button.speed-note:hover {
 
 .filter-row .select {
   width: 100%;
+}
+
+/* Snooze */
+
+.snooze {
+  position-area: block-start span-inline-end;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+  width: 320px;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  padding: 10px 14px 14px;
+  transform-origin: center left;
+  white-space: normal;
+}
+
+.snooze-times {
+  margin: 0 -8px;
+}
+
+.snooze-times button {
+  justify-content: space-between;
+  padding: 0 8px;
+}
+
+.snooze-times span {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.snooze-picker h3 {
+  margin: 10px 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.snooze-own {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px auto;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.snooze-own .select {
+  width: 100%;
+}
+
+.snooze-own input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: var(--background);
+  font-variant-numeric: tabular-nums;
+}
+
+.snooze-own input[aria-invalid] {
+  border-color: var(--danger);
+}
+
+/* The menus of the app are the only ones here. */
+.snooze-own input::-webkit-calendar-picker-indicator {
+  display: none;
 }
 
 /* Dialogs */
@@ -2741,7 +2818,8 @@ dialog[data-closing] {
   color: var(--text);
 }
 
-.add .icon-button[aria-pressed='true'] {
+.add .icon-button[aria-pressed='true'],
+.add-snooze[data-set] > .icon-button:first-child {
   color: var(--accent-text);
 }
 
@@ -2761,12 +2839,38 @@ dialog[data-closing] {
   background: var(--surface);
 }
 
-.add-total {
+.add-snooze {
+  --open: max-content;
+  interpolate-size: allow-keywords;
+}
+
+.add-snooze-time {
   overflow: hidden;
+  padding: 0 2px 0 6px;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.add-snooze:not([data-open]) > :is(.add-snooze-time, .add-snooze-time + *) {
+  visibility: hidden;
+}
+
+/* It wraps out of sight when there is no room for all of it. */
+.add-total {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
   white-space: nowrap;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.add-total::before {
+  content: '';
 }
 
 /* Starting: the arrow drops, the icons fly to their rows, and the rows light up. */

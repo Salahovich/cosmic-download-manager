@@ -1,4 +1,5 @@
 import {
+  AlarmClock,
   FolderOpen,
   Link,
   Pause,
@@ -16,6 +17,7 @@ import { backend } from './backend'
 import type { Download } from './backend/types'
 import { Menu, type MenuItem } from './Menu'
 import { copy } from './Toast'
+import { isSnoozed } from './waiting'
 
 /** What rows and cards need to know about their download, and what they can do with it. */
 export interface ItemProps {
@@ -28,11 +30,13 @@ export interface ItemProps {
   onToggle: (id: string) => void
   onSelect: (id: string, range: boolean) => void
   onEdit: (download: Download) => void
+  onSnooze: (ids: string[]) => void
   onRemove: (download: Download, deleteFile: boolean) => void
   run: Run
 }
 
 const MAIN = {
+  snoozed: { name: 'Start now', title: (name: string) => `Start ${name} now`, icon: Play },
   queued: { name: 'Pause', title: (name: string) => `Pause ${name}`, icon: Pause },
   active: { name: 'Pause', title: (name: string) => `Pause ${name}`, icon: Pause },
   paused: { name: 'Resume', title: (name: string) => `Resume ${name}`, icon: Play },
@@ -52,11 +56,13 @@ export const MainAction = memo(function MainAction({
   id,
   name,
   status,
+  snoozed,
   run,
-}: Pick<Download, 'id' | 'name' | 'status'> & { run: Run }) {
-  const { name: action, title, icon: Icon } = MAIN[status]
+}: Pick<Download, 'id' | 'name' | 'status'> & { snoozed: boolean; run: Run }) {
+  const { name: action, title, icon: Icon } = MAIN[snoozed ? 'snoozed' : status]
   const changed = useChanged(action)
   const act = (): Promise<void> => {
+    if (snoozed) return backend.startNow([id])
     if (status === 'finished') return backend.open(id)
     return status === 'active' || status === 'queued' ? backend.pause([id]) : backend.resume([id])
   }
@@ -72,6 +78,7 @@ export function MoreActions({
   download,
   grouped,
   onEdit,
+  onSnooze,
   onRemove,
   run,
 }: Omit<ItemProps, 'open' | 'selected'>) {
@@ -83,7 +90,12 @@ export function MoreActions({
           { label: 'Open', icon: SquareArrowOutUpRight, onSelect: () => run(() => backend.open(id)) },
           { label: 'Show in folder', icon: FolderOpen, onSelect: () => run(() => backend.showInFolder(id)) },
         ]
-      : []),
+      : [
+          ...(isSnoozed(download) || (status === 'queued' && download.oneByOne)
+            ? [{ label: 'Start now', icon: Play, onSelect: () => run(() => backend.startNow([id])) }]
+            : []),
+          { label: 'Snooze', icon: AlarmClock, onSelect: () => onSnooze([id]) },
+        ]),
     { label: 'Edit', icon: Pencil, onSelect: () => onEdit(download) },
     { label: 'Copy link', icon: Link, onSelect: () => run(() => copy(url, 'Link')) },
     ...(grouped

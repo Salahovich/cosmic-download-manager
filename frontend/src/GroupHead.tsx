@@ -1,4 +1,4 @@
-import { ChevronRight, Pause, Pencil, Play, Trash2, Ungroup } from 'lucide-react'
+import { AlarmClock, ChevronRight, Pause, Pencil, Play, Trash2, Ungroup } from 'lucide-react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { Download, Group } from './backend/types'
@@ -9,6 +9,7 @@ import { formatBytes, formatSpeed, formatTimeLeft } from './format'
 import { totalOf } from './lines'
 import { Menu } from './Menu'
 import { Bar } from './Progress'
+import { formatSoon, isInLine, isSnoozed } from './waiting'
 
 interface Props {
   group: Group
@@ -19,32 +20,46 @@ interface Props {
   open: boolean
   selected: ReadonlySet<string>
   onSelect: (ids: string[], on: boolean) => void
+  onSnooze: (ids: string[]) => void
   onRename: (group: Group) => void
   onRemove: (ids: string[]) => void
   run: Run
 }
 
 /** The line above the downloads of a group, with their progress together. */
-export function GroupHead({ group, members, all, open, selected, onSelect, onRename, onRemove, run }: Props) {
+export function GroupHead(props: Props) {
+  const { group, members, all, open, selected, onSelect, onRename, onRemove, run } = props
   const total = totalOf(all)
   const ids = members.map(({ id }) => id)
   const chosen = ids.filter((id) => selected.has(id)).length
-  const running = all.filter(({ status }) => status === 'active' || status === 'queued').map(({ id }) => id)
+  const running = all.filter(isInLine).map(({ id }) => id)
+  const snoozed = all.filter((download) => isSnoozed(download))
   const stopped = all.filter(({ status }) => status === 'paused' || status === 'failed').map(({ id }) => id)
-  const unfinished = [...running, ...stopped]
+  const unfinished = all.filter(({ status }) => status !== 'finished').map(({ id }) => id)
   const state = total.speed
     ? formatSpeed(total.speed)
     : total.active
       ? 'Connecting'
-      : total.waiting
+      : running.length
         ? 'Waiting'
-        : total.paused
-          ? 'Paused'
-          : 'Failed'
-  const timeLeft =
-    total.size && total.speed ? formatTimeLeft((total.size - total.received) / total.speed) : ''
+        : snoozed.length
+          ? 'Snoozed'
+          : total.paused
+            ? 'Paused'
+            : 'Failed'
+  const beneath =
+    total.size && total.speed
+      ? formatTimeLeft((total.size - total.received) / total.speed)
+      : state === 'Snoozed'
+        ? formatSoon(Math.min(...snoozed.map(({ startAt }) => startAt!)))
+        : ''
   const pause = running.length > 0
   const pop = useChanged(pause) ? 'pop' : undefined
+  const [action, act] = pause
+    ? ['Pause', () => backend.pause(running)]
+    : stopped.length
+      ? ['Resume', () => backend.resume(stopped)]
+      : ['Start', () => backend.startNow(snoozed.map(({ id }) => id))]
 
   return (
     <li className="group" data-id={`group-${group.id}`} data-open={open || undefined}>
@@ -82,15 +97,15 @@ export function GroupHead({ group, members, all, open, selected, onSelect, onRen
           </span>
           <span className="row-side">
             <span className="row-state">{state}</span>
-            {timeLeft && <span className="row-left">{timeLeft}</span>}
+            {beneath && <span className="row-left">{beneath}</span>}
           </span>
         </button>
         <div className="row-actions">
           <button
             className="icon-button"
-            aria-label={`${pause ? 'Pause' : 'Resume'} everything in ${group.name}`}
-            title={pause ? 'Pause all' : 'Resume all'}
-            onClick={() => run(() => (pause ? backend.pause(running) : backend.resume(stopped)))}
+            aria-label={`${action} everything in ${group.name}`}
+            title={action === 'Start' ? 'Start all now' : `${action} all`}
+            onClick={() => run(act)}
           >
             {pause ? (
               <Pause key="pause" size={16} className={pop} />
@@ -101,6 +116,7 @@ export function GroupHead({ group, members, all, open, selected, onSelect, onRen
           <Menu
             label={`More for ${group.name}`}
             items={() => [
+              { label: 'Snooze', icon: AlarmClock, onSelect: () => props.onSnooze(unfinished) },
               { label: 'Rename', icon: Pencil, onSelect: () => onRename(group) },
               {
                 label: 'Ungroup',

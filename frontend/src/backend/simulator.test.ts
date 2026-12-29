@@ -105,3 +105,39 @@ test('reads video pages once the tools are there', async () => {
   await simulator.add([{ ...link('x'), url, name: 'Film', quality: 'audio' }])
   expect(await only(simulator)).toMatchObject({ name: 'Film.m4a', kind: 'audio', quality: 'audio' })
 })
+
+test('a snoozed download starts at its time, before the others', async () => {
+  const simulator = new Simulator([], { simultaneous: 1 })
+  const startAt = Date.now() + 60
+  await simulator.add([{ ...link('later.zip'), startAt }, link('a.zip'), link('b.zip')])
+  const states = async () => (await simulator.getState()).downloads.map(({ status }) => status)
+  simulator.tick(0.25)
+  expect(await states()).toEqual(['queued', 'active', 'queued'])
+  const [later, first] = (await simulator.getState()).downloads
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  await simulator.pause([first!.id])
+  simulator.tick(0.25)
+  expect(await states()).toEqual(['active', 'paused', 'queued'])
+  expect(await only(simulator)).toMatchObject({ startAt: undefined })
+  await expect(simulator.snooze([later!.id], Date.now() - 1)).rejects.toThrow('passed')
+  await simulator.snooze([later!.id], Date.now() + 60_000)
+  expect(await only(simulator)).toMatchObject({ status: 'queued', speed: 0 })
+  await simulator.pause([later!.id])
+  expect(await only(simulator)).toMatchObject({ status: 'paused', startAt: undefined })
+})
+
+test('downloads in the queue go one after another', async () => {
+  const simulator = new Simulator([])
+  await simulator.add(
+    [link('a.zip'), link('b.zip'), link('c.zip')].map((entry) => ({ ...entry, oneByOne: true })),
+  )
+  const active = async () =>
+    (await simulator.getState()).downloads.filter(({ status }) => status === 'active')
+  simulator.tick(0.25)
+  simulator.tick(0.25)
+  expect((await active()).map(({ name }) => name)).toEqual(['a.zip'])
+  const last = (await simulator.getState()).downloads[2]!
+  await simulator.startNow([last.id])
+  simulator.tick(0.25)
+  expect((await active()).map(({ name }) => name)).toEqual(['a.zip', 'c.zip'])
+})

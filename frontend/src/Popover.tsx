@@ -24,6 +24,7 @@ export function Popover({ trigger, className, panelClassName, label, title, role
   const keyDown = (event: KeyboardEvent): void => {
     const { key } = event
     // A panel inside this one has already used it.
+    if (event.target instanceof HTMLInputElement) return
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
     const controls = [...(panel.current?.querySelectorAll('button') ?? [])]
     const at = controls.indexOf(document.activeElement as HTMLButtonElement)

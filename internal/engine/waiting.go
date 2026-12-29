@@ -28,12 +28,13 @@ func (e *Engine) Snooze(ids []string, at int64) error {
 }
 
 // StartNow ends the waiting of downloads that are snoozed or go one after
-// another. They are next as soon as there is a free place.
+// another. They are next as soon as there is a free place. Several at once still
+// go one after another.
 func (e *Engine) StartNow(ids []string) error {
 	now := time.Now().UnixMilli()
 	return e.requeue(ids, func(d *model.Download) {
 		if d.Status != model.Active {
-			d.StartAt, d.OneByOne = &now, false
+			d.StartAt, d.OneByOne = &now, d.OneByOne && len(ids) > 1
 		}
 	})
 }

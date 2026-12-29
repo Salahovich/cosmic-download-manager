@@ -72,6 +72,10 @@ export interface Download {
   group?: string
   /** What an active video is busy with when it is not downloading. */
   step?: 'preparing' | 'joining'
+  /** When a snoozed download starts. It is queued until then. */
+  startAt?: number
+  /** Waits until nothing else runs, so that such downloads go one after another. */
+  oneByOne?: boolean
 }
 
 /** Keeps unfinished downloads together in the list. It ends when all of them are finished. */
@@ -110,6 +114,8 @@ export interface NewDownload {
   speedLimit: OwnLimit
   /** Only for a video from a page. */
   quality?: QualityId
+  startAt?: number
+  oneByOne?: boolean
 }
 
 /** What can still be changed after a download was added. */
@@ -249,6 +255,10 @@ export interface Backend {
   pause(ids: string[]): Promise<void>
   /** Continues paused downloads and retries failed ones. */
   resume(ids: string[]): Promise<void>
+  /** Lets unfinished downloads wait until a time. */
+  snooze(ids: string[], at: number): Promise<void>
+  /** Ends the waiting of snoozed downloads, and of one that goes after the others. */
+  startNow(ids: string[]): Promise<void>
   remove(ids: string[], options: { deleteFiles: boolean }): Promise<void>
   open(id: string): Promise<void>
   showInFolder(id: string): Promise<void>

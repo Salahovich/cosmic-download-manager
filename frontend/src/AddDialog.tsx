@@ -1,7 +1,10 @@
 import {
+  AlarmClock,
   ArrowDown,
   Group as GroupIcon,
   Link2,
+  ListChecks,
+  ListOrdered,
   ListPlus,
   LoaderCircle,
   RotateCcw,
@@ -25,10 +28,12 @@ import { formatBytes, formatClock } from './format'
 import { findLinks } from './links'
 import { MOVE, still } from './motion'
 import { OptionFields } from './OptionFields'
+import { Popover } from './Popover'
 import { qualitiesOf } from './quality'
 import { Shut } from './Shut'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
+import { SnoozePicker } from './SnoozePicker'
 import {
   fileOf,
   isUsable,
@@ -43,6 +48,7 @@ import {
 import { SwipeField } from './SwipeField'
 import { complain, forgive } from './Toast'
 import { VideoSetup } from './VideoSetup'
+import { formatSoon } from './waiting'
 
 interface Props {
   staged: StagedLink[]
@@ -93,6 +99,9 @@ export function AddDialog(props: Props) {
   const [together, setTogether] = useState(true)
   /** Undefined until the person types one. */
   const [groupName, setGroupName] = useState<string>()
+  /** Waits until nothing else runs. */
+  const [queued, setQueued] = useState(false)
+  const [startAt, setStartAt] = useState<number>()
   const [sending, setSending] = useState(false)
   // What was just added does not count as there already while the dialog closes.
   const downloads = sending ? NOTHING : props.downloads
@@ -150,7 +159,7 @@ export function AddDialog(props: Props) {
     setSending(true)
     const [added] = await Promise.all([
       props.onDownload(
-        chosen.map((link) => toDownload(link, common)),
+        chosen.map((link) => ({ ...toDownload(link, common), startAt, oneByOne: queued })),
         grouped ? group : undefined,
       ),
       wait(still.matches ? 0 : DROP),
@@ -246,13 +255,15 @@ export function AddDialog(props: Props) {
     </span>
   )
 
+  const verb = startAt ? 'Snooze' : queued ? 'Queue' : 'Download'
+  const ButtonIcon = startAt ? AlarmClock : ArrowDown
   const button = text.trim()
     ? 'Add link'
     : reading
       ? 'Checking'
       : chosen.length > 1
-        ? `Download ${chosen.length} files`
-        : 'Download'
+        ? `${verb} ${chosen.length} files`
+        : verb
 
   return (
     <Dialog
@@ -463,10 +474,60 @@ export function AddDialog(props: Props) {
                   placeholder="Paste another link"
                   {...linkField}
                 />
+                <button
+                  type="button"
+                  className="icon-button add-queue"
+                  aria-label="Download one after another"
+                  title="Queue: one after another, when nothing else runs"
+                  aria-pressed={queued}
+                  onClick={() => setQueued(!queued)}
+                >
+                  {queued ? <ListChecks key="on" size={17} className="pop" /> : <ListOrdered size={17} />}
+                </button>
+                {/* The time makes room for the field of another link. */}
+                <div
+                  className="swipe-field add-snooze"
+                  data-open={(startAt !== undefined && !adding) || undefined}
+                  data-set={startAt !== undefined || undefined}
+                >
+                  <Popover
+                    className="icon-button"
+                    panelClassName="snooze"
+                    label="Snooze"
+                    title={startAt ? `Starts ${formatSoon(startAt)}` : 'Snooze: start at a time'}
+                    trigger={<AlarmClock size={17} />}
+                  >
+                    {(close) => (
+                      <SnoozePicker
+                        value={startAt}
+                        onPick={(at) => {
+                          setStartAt(at)
+                          close()
+                        }}
+                      />
+                    )}
+                  </Popover>
+                  {startAt !== undefined && (
+                    <>
+                      <span className="add-snooze-time">{formatSoon(startAt)}</span>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label="Do not snooze"
+                        title="Do not snooze"
+                        onClick={() => setStartAt(undefined)}
+                      >
+                        <X size={14} />
+                      </button>
+                    </>
+                  )}
+                </div>
                 {total > 0 && (
                   <span className="add-total">
-                    {videos.length ? 'About ' : ''}
-                    {formatBytes(total)}
+                    <span>
+                      {videos.length ? 'About ' : ''}
+                      {formatBytes(total)}
+                    </span>
                   </span>
                 )}
               </div>
@@ -485,7 +546,7 @@ export function AddDialog(props: Props) {
               {reading && !text.trim() ? (
                 <LoaderCircle size={15} className="spin" aria-hidden />
               ) : (
-                <ArrowDown size={15} aria-hidden />
+                <ButtonIcon size={15} aria-hidden />
               )}
             </button>
           </div>

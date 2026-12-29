@@ -1,4 +1,5 @@
 import {
+  AlarmClock,
   ArrowDownUp,
   Check,
   Group as GroupIcon,
@@ -37,6 +38,7 @@ import { siteOf } from './sites'
 import { copy } from './Toast'
 import { useSlidingMark } from './useSlidingMark'
 import { KINDS, VIEW_NAMES } from './views'
+import { isSnoozed } from './waiting'
 
 interface Props {
   /** Every download in this view, before the filters. */
@@ -60,6 +62,7 @@ interface Props {
   onSelectAll: () => void
   onClear: () => void
   onEdit: (download: Download) => void
+  onSnooze: (ids: string[]) => void
   onGroup: (downloads: Download[]) => void
   onRemove: (downloads: Download[]) => void
   run: Run
@@ -188,11 +191,12 @@ function EverythingActions({ running, paused, failed, shown, onRemoveAll, run }:
   )
 }
 
-function SelectionActions({ selected, onClear, onEdit, onGroup, onRemove, run }: Props) {
+function SelectionActions({ selected, onClear, onEdit, onSnooze, onGroup, onRemove, run }: Props) {
   const ids = (statuses: Download['status'][]): string[] =>
     selected.filter((download) => statuses.includes(download.status)).map((download) => download.id)
   const running = ids(['active', 'queued'])
   const stopped = ids(['paused', 'failed'])
+  const snoozed = selected.filter((download) => isSnoozed(download)).map(({ id }) => id)
   const unfinished = selected.filter(({ status }) => status !== 'finished')
   const oneGroup = unfinished.every(({ group }) => group && group === unfinished[0]!.group)
 
@@ -210,8 +214,19 @@ function SelectionActions({ selected, onClear, onEdit, onGroup, onRemove, run }:
       <Action
         label="Resume"
         icon={Play}
-        idle={stopped.length === 0 && 'Nothing to resume'}
-        onClick={() => run(() => backend.resume(stopped))}
+        idle={stopped.length + snoozed.length === 0 && 'Nothing to resume'}
+        onClick={() =>
+          run(async () => {
+            if (stopped.length) await backend.resume(stopped)
+            if (snoozed.length) await backend.startNow(snoozed)
+          })
+        }
+      />
+      <Action
+        label="Snooze"
+        icon={AlarmClock}
+        idle={unfinished.length === 0 && 'Nothing to snooze'}
+        onClick={() => onSnooze(unfinished.map(({ id }) => id))}
       />
       <Action
         label="Group"

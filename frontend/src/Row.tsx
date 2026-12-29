@@ -19,6 +19,7 @@ import { RowDetails } from './RowDetails'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
 import { useFinishMotion } from './useFinishMotion'
+import { formatSoon, isSnoozed } from './waiting'
 
 export function stateOf(download: Download): string {
   switch (download.status) {
@@ -26,7 +27,9 @@ export function stateOf(download: Download): string {
       if (download.step) return download.step === 'joining' ? 'Joining' : 'Preparing'
       return download.speed ? formatSpeed(download.speed) : 'Connecting'
     case 'queued':
-      return 'Waiting'
+      if (isSnoozed(download)) return 'Snoozed'
+      if (download.startAt) return 'Up next'
+      return download.oneByOne ? 'In queue' : 'Waiting'
     case 'paused':
       return 'Paused'
     case 'failed':
@@ -58,7 +61,8 @@ export const Row = memo(function Row(props: ItemProps) {
   const [detailed, setDetailed] = useState(open)
   if (open && !detailed) setDetailed(true)
   const forget = useCallback(() => setDetailed(false), [])
-  const timeLeft = status === 'active' ? timeLeftOf(download) : ''
+  const snoozed = isSnoozed(download)
+  const beneath = snoozed ? formatSoon(download.startAt!) : status === 'active' ? timeLeftOf(download) : ''
   const site = siteOf(download.url).name
   const amount = formatAmount(download)
   const average = finished ? averageOf(download) : 0
@@ -124,11 +128,11 @@ export const Row = memo(function Row(props: ItemProps) {
           </span>
           <span className="row-side">
             <span className="row-state">{stateOf(download)}</span>
-            {timeLeft && <span className="row-left">{timeLeft}</span>}
+            {beneath && <span className="row-left">{beneath}</span>}
           </span>
         </button>
         <div className="row-actions">
-          <MainAction id={id} name={name} status={status} run={props.run} />
+          <MainAction id={id} name={name} status={status} snoozed={snoozed} run={props.run} />
           <MoreActions {...props} />
         </div>
       </div>

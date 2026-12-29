@@ -1,6 +1,7 @@
 import { kindOf, nameFromLink } from '../links'
 import { averageSpeed } from '../shift'
 import { siteOf } from '../sites'
+import { isSnoozed } from '../waiting'
 import { sampleHistory } from './history'
 import { startOfHour, summarise } from './stats'
 import type {
@@ -307,6 +308,8 @@ export class Simulator implements Backend {
         peakSpeed: 0,
         resumable: true,
         addedAt: now + index,
+        startAt: entry.startAt,
+        oneByOne: entry.oneByOne,
       }
     })
     this.publish({
@@ -345,8 +348,31 @@ export class Simulator implements Backend {
     this.change(ids, (download) => {
       if (download.status !== 'active' && download.status !== 'queued') return download
       const kept = download.resumable ? {} : { received: 0 }
-      return { ...stopped(download), ...kept, status: 'paused' }
+      return { ...stopped(download), ...kept, status: 'paused', startAt: undefined }
     })
+  }
+
+  async snooze(ids: string[], at: number): Promise<void> {
+    if (at <= Date.now()) throw new Error('That time has already passed.')
+    this.change(ids, (download) =>
+      download.status === 'finished'
+        ? download
+        : { ...stopped(download), status: 'queued', failure: undefined, startAt: at },
+    )
+  }
+
+  async startNow(ids: string[]): Promise<void> {
+    this.change(ids, (download) =>
+      download.status === 'finished' || download.status === 'active'
+        ? download
+        : {
+            ...download,
+            status: 'queued',
+            failure: undefined,
+            startAt: Date.now(),
+            oneByOne: download.oneByOne && ids.length > 1,
+          },
+    )
   }
 
   async resume(ids: string[]): Promise<void> {
@@ -402,17 +428,21 @@ export class Simulator implements Backend {
     const { downloads, settings } = this.state
     const active = downloads.filter((download) => download.status === 'active')
     const running = active.length
-    let free = settings.simultaneous - running
     const waiting = downloads
-      .filter((download) => download.status === 'queued')
-      .toSorted((a, b) => a.addedAt - b.addedAt)
-      .slice(0, Math.max(0, free))
+      .filter((download) => download.status === 'queued' && !isSnoozed(download))
+      .toSorted((a, b) => turnOf(a) - turnOf(b) || a.addedAt - b.addedAt)
+    const next = new Set<Download>()
+    for (const download of waiting) {
+      const taken = running + next.size
+      if (taken >= settings.simultaneous) break
+      if (!download.oneByOne || taken === 0) next.add(download)
+    }
     if (running === 0 && waiting.length === 0) return
 
     // The global limit is shared by the downloads that have no limit of their own.
     const sharing = active.filter((download) => download.speedLimit === null).length
     const share = settings.speedLimit ? settings.speedLimit / Math.max(1, sharing) : Infinity
-    const next = downloads.map((download) => {
+    const after = downloads.map((download) => {
       if (download.status === 'active') {
         return advance(
           download,
@@ -420,14 +450,12 @@ export class Simulator implements Backend {
           download.speedLimit === null ? share : download.speedLimit || Infinity,
         )
       }
-      if (free > 0 && waiting.includes(download)) {
-        free--
-        return begin(download, settings)
-      }
-      return download
+      if (next.has(download)) return { ...begin(download, settings), startAt: undefined }
+      // Shows that its time has come, even when there is no free place.
+      return download.status === 'queued' && download.startAt ? { ...download } : download
     })
-    if (running > 0) this.remember(downloads, next, seconds)
-    this.publish({ downloads: next })
+    if (running > 0) this.remember(downloads, after, seconds)
+    this.publish({ downloads: after })
   }
 
   /** Adds this step to the statistics. */
@@ -465,6 +493,9 @@ export class Simulator implements Backend {
     for (const listener of this.listeners) listener(this.state)
   }
 }
+
+/** Those with a time that has come go first, and those that go one after another go last. */
+const turnOf = ({ startAt, oneByOne }: Download): number => (startAt ? 0 : oneByOne ? 2 : 1)
 
 const newGroup = (name: string): Group => ({ id: `g${++lastId}`, name: name.trim(), collapsed: false })
 
