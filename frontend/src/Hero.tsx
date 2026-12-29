@@ -32,7 +32,7 @@ export function Hero({ large, dropping, copied, onAdd, onTake, onIgnore }: Props
         <path fill="url(#trail-fast)" d="M21.64 2.36L5.96 12.25A4.2 4.2 0 1 0 11.75 18.04Z" />
         <path fill="url(#trail-even)" d="M23.78 11.62L14.65 17.18A2.6 2.6 0 1 0 18.22 20.75Z" />
       </svg>
-      {offer ? <SiteIcon url={copied.link} size={large ? 56 : 34} /> : <Logo size={large ? 64 : 40} />}
+      {offer ? <SiteIcon url={copied.link} size={large ? 56 : 34} quiet /> : <Logo size={large ? 64 : 40} />}
       <div className="hero-text">
         <h2 title={offer ? copied.link : undefined}>
           {dropping ? 'Drop the link' : offer ? (copied.name ?? 'You copied a link') : 'Download anything'}

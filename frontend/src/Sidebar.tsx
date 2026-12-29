@@ -42,14 +42,16 @@ export function Sidebar({ downloads, page, onPage }: Props) {
           <span className="wordmark">Cosmic</span>
         </div>
         <nav className="views" aria-label="Downloads">
-          {view('all', <List size={16} aria-hidden />)}
-          {view('unfinished', <ArrowDownToLine size={16} aria-hidden />)}
-          {view('finished', <CircleCheck size={16} aria-hidden />)}
-          {view('failed', <CircleAlert size={16} aria-hidden />)}
+          <div data-marks>
+            {view('all', <List size={16} aria-hidden />)}
+            {view('unfinished', <ArrowDownToLine size={16} aria-hidden />)}
+            {view('finished', <CircleCheck size={16} aria-hidden />)}
+            {view('failed', <CircleAlert size={16} aria-hidden />)}
+          </div>
           <h2 className="views-heading">Categories</h2>
-          {KINDS.map((kind) => view(kind, <KindIcon kind={kind} />))}
+          <div data-marks>{KINDS.map((kind) => view(kind, <KindIcon kind={kind} />))}</div>
         </nav>
-        <nav className="sidebar-end" aria-label="Application">
+        <nav className="sidebar-end" aria-label="Application" data-marks>
           {entry('stats', 'Statistics', <ChartLine size={16} aria-hidden />)}
           {entry('settings', 'Settings', <Settings size={16} aria-hidden />)}
         </nav>

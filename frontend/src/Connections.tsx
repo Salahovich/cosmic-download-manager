@@ -1,5 +1,5 @@
 import type { Download } from './backend/types'
-import { formatBytes, formatDuration, formatLimit, formatSpeed } from './format'
+import { averageOf, formatBytes, formatDuration, formatLimit, formatSpeed } from './format'
 import { hostOf } from './links'
 import { Strip } from './Strip'
 import { isDone, scaleOf, shiftColor, shiftOf } from './shift'
@@ -9,7 +9,7 @@ export function Connections({ download }: { download: Download }) {
   const busy = download.parts.filter((part) => !isDone(part)).toSorted((a, b) => a.start - b.start)
   const scale = scaleOf(download.parts)
   const active = download.status === 'active'
-  const average = download.seconds > 0 ? download.received / download.seconds : 0
+  const average = averageOf(download)
   // The speed shown is smoothed, so in the first seconds it can stay below the average.
   const best = Math.max(download.peakSpeed, average)
   return (
@@ -74,14 +74,10 @@ export function Connections({ download }: { download: Download }) {
             </dd>
           </>
         )}
-        {download.status === 'finished' && download.seconds > 0 && (
+        {download.status === 'finished' && best > 0 && (
           <>
-            <dt>Took</dt>
-            <dd>{formatDuration(download.seconds)}</dd>
-            <dt>Speed</dt>
-            <dd>
-              {formatSpeed(average)} on average, {formatSpeed(best)} at best
-            </dd>
+            <dt>Best speed</dt>
+            <dd>{formatSpeed(best)}</dd>
           </>
         )}
       </dl>

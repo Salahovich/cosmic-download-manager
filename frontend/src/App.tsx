@@ -3,7 +3,6 @@ import { flushSync } from 'react-dom'
 import { backend } from './backend'
 import type { AppState, NewDownload } from './backend/types'
 import { AddDialog } from './AddDialog'
-import { Problem } from './Dialog'
 import { type Arrangement, DownloadsPage, PLAIN } from './DownloadsPage'
 import { Hero } from './Hero'
 import { findLinks, kindOf, nameFromLink } from './links'
@@ -14,7 +13,7 @@ import { StatsPage } from './StatsPage'
 import { useCopiedLink } from './useCopiedLink'
 import { useStaged } from './useStaged'
 import { SidebarControl } from './Titlebar'
-import { Toast } from './Toast'
+import { complain, Toast } from './Toast'
 import type { Page } from './views'
 
 /** Runs an action and shows its error, if any. Resolves to whether it worked. */
@@ -44,7 +43,6 @@ export function App() {
   const [fresh, setFresh] = useState(NOTHING)
   /** Links that came while the dialog was closing. They open it again. */
   const late = useRef<string[]>([])
-  const [error, setError] = useState<string>()
   const [dropping, setDropping] = useState(false)
   const links = useStaged((url) => state?.downloads.some((download) => download.url === url) ?? false)
   const { staged, stage, askAgain, clear } = links
@@ -77,12 +75,11 @@ export function App() {
   }, [ready, askAgain])
 
   const run = useCallback<Run>(async (action) => {
-    setError(undefined)
     try {
       await action()
       return true
     } catch (reason) {
-      setError((reason as Error).message)
+      complain((reason as Error).message)
       return false
     }
   }, [])
@@ -98,7 +95,6 @@ export function App() {
         late.current.push(...links)
         return
       }
-      setError(undefined)
       stage(links)
       setAdding(true)
     },
@@ -143,7 +139,7 @@ export function App() {
       const data = event.dataTransfer
       const links = findLinks(data?.getData('text/uri-list') || data?.getData('text/plain') || '')
       if (links.length) receive(links)
-      else setError('There was no web link in what you dropped.')
+      else complain('There was no web link in what you dropped.')
     }
     const paste = (event: ClipboardEvent): void => {
       if (isTyping(event.target)) return
@@ -165,14 +161,8 @@ export function App() {
 
   const { downloads, settings } = state
 
-  const openPage = (next: Page): void => {
-    setError(undefined)
-    setPage(next)
-  }
-
   const closeDialog = (): void => {
     setAdding(false)
-    setError(undefined)
     clear()
     const links = late.current.splice(0)
     // Later, because a new dialog has to be made for them.
@@ -204,93 +194,75 @@ export function App() {
       .filter((icon) => icon !== null)
   }
 
-  const problem = error && (
-    <div className="error" role="alert">
-      <span>{error}</span>
-      <button type="button" className="text-button" onClick={() => setError(undefined)}>
-        Dismiss
-      </button>
-    </div>
-  )
-
   return (
-    <Problem value={problem}>
-      <SidebarControl value={sidebar}>
-        <div className="app" data-density={settings.density} data-narrow={narrow || undefined}>
-          <Sidebar downloads={downloads} page={page} onPage={openPage} />
-          <main className="main">
-            {page === 'stats' ? (
-              <StatsPage downloads={downloads} />
-            ) : page === 'settings' ? (
-              <SettingsPage
-                state={state}
-                section={section}
-                onSection={setSection}
-                problem={problem}
-                run={run}
-              />
-            ) : (
-              <DownloadsPage
-                state={state}
-                view={page}
-                arrangement={arrangement}
-                onArrange={arrange}
-                fresh={fresh}
-                run={run}
-              >
-                <div className="top-cards">
-                  <Hero
-                    large={downloads.length === 0}
-                    dropping={dropping}
-                    copied={copied.link ? { link: copied.link, name: fileNameOf(copied.link) } : undefined}
-                    onAdd={() => setAdding(true)}
-                    onTake={() => {
-                      receive([copied.link!])
-                      copied.dismiss()
+    <SidebarControl value={sidebar}>
+      <div className="app" data-density={settings.density} data-narrow={narrow || undefined}>
+        <Sidebar downloads={downloads} page={page} onPage={setPage} />
+        <main className="main">
+          {page === 'stats' ? (
+            <StatsPage downloads={downloads} />
+          ) : page === 'settings' ? (
+            <SettingsPage state={state} section={section} onSection={setSection} run={run} />
+          ) : (
+            <DownloadsPage
+              state={state}
+              view={page}
+              arrangement={arrangement}
+              onArrange={arrange}
+              fresh={fresh}
+              run={run}
+            >
+              <div className="top-cards">
+                <Hero
+                  large={downloads.length === 0}
+                  dropping={dropping}
+                  copied={copied.link ? { link: copied.link, name: fileNameOf(copied.link) } : undefined}
+                  onAdd={() => setAdding(true)}
+                  onTake={() => {
+                    receive([copied.link!])
+                    copied.dismiss()
+                  }}
+                  onIgnore={copied.dismiss}
+                />
+                {settings.showSpeed && downloads.length > 0 && (
+                  <SpeedCard
+                    speed={downloads.reduce((total, { speed }) => total + speed, 0)}
+                    limit={settings.speedLimit}
+                    onLimit={() => {
+                      setSection('speed')
+                      setPage('settings')
                     }}
-                    onIgnore={copied.dismiss}
+                    onHide={() => void run(() => backend.updateSettings({ showSpeed: false }))}
                   />
-                  {settings.showSpeed && downloads.length > 0 && (
-                    <SpeedCard
-                      speed={downloads.reduce((total, { speed }) => total + speed, 0)}
-                      limit={settings.speedLimit}
-                      onLimit={() => {
-                        setSection('speed')
-                        openPage('settings')
-                      }}
-                      onHide={() => void run(() => backend.updateSettings({ showSpeed: false }))}
-                    />
-                  )}
-                </div>
-                {backend.simulated && (
-                  <p className="preview-note">
-                    Preview with sample downloads. Nothing is saved to your disk yet.
-                  </p>
                 )}
-                {problem}
-              </DownloadsPage>
-            )}
-          </main>
-          <Toast />
-          {adding && (
-            <AddDialog
-              staged={staged}
-              notice={links.notice}
-              downloads={downloads}
-              settings={settings}
-              tools={state.tools}
-              onInstallTools={() => void run(() => backend.installTools())}
-              onStage={stage}
-              onChange={links.change}
-              onUnstage={links.unstage}
-              onOpen={links.askQualities}
-              onPickFolder={(current) => backend.pickFolder(current)}
-              onDownload={download}
-              onClose={closeDialog}
-            />
+              </div>
+              {backend.simulated && (
+                <p className="preview-note">
+                  Preview with sample downloads. Nothing is saved to your disk yet.
+                </p>
+              )}
+            </DownloadsPage>
           )}
-        </div>
-      </SidebarControl>
-    </Problem>
+        </main>
+        <Toast />
+        {adding && (
+          <AddDialog
+            staged={staged}
+            notice={links.notice}
+            downloads={downloads}
+            settings={settings}
+            tools={state.tools}
+            onInstallTools={() => void run(() => backend.installTools())}
+            onStage={stage}
+            onChange={links.change}
+            onUnstage={links.unstage}
+            onOpen={links.askQualities}
+            onPickFolder={(current) => backend.pickFolder(current)}
+            onDownload={download}
+            onClose={closeDialog}
+          />
+        )}
+      </div>
+    </SidebarControl>
   )
 }

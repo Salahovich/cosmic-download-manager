@@ -3,7 +3,7 @@ import type { Download } from './backend/types'
 import { Connections } from './Connections'
 import { Dialog } from './Dialog'
 import { FileIcon } from './FileIcon'
-import { formatAmount } from './format'
+import { averageOf, formatAmount, formatDuration, formatSpeed } from './format'
 import { Progress } from './Progress'
 import { stateOf } from './Row'
 
@@ -16,6 +16,7 @@ interface Props {
 /** What a row shows when it opens, for the view with cards. */
 export function DetailsDialog({ download, run, onClose }: Props) {
   const { id, name, kind, status, failure } = download
+  const average = status === 'finished' ? averageOf(download) : 0
   return (
     <Dialog title="Details" className="dialog-details" onClose={onClose}>
       {() => (
@@ -28,6 +29,11 @@ export function DetailsDialog({ download, run, onClose }: Props) {
             <p className="add-facts">
               <span>{stateOf(download)}</span>
               <span>{formatAmount(download)}</span>
+              {average > 0 && (
+                <span>
+                  {formatDuration(download.seconds)} at {formatSpeed(average)}
+                </span>
+              )}
             </p>
             <MainAction id={id} name={name} status={status} run={run} />
           </div>

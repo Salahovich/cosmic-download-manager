@@ -252,6 +252,11 @@ export interface Backend {
   remove(ids: string[], options: { deleteFiles: boolean }): Promise<void>
   open(id: string): Promise<void>
   showInFolder(id: string): Promise<void>
+  /**
+   * Resolves to the icon of the website a link belongs to, as a data address,
+   * or to nothing. Without `ask` the website itself is never asked.
+   */
+  siteIcon(url: string, ask: boolean): Promise<string>
   /** Resolves to undefined when the person cancels. */
   pickFolder(current: string): Promise<string | undefined>
   /** Resolves to undefined when the person cancels. */

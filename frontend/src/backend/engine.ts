@@ -88,6 +88,10 @@ export class GoEngine implements Backend {
     return call('ShowInFolder', id)
   }
 
+  siteIcon(url: string, ask: boolean): Promise<string> {
+    return call('SiteIcon', url, ask)
+  }
+
   pickFolder = pickFolder
 
   async pickCookies(): Promise<string | undefined> {

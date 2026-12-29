@@ -1,10 +1,18 @@
-import { Gauge } from 'lucide-react'
+import { Gauge, HardDrive, MonitorPlay, Timer, Zap } from 'lucide-react'
 import { type CSSProperties, memo, type MouseEvent, useCallback, useRef, useState } from 'react'
 import { type ItemProps, MainAction, MoreActions } from './actions'
 import type { Download } from './backend/types'
 import { Checkbox } from './Checkbox'
 import { FileIcon } from './FileIcon'
-import { formatAmount, formatDateTime, formatLimit, formatSpeed, timeLeftOf } from './format'
+import {
+  averageOf,
+  formatAmount,
+  formatDateTime,
+  formatDuration,
+  formatLimit,
+  formatSpeed,
+  timeLeftOf,
+} from './format'
 import { qualityName } from './quality'
 import { Progress } from './Progress'
 import { RowDetails } from './RowDetails'
@@ -52,6 +60,8 @@ export const Row = memo(function Row(props: ItemProps) {
   const forget = useCallback(() => setDetailed(false), [])
   const timeLeft = status === 'active' ? timeLeftOf(download) : ''
   const site = siteOf(download.url).name
+  const amount = formatAmount(download)
+  const average = finished ? averageOf(download) : 0
   const showsQuality = quality && quality !== 'best'
   const showsLimit = speedLimit !== null && !finished
 
@@ -82,11 +92,31 @@ export const Row = memo(function Row(props: ItemProps) {
                 <SiteIcon url={download.url} size={14} />
                 <span>{site}</span>
               </span>
-              <span className="row-size">{formatAmount(download)}</span>
+              <span className="row-size">
+                {amount && <HardDrive size={13} aria-hidden />}
+                {amount}
+              </span>
               <span className="row-more">
-                {showsQuality && <span>{qualityName(quality)}</span>}
+                {average > 0 && (
+                  <>
+                    <span className="row-speed" title="Average speed">
+                      <Zap size={13} aria-hidden />
+                      {formatSpeed(average)}
+                    </span>
+                    <span className="row-took" title="How long it took">
+                      <Timer size={13} aria-hidden />
+                      {formatDuration(download.seconds)}
+                    </span>
+                  </>
+                )}
+                {showsQuality && (
+                  <span title="Quality">
+                    <MonitorPlay size={13} aria-hidden />
+                    {qualityName(quality)}
+                  </span>
+                )}
                 {showsLimit && (
-                  <span className="row-limit" title="This download has its own speed limit">
+                  <span title="This download has its own speed limit">
                     <Gauge size={13} aria-hidden />
                     {speedLimit ? `Max ${formatLimit(speedLimit)}` : 'No limit'}
                   </span>

@@ -49,7 +49,7 @@ function placeOf(element: HTMLElement): Place {
  * @param order changes whenever children move, come or go.
  */
 export function useListMotion(list: RefObject<HTMLElement | null>, order: string, scene: Scene): void {
-  const before = useRef({ order: '', scene, places: new Map<string, Place>() })
+  const before = useRef({ order: '', scene, places: new Map<string, Place>(), scroll: 0 })
   const watched = useRef<{ root: HTMLElement; stop: () => void }>(undefined)
 
   useLayoutEffect(() => {
@@ -59,7 +59,14 @@ export function useListMotion(list: RefObject<HTMLElement | null>, order: string
     if (watched.current?.root !== root) {
       watched.current?.stop()
       watched.current = root
-        ? { root, stop: watch(root, () => (before.current.places = placesIn(root))) }
+        ? {
+            root,
+            stop: watch(
+              root,
+              () => (before.current.places = placesIn(root)),
+              (scroll) => (before.current.scroll = scroll),
+            ),
+          }
         : undefined
     }
     const { layout, page, view, arrangement } = scene
@@ -69,7 +76,8 @@ export function useListMotion(list: RefObject<HTMLElement | null>, order: string
       return
     }
     const places = root ? placesIn(root) : new Map<string, Place>()
-    before.current = { order, scene, places }
+    const frame = root?.closest('.list')
+    before.current = { order, scene, places, scroll: frame?.scrollTop ?? 0 }
     if (!root || last.places.size === 0 || still.matches) return
 
     if (last.scene.view !== view) {
@@ -77,7 +85,11 @@ export function useListMotion(list: RefObject<HTMLElement | null>, order: string
       return
     }
 
-    const { scrollTop, clientHeight } = root.closest('.list') ?? { scrollTop: 0, clientHeight: innerHeight }
+    const { scrollTop, clientHeight, scrollHeight } = frame ?? {
+      scrollTop: 0,
+      clientHeight: innerHeight,
+      scrollHeight: 0,
+    }
     const visible = ({ top, height }: Place): boolean =>
       top + height > scrollTop - 80 && top < scrollTop + clientHeight + 80
 
@@ -87,8 +99,9 @@ export function useListMotion(list: RefObject<HTMLElement | null>, order: string
         const from = last.places.get(id)?.icon
         const { icon, element } = place
         const fresh = from && icon ? element.querySelectorAll(AROUND_ICON) : [element]
+        // Only the start is given, because some of these stay invisible, such as the ring of a finished file.
         for (const part of fresh)
-          part.animate({ opacity: [0, 1] }, { ...ENTER, delay: 60, fill: 'backwards' })
+          part.animate([{ opacity: 0, offset: 0 }], { ...ENTER, delay: 60, fill: 'backwards' })
         // The icons fly from their rows to their cards, and back.
         if (!from || !icon) continue
         element.querySelector('[data-icon]')!.animate(
@@ -138,32 +151,52 @@ export function useListMotion(list: RefObject<HTMLElement | null>, order: string
       return
     }
 
+    // A list that became short cannot stay scrolled as far as it was.
+    const pulled = scrollTop < last.scroll && scrollTop >= scrollHeight - clientHeight - 1
+    const shift = pulled ? scrollTop - last.scroll : 0
+    const reachOf = ({ places: [first], height }: Block, by = 0): number =>
+      Math.max(1, Math.min(height, scrollTop + clientHeight - first!.top - by))
+    const opening = blocksOf(places, last.places)
+    const closing = blocksOf(last.places, places)
+    // What moves in or out of sight goes as far as the edge that it follows, however long the block is.
+    const reach = Math.min(
+      ...opening.filter(({ shuts }) => shuts).map((block) => reachOf(block)),
+      ...closing.filter(({ shuts }) => shuts).map((block) => reachOf(block, shift)),
+    )
+
     for (const [id, place] of places) {
       const old = last.places.get(id)
       if (!old || !(visible(place) || visible(old))) continue
-      const [x, y] = [old.left - place.left, old.top - place.top]
+      const x = old.left - place.left
+      let y = old.top + shift - place.top
       if (!x && !y) continue
+      let end = 0
+      if (Math.abs(y) > reach + Math.abs(shift)) {
+        const far = Math.sign(y) * reach
+        if (visible(place)) y = far
+        else end = y - far
+      }
       // Added to a move that is still going on, so that a second change does not make it jump.
       place.element.animate(
-        { transform: [`translate(${x}px, ${y}px)`, 'translate(0, 0)'] },
+        { transform: [`translate(${x}px, ${y}px)`, `translate(0, ${end}px)`] },
         { ...MOVE, composite: 'add' },
       )
     }
 
-    for (const block of blocksOf(places, last.places)) {
-      const top = block.places[0]!.top
+    for (const block of opening) {
       for (const place of block.places) {
         // New downloads have an entrance of their own.
         if (!visible(place) || place.element.dataset.arrival) continue
-        // Each one waits until what makes room for it has passed.
-        const part = Math.min(1, (place.top + place.height - top) / block.height)
-        enter(place, 0, -10, block.shuts ? MOVE.duration * Math.min(0.5, 1 - (1 - part) ** 0.25) : undefined)
+        if (block.shuts) uncover(place, place.top - block.places[0]!.top, reachOf(block))
+        else enter(place, 0, -10)
       }
     }
 
-    for (const block of blocksOf(last.places, places)) {
-      const seen = block.places.filter((old) => visible(old) && !old.element.isConnected)
-      if (seen.length) leave(root, seen, block)
+    for (const block of closing) {
+      const seen = block.places.filter(
+        (old) => visible({ ...old, top: old.top + shift }) && !old.element.isConnected,
+      )
+      if (seen.length) leave(root, seen, block, reachOf(block, shift), shift)
     }
   })
 }
@@ -176,17 +209,34 @@ function placesIn(root: HTMLElement): Map<string, Place> {
   return places
 }
 
-/** Runs when an element has another size and has settled. */
-function watch(element: HTMLElement, run: () => void): () => void {
+/** The curve of MOVE. */
+const ease = (time: number): number => 1 - (1 - time) ** 5
+const STEPS = 20
+
+/** Shows a line from its top on, as an edge comes down that uncovers all of its block. The opposite of `leave`. */
+function uncover({ element, height }: Place, top: number, reach: number): void {
+  const frames = Array.from({ length: STEPS + 1 }, (_, step) => {
+    const hidden = Math.max(0, Math.min(height + 4, top + height - reach * ease(step / STEPS)))
+    return { clipPath: `inset(-2px 0 ${step === STEPS ? -2 : hidden}px)`, opacity: step / STEPS }
+  })
+  element.animate(frames, { duration: MOVE.duration })
+}
+
+/** Runs `resized` when the element has another size and has settled, and tells how far its list is scrolled. */
+function watch(element: HTMLElement, resized: () => void, scrolled: (top: number) => void): () => void {
+  const list = element.closest('.list')
+  const scroll = (): void => scrolled(list!.scrollTop)
+  list?.addEventListener('scroll', scroll, { passive: true })
   let timer: ReturnType<typeof setTimeout>
   const observer = new ResizeObserver(() => {
     clearTimeout(timer)
-    timer = setTimeout(run, 80)
+    timer = setTimeout(resized, 80)
   })
   observer.observe(element)
   return () => {
     clearTimeout(timer)
     observer.disconnect()
+    list?.removeEventListener('scroll', scroll)
   }
 }
 
@@ -197,7 +247,7 @@ const AROUND_ICON =
 interface Block {
   places: Place[]
   height: number
-  /** Whether what is below moves by just this height, and so covers or uncovers all of it. */
+  /** Whether it is at the end, or what is below moves by just this height, and so covers or uncovers all of it. */
   shuts: boolean
 }
 
@@ -209,7 +259,8 @@ function blocksOf(list: Map<string, Place>, other: Map<string, Place>): Block[] 
     if (!places.length) return
     const { top } = places[0]!
     const height = next ? next.top - top : places.at(-1)!.top + places.at(-1)!.height - top
-    blocks.push({ places, height, shuts: Boolean(moved && height > 0 && Math.abs(moved.top - top) < 24) })
+    const shuts = height > 0 && (!moved || Math.abs(moved.top - top) < 24)
+    blocks.push({ places, height, shuts })
     places = []
   }
   for (const [id, place] of list) {
@@ -221,7 +272,13 @@ function blocksOf(list: Map<string, Place>, other: Map<string, Place>): Block[] 
 }
 
 /** React is done with these elements, so they can leave on their own. */
-function leave(root: HTMLElement, places: Place[], { shuts, places: all, height }: Block): void {
+function leave(
+  root: HTMLElement,
+  places: Place[],
+  { shuts, places: all }: Block,
+  reach: number,
+  shift: number,
+): void {
   const top = all[0]!.top
   const [frame, inner] = [document.createElement('div'), document.createElement('div')]
   frame.dataset.leaving = 'true'
@@ -231,7 +288,8 @@ function leave(root: HTMLElement, places: Place[], { shuts, places: all, height 
     left: '0',
     right: '0',
     top: `${top}px`,
-    height: `${height}px`,
+    height: `${reach}px`,
+    overflow: 'hidden',
   })
   frame.append(inner)
   for (const { element, left, top: at, width } of places) {
@@ -249,11 +307,14 @@ function leave(root: HTMLElement, places: Place[], { shuts, places: all, height 
   let last: Animation
   if (shuts) {
     // The frame closes from below, together with what moves up, while its content stays in place.
-    frame.style.overflow = 'hidden'
-    frame.animate({ transform: ['none', `translateY(${-height}px)`] }, { ...MOVE, fill: 'forwards' })
-    last = inner.animate({ transform: ['none', `translateY(${height}px)`] }, { ...MOVE, fill: 'forwards' })
+    frame.animate(
+      { transform: [`translateY(${shift}px)`, `translateY(${-reach}px)`] },
+      { ...MOVE, fill: 'forwards' },
+    )
+    last = inner.animate({ transform: ['none', `translateY(${reach}px)`] }, { ...MOVE, fill: 'forwards' })
     frame.animate({ opacity: [1, 0] }, { ...MOVE, easing: 'linear', fill: 'forwards' })
   } else {
+    frame.style.transform = `translateY(${shift}px)`
     last = inner.animate({ opacity: [1, 0] }, { ...LEAVE, fill: 'forwards' })
     for (const { element } of places) element.animate({ scale: [1, 0.95] }, { ...LEAVE, fill: 'forwards' })
   }

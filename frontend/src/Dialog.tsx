@@ -1,17 +1,14 @@
 import { X } from 'lucide-react'
-import { SETTLE, still } from './motion'
+import { MOVE, SETTLE, still } from './motion'
 import {
-  createContext,
   type ReactNode,
   type Ref,
-  useContext,
+  type RefObject,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
 } from 'react'
-
-/** What went wrong last. Dialogs show it too, because they cover the page. */
-export const Problem = createContext<ReactNode>(null)
 
 export interface DialogControl {
   close: () => void
@@ -26,6 +23,8 @@ interface Props {
   /** False keeps a click next to the dialog from closing it. */
   dismissable?: boolean
   control?: Ref<DialogControl>
+  /** Buttons next to the title. */
+  tools?: ReactNode
   /** Gets the function that closes the dialog with its animation. */
   children: (close: () => void) => ReactNode
 }
@@ -68,15 +67,37 @@ async function settle(dialog: HTMLDialogElement): Promise<void> {
   await Promise.race([Promise.allSettled(own.map(({ finished }) => finished)), enough])
 }
 
-export function Dialog({ title, onClose, className, dismissable = true, control, children }: Props) {
+/** Grows and shrinks to a new size instead of jumping there, after every change of what is in it. */
+function useSmoothSize(ref: RefObject<HTMLElement | null>): void {
+  const last = useRef<{ width: number; height: number; move?: Animation }>(undefined)
+  useLayoutEffect(() => {
+    const element = ref.current!
+    const before = last.current
+    const size = () => ({ width: element.offsetWidth, height: element.offsetHeight })
+    const shown = before?.move?.playState === 'running' ? size() : before
+    before?.move?.cancel()
+    const next = size()
+    last.current = next
+    if (!shown?.height || still.matches || element.dataset.closing) return
+    if (Math.abs(shown.width - next.width) + Math.abs(shown.height - next.height) < 2) return
+    const px = ({ width, height }: typeof next) => ({ width: `${width}px`, height: `${height}px` })
+    last.current.move = element.animate([px(shown), px(next)], MOVE)
+  })
+  // It has no size before it is open.
+  useEffect(() => {
+    last.current = { width: ref.current!.offsetWidth, height: ref.current!.offsetHeight }
+  }, [ref])
+}
+
+export function Dialog({ title, onClose, className, dismissable = true, control, tools, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
-  const problem = useContext(Problem)
   useEffect(() => {
     ref.current?.showModal()
     // Left alone, the browser takes the first button, which closes the dialog.
     const first = ref.current?.querySelector<HTMLElement>('[data-focus]:not(:disabled)')
     ;(first ?? ref.current)?.focus()
   }, [])
+  useSmoothSize(ref)
 
   const close = async (): Promise<void> => {
     const dialog = ref.current
@@ -111,11 +132,11 @@ export function Dialog({ title, onClose, className, dismissable = true, control,
       <div className="dialog-body">
         <header>
           <h2>{title}</h2>
+          {tools}
           <button type="button" className="icon-button" aria-label="Close" onClick={() => void close()}>
             <X size={16} />
           </button>
         </header>
-        {problem}
         {children(() => void close())}
       </div>
     </dialog>

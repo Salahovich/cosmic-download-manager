@@ -58,7 +58,7 @@ interface Props {
   onLayout: (layout: Layout) => void
   onSelectAll: () => void
   onClear: () => void
-  onEdit: (downloads: Download[]) => void
+  onEdit: (download: Download) => void
   onGroup: (downloads: Download[]) => void
   onRemove: (downloads: Download[]) => void
   run: Run
@@ -222,7 +222,12 @@ function SelectionActions({ selected, onClear, onEdit, onGroup, onRemove, run }:
         }
         onClick={() => onGroup(unfinished)}
       />
-      <Action label="Edit" icon={Pencil} onClick={() => onEdit(selected)} />
+      <Action
+        label="Edit"
+        icon={Pencil}
+        idle={selected.length > 1 && 'Only one download can be edited at a time'}
+        onClick={() => onEdit(selected[0]!)}
+      />
       <Action
         label="Copy links"
         icon={Link}

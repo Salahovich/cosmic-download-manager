@@ -370,6 +370,16 @@ export class Simulator implements Backend {
     throw new Error('This is sample data, so there is no file to show yet.')
   }
 
+  /** Every site but one has an icon here: a circle in a colour made from its name. */
+  async siteIcon(url: string, ask: boolean): Promise<string> {
+    const { host } = new URL(url)
+    if (!ask || host.startsWith('reports.')) return ''
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    const turn = [...host].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 360, 7)
+    const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="hsl(${turn} 65% 48%)"/><path d="M4 9.5h8M8 4v8" stroke="#fff" stroke-width="2"/></svg>`
+    return `data:image/svg+xml,${encodeURIComponent(icon)}`
+  }
+
   async pickFolder(current: string): Promise<string | undefined> {
     return current
   }

@@ -63,7 +63,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
   const { search, filters, sort } = arrangement
   const { layout } = settings
   const [opened, setOpened] = useState<{ id: string; layout: string }>()
-  const [editing, setEditing] = useState<string[]>()
+  const [editing, setEditing] = useState<string>()
   const [removing, setRemoving] = useState<{ ids: string[]; deleteFiles: boolean }>()
   const [grouping, setGrouping] = useState<GroupTask>()
   // Another view or another order starts at the first page again.
@@ -121,6 +121,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
     ? [...unfinished, ...failed, ...finished].filter(({ id }) => selected.has(id))
     : []
   const byIds = (wanted: string[]): Download[] => downloads.filter(({ id }) => wanted.includes(id))
+  const edited = editing ? downloads.find(({ id }) => id === editing) : undefined
   const openId = opened?.layout === layout ? opened.id : undefined
   const details = layout === 'cards' && openId ? downloads.find(({ id }) => id === openId) : undefined
 
@@ -140,7 +141,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
 
   // The listener stays on the window, so it reads the latest selection here.
   const latest = useRef({ selected, busy: false })
-  latest.current = { selected, busy: Boolean(editing || removing || grouping || details) }
+  latest.current = { selected, busy: Boolean(edited || removing || grouping || details) }
   useEffect(() => {
     const keyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey
@@ -156,7 +157,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
       } else if (latest.current.selected.size > 0) {
         if (event.key === 'Delete') askToRemove([...latest.current.selected], false)
         // Escape closes an open panel first.
-        if (event.key === 'Escape' && !document.querySelector(':popover-open')) clear()
+        if (event.key === 'Escape' && !document.querySelector('.panel:popover-open')) clear()
       }
     }
     window.addEventListener('keydown', keyDown)
@@ -181,7 +182,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
       setOpened((current) => (current?.id === id && current.layout === layout ? undefined : { id, layout })),
     [layout],
   )
-  const edit = useCallback((download: Download) => setEditing([download.id]), [])
+  const edit = useCallback((download: Download) => setEditing(download.id), [])
   const remove = useCallback(
     (download: Download, deleteFile: boolean) => askToRemove([download.id], deleteFile),
     [askToRemove],
@@ -306,7 +307,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
           onLayout={(layout) => run(() => backend.updateSettings({ layout }))}
           onSelectAll={selectAll}
           onClear={clear}
-          onEdit={(downloads) => setEditing(downloads.map(({ id }) => id))}
+          onEdit={edit}
           onGroup={(downloads) =>
             setGrouping({ ids: downloads.map(({ id }) => id), suggestion: suggestGroup(downloads) })
           }
@@ -336,9 +337,9 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
         </div>
       )}
       {details && <DetailsDialog download={details} run={run} onClose={() => setOpened(undefined)} />}
-      {editing && (
+      {edited && (
         <EditDialog
-          downloads={byIds(editing)}
+          download={edited}
           globalLimit={settings.speedLimit}
           run={run}
           onClose={() => setEditing(undefined)}

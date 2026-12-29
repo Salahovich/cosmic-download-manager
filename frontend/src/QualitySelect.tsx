@@ -3,28 +3,22 @@ import { COMMON, qualityName } from './quality'
 
 interface Props {
   choices?: Quality[]
-  /** Undefined when several downloads have different qualities. */
-  value: QualityId | undefined
+  value: QualityId
   onChange: (value: QualityId) => void
   className?: string
 }
 
 export function QualitySelect({ choices = COMMON, value, onChange, className }: Props) {
   // A quality that only some videos have, such as 540p, is not one of the common ones.
-  const missing = value !== undefined && !choices.some(({ id }) => id === value)
+  const missing = !choices.some(({ id }) => id === value)
   return (
     <select
       className={className}
       aria-label="Video quality"
       title="Video quality"
-      value={value ?? 'mixed'}
+      value={value}
       onChange={(event) => onChange(event.target.value)}
     >
-      {value === undefined && (
-        <option value="mixed" disabled>
-          Different qualities
-        </option>
-      )}
       {missing && <option value={value}>{qualityName(value)}</option>}
       {choices.map(({ id }) => (
         <option key={id} value={id}>

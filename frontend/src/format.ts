@@ -89,6 +89,10 @@ export function progressOf(download: Download): number | undefined {
   return Math.min(1, download.received / download.size)
 }
 
+/** In bytes a second, from the first to the last byte. */
+export const averageOf = ({ size, received, seconds }: Download): number =>
+  seconds > 0 ? (received || size || 0) / seconds : 0
+
 export function timeLeftOf({ size, received, speed }: Download): string {
   return size && speed > 0 ? formatTimeLeft((size - received) / speed) : ''
 }

@@ -14,6 +14,9 @@
   --accent-text: light-dark(#1b4ed8, #7ea2ff);
   --accent-wash: light-dark(rgb(27 78 216 / 7%), rgb(52 107 241 / 12%));
   --danger: light-dark(#d3141f, #ff6a71);
+  /* Bars and rings of what has failed, and of what has no known end. */
+  --failed: light-dark(#e60012, #ff1f2e);
+  --endless: light-dark(#8fb0f8, #86abff);
   --danger-wash: light-dark(rgb(211 20 31 / 6%), rgb(251 65 74 / 11%));
 
   /* Doppler shift: blue is the fastest connection of a file, red the slowest. */
@@ -95,6 +98,11 @@ svg {
   outline-offset: 1px;
 }
 
+/* Fields show that they are in use by their caret, and lists by being open. */
+:is(input:not([type='checkbox'], [type='radio']), select):focus-visible {
+  outline: 0;
+}
+
 ::-webkit-scrollbar {
   width: 10px;
 }
@@ -170,10 +178,6 @@ svg {
   border-radius: 10px;
   background: var(--raised);
   color: var(--muted);
-}
-
-.search:focus-within {
-  outline: 2px solid var(--accent);
 }
 
 .search input {
@@ -766,7 +770,17 @@ button.speed-note:hover {
 }
 
 .row + .row {
-  margin-top: 2px;
+  margin-top: 5px;
+}
+
+/* A thin line between two files, from their icons on. */
+.row + .row::after {
+  content: '';
+  position: absolute;
+  inset: -3px 12px auto 42px;
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
 }
 
 .row-head {
@@ -835,7 +849,7 @@ button.speed-note:hover {
 /* These widths are the same for every row, so what is under the names lines up. */
 .row-meta {
   display: grid;
-  grid-template-columns: 124px 128px minmax(0, 1fr);
+  grid-template-columns: 124px 144px minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -846,10 +860,30 @@ button.speed-note:hover {
   overflow: hidden;
 }
 
-.row-limit {
+.row-size,
+.row-more > span {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 5px;
+}
+
+:is(.row-size, .row-more) svg {
+  flex: none;
+  opacity: 0.75;
+}
+
+/* The size of a finished file is short, so its speed and time can be close to it. */
+.row[data-status='finished'] .row-meta {
+  grid-template-columns: 124px 84px minmax(0, 1fr);
+}
+
+.row-speed {
+  min-width: 84px;
+}
+
+.row-took {
+  min-width: 68px;
 }
 
 .row[data-status='active'] .row-state,
@@ -1036,7 +1070,11 @@ button.speed-note:hover {
 }
 
 .card[data-status='failed'] .ring-fill {
-  stroke: color-mix(in oklab, var(--danger) 65%, var(--track));
+  stroke: var(--failed);
+}
+
+.ring[data-endless] .ring-fill {
+  stroke: var(--endless);
 }
 
 .ring[data-endless] > svg {
@@ -1186,6 +1224,8 @@ button.speed-note:hover {
 .pager select {
   height: 30px;
   margin: 0 3px;
+  padding: 0 28px 0 10px;
+  background-position: right 9px center;
   color: var(--text);
 }
 
@@ -1209,6 +1249,15 @@ button.speed-note:hover {
 .site-icon {
   display: block;
   flex: none;
+}
+
+/* The icon of the website itself. Many are made for a white page only. */
+.site-own {
+  display: block;
+  flex: none;
+  border-radius: 3px;
+  background: light-dark(transparent, rgb(255 255 255 / 14%));
+  object-fit: contain;
 }
 
 .site-letter {
@@ -1379,8 +1428,8 @@ button.speed-note:hover {
     background-color 700ms;
 }
 
-.row[data-status='failed'] .bar > span {
-  background: color-mix(in oklab, var(--danger) 65%, var(--track));
+:is(.row, .card-details)[data-status='failed'] .bar > span {
+  background: var(--failed);
 }
 
 /* A wide, soft light drifts from the start to the front, and rests a moment. */
@@ -1419,7 +1468,7 @@ button.speed-note:hover {
   width: 30%;
   height: 100%;
   border-radius: 5px;
-  background: var(--accent);
+  background: var(--endless);
   animation: sweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
 }
 
@@ -1659,17 +1708,6 @@ button.speed-note:hover {
   text-align: center;
 }
 
-.error {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-radius: 14px;
-  justify-content: space-between;
-  padding: 10px 14px;
-  background: var(--danger-wash);
-  color: var(--danger);
-}
-
 .setup {
   display: flex;
   align-items: center;
@@ -1886,26 +1924,30 @@ button.speed-note:hover {
   text-underline-offset: 3px;
 }
 
+/* The arrow of the browser sits at the very edge, so this is another one, as far in as the text. */
 select {
+  appearance: none;
   height: 34px;
   min-width: 0;
-  padding: 0 8px;
+  padding: 0 34px 0 12px;
   border: 1px solid var(--control);
   border-radius: 10px;
-  background: var(--background);
+  background: var(--background)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2385858f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 12px center / 14px;
   text-overflow: ellipsis;
 }
 
 .select-quiet {
   border-color: transparent;
   border-radius: 12px;
-  background: none;
+  background-color: transparent;
   color: var(--muted);
   font-weight: 500;
 }
 
 .select-quiet:hover {
-  background: var(--hover);
+  background-color: var(--hover);
   color: var(--text);
 }
 
@@ -2185,25 +2227,58 @@ dialog[data-closing] {
   transform-origin: 0 0;
 }
 
+/* A popover, so that dialogs do not cover it. */
 .toast-place {
   position: fixed;
   inset: auto 0 22px var(--sidebar-width);
-  display: grid;
   justify-items: center;
+  width: auto;
+  margin: 0;
+  padding: 0 16px;
+  overflow: visible;
+  border: 0;
+  background: none;
   pointer-events: none;
+}
+
+.toast-place:popover-open {
+  display: grid;
 }
 
 .toast {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
-  padding: 0 15px 0 12px;
+  min-height: 36px;
+  max-width: 560px;
+  padding: 6px 15px 6px 12px;
   border-radius: 12px;
   background: light-dark(#27272a, #f0f0f1);
   color: light-dark(#fff, #18181b);
   font-weight: 500;
   animation: toast-in 260ms var(--settle);
+}
+
+.toast > svg {
+  flex: none;
+}
+
+.toast[data-problem] {
+  padding-right: 8px;
+  background: light-dark(#c8202b, #b81f2a);
+  color: #fff;
+  pointer-events: auto;
+}
+
+.toast .icon-button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: inherit;
+}
+
+.toast .icon-button:hover {
+  background: rgb(255 255 255 / 18%);
 }
 
 .toast[data-gone] {
@@ -2318,10 +2393,6 @@ dialog[data-closing] {
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.add .error {
-  flex: none;
 }
 
 .add-form {
@@ -2455,15 +2526,19 @@ dialog[data-closing] {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-left: 10px;
+  height: 28px;
+  padding: 0 8px 0 10px;
   margin-bottom: -8px;
+  white-space: nowrap;
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
 .add-notice {
-  margin-left: auto;
+  flex: 1;
+  min-width: 0;
+  text-align: end;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2471,10 +2546,10 @@ dialog[data-closing] {
 
 .add-form > .add-list {
   display: grid;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   align-content: start;
   gap: 2px;
-  max-height: 460px;
+  min-height: 142px;
   overflow-y: auto;
 }
 
@@ -2494,7 +2569,9 @@ dialog[data-closing] {
 
 .add-row {
   display: grid;
-  grid-template-columns: 16px 24px minmax(0, 1fr) auto 28px;
+  grid-template-columns: 16px 24px minmax(0, 1fr) auto;
+  grid-auto-columns: 28px;
+  grid-auto-flow: column;
   align-items: center;
   gap: 11px;
   height: 46px;
@@ -2563,50 +2640,95 @@ dialog[data-closing] {
   border-top: 1px solid var(--border);
 }
 
-.add-group {
+.link-box {
   display: flex;
   align-items: center;
-  gap: 14px;
-}
-
-.add-group > input {
-  flex: 1;
-  min-width: 0;
-  height: 34px;
-  padding: 0 11px;
+  gap: 10px;
+  height: 42px;
+  padding: 0 13px;
   border: 1px solid var(--control);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--background);
-}
-
-.add-group > input:disabled {
-  opacity: 0.45;
+  color: var(--muted);
 }
 
 .add-links {
-  width: 100%;
-  max-height: 120px;
-  padding: 9px 13px;
-  border: 1px solid var(--control);
-  border-radius: 12px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
   outline: 0;
+  background: none;
+  color: var(--text);
+}
+
+/* Opens downwards, and closes the same way back. */
+.shut {
+  height: 0;
+  overflow: clip;
+  interpolate-size: allow-keywords;
+  transition: height 280ms var(--out);
+}
+
+.shut[data-open] {
+  height: auto;
+}
+
+/* Opens to the left of its button. */
+.swipe {
+  flex: 0 1 auto;
+  width: 0;
+  min-width: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    width 280ms var(--out),
+    opacity 140ms;
+}
+
+.swipe[data-open] {
+  width: 210px;
+  opacity: 1;
+}
+
+.swipe input {
+  display: block;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
   background: var(--background);
-  resize: none;
-  field-sizing: content;
+  color: var(--text);
+  font-size: 13px;
 }
 
-.add-links:focus {
-  border-color: var(--accent);
+.swipe [aria-invalid] {
+  border-color: var(--danger);
 }
 
-.add-links:not([data-first]) {
-  animation: rise 200ms var(--out);
+.add-tools {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 6px 0 12px;
 }
 
-.add-links[data-first] {
-  min-height: 96px;
-  padding: 14px 16px;
-  border-radius: 16px;
+.add-tools .swipe[data-open] {
+  width: 280px;
+}
+
+.add :is([aria-expanded='true'], [aria-pressed='true']) {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.add [aria-pressed='true'] {
+  color: var(--accent-text);
 }
 
 .add .dialog-actions {
@@ -2617,27 +2739,9 @@ dialog[data-closing] {
   background: var(--surface);
 }
 
-/* Too low for a list with its own scrollbar, so everything scrolls together. */
-@media (max-height: 620px) {
-  .add-form > .add-list {
-    flex: none;
-    max-height: none;
-  }
-}
-
-.add-start {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-right: auto;
-}
-
-.add-start [aria-expanded='true'] {
-  background: var(--selected);
-  color: var(--text);
-}
-
 .add-total {
+  align-self: center;
+  margin-right: auto;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -3214,8 +3318,12 @@ kbd {
   }
 
   .row-meta {
-    grid-template-columns: 96px 118px minmax(0, 1fr);
+    grid-template-columns: 96px 134px minmax(0, 1fr);
     gap: 10px;
+  }
+
+  .row[data-status='finished'] .row-meta {
+    grid-template-columns: 96px 84px minmax(0, 1fr);
   }
 }
 
@@ -3245,6 +3353,10 @@ kbd {
   dialog,
   dialog::backdrop {
     animation: none !important;
+  }
+
+  .shut {
+    transition: none;
   }
 
   .bar[data-endless]::before {

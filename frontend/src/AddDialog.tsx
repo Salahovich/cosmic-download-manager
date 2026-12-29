@@ -1,4 +1,13 @@
-import { ArrowDown, ListPlus, LoaderCircle, SlidersHorizontal, X } from 'lucide-react'
+import {
+  ArrowDown,
+  Group as GroupIcon,
+  Link2,
+  LoaderCircle,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react'
 import { type ClipboardEvent, type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import type { Download, NewDownload, QualityId, Settings, ToolsStatus } from './backend/types'
 import { Checkbox } from './Checkbox'
@@ -6,9 +15,10 @@ import { Dialog, type DialogControl } from './Dialog'
 import { FileIcon } from './FileIcon'
 import { formatBytes, formatClock } from './format'
 import { findLinks } from './links'
-import { still } from './motion'
+import { MOVE, still } from './motion'
 import { OptionFields } from './OptionFields'
 import { qualitiesOf, qualityName } from './quality'
+import { Shut, Swipe } from './Shut'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
 import {
@@ -22,6 +32,7 @@ import {
   suggestGroup,
   toDownload,
 } from './staged'
+import { complain, forgive } from './Toast'
 import { VideoSetup } from './VideoSetup'
 
 interface Props {
@@ -43,6 +54,9 @@ interface Props {
 }
 
 const NOTHING: Download[] = []
+const NOT_A_LINK = 'That is not a web link. Links start with http:// or https://.'
+/** A line of the list with the gap after it, and the least and most height of all of them together. */
+const [LINE, LEAST, MOST] = [48, 190, 460]
 /** Long enough to see the arrow of the button drop. */
 const DROP = 140
 const wait = (time: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, time))
@@ -83,14 +97,17 @@ export function AddDialog(props: Props) {
   const reading = chosen.some(isWaiting)
   const group = groupName ?? (chosen.length ? suggestGroup(chosen) : '')
   const sizes = chosen.map((link) => sizeOf(link, optionsOf(link, common).quality))
-  const linking = staged.length === 0 || adding || text !== ''
 
   // Enter starts the download as soon as there is something to start.
   const send = useRef<HTMLButtonElement>(null)
   const ready = chosen.length > 0 && !reading
   useEffect(() => {
     if (ready && document.activeElement?.matches('dialog, body')) send.current?.focus()
-  }, [ready, linking])
+  }, [ready, adding])
+
+  const linkBox = useRef<HTMLInputElement>(null)
+  const nameBox = useRef<HTMLInputElement>(null)
+  const grouped = together && chosen.length > 1
   const total = sizes.every((size) => size !== undefined)
     ? sizes.reduce<number>((sum, size) => sum + size!, 0)
     : 0
@@ -101,15 +118,27 @@ export function AddDialog(props: Props) {
   }
   const toggleLinking = (): void => {
     write('')
-    setAdding(!linking)
+    setAdding(!adding)
+    if (adding) linkBox.current?.blur()
+    // It cannot have the focus before it is there.
+    else setTimeout(() => linkBox.current?.focus({ preventScroll: true }))
+  }
+  const toggleGroup = (): void => {
+    setTogether(!grouped)
+    if (!grouped) setTimeout(() => nameBox.current?.select())
   }
 
   const stageText = (value: string): boolean => {
     const links = findLinks(value)
-    setBadText(links.length === 0)
-    if (links.length === 0) return false
+    if (links.length === 0) {
+      setBadText(true)
+      if (staged.length) complain(NOT_A_LINK)
+      return false
+    }
+    if (badText) forgive()
     props.onStage(links)
     write('')
+    linkBox.current?.blur()
     setAdding(false)
     return true
   }
@@ -122,7 +151,7 @@ export function AddDialog(props: Props) {
     const [added] = await Promise.all([
       props.onDownload(
         chosen.map((link) => toDownload(link, common)),
-        together && chosen.length > 1 ? group : undefined,
+        grouped ? group : undefined,
       ),
       wait(still.matches ? 0 : DROP),
     ])
@@ -131,20 +160,22 @@ export function AddDialog(props: Props) {
   }
 
   const paste = (event: ClipboardEvent): void => {
-    if (!text.trim() && stageText(event.clipboardData.getData('text'))) event.preventDefault()
+    const pasted = event.clipboardData.getData('text')
+    if (findLinks(pasted).length === 0) return
+    event.preventDefault()
+    stageText(pasted)
   }
 
-  const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+  const keyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Escape' && staged.length > 0) {
       // Closes only the box, not the dialog.
       event.preventDefault()
       toggleLinking()
-      send.current?.focus()
       return
     }
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
     event.preventDefault()
-    event.currentTarget.form?.requestSubmit()
+    if (text.trim()) stageText(text)
   }
 
   /** With range, does the same to everything between the last box and this one. */
@@ -158,10 +189,36 @@ export function AddDialog(props: Props) {
     })
   }
 
-  const open = (link: StagedLink): void => {
+  const open = (link: StagedLink, line: Element | null): void => {
     setOpened(opened === link.url ? undefined : link.url)
-    if (opened !== link.url) props.onOpen(link)
+    if (opened === link.url) return
+    props.onOpen(link)
+    // The list follows its lower edge while it opens.
+    const end = performance.now() + MOVE.duration + 60
+    const follow = (now: number): void => {
+      line?.scrollIntoView({ block: 'nearest' })
+      if (now < end) requestAnimationFrame(follow)
+    }
+    requestAnimationFrame(follow)
   }
+
+  const linkField = (first: boolean) => (
+    <input
+      ref={linkBox}
+      type="text"
+      className="add-links"
+      aria-label={first ? 'Links to download' : 'Another link'}
+      value={text}
+      data-focus={first || undefined}
+      aria-invalid={badText || undefined}
+      autoComplete="off"
+      spellCheck={false}
+      placeholder={first ? 'Paste one or more links' : 'Paste another link'}
+      onChange={(event) => write(event.target.value)}
+      onPaste={paste}
+      onKeyDown={keyDown}
+    />
+  )
 
   const fields = (link: StagedLink) => (
     <OptionFields
@@ -210,6 +267,23 @@ export function AddDialog(props: Props) {
       title={titleOf(staged)}
       className={staged.length > 1 ? 'add add-many' : 'add'}
       control={dialog}
+      tools={
+        staged.length > 0 && (
+          <div className="add-tools">
+            <Swipe open={adding}>{linkField(false)}</Swipe>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Add another link"
+              title="Add another link"
+              aria-expanded={adding}
+              onClick={toggleLinking}
+            >
+              <Plus size={17} />
+            </button>
+          </div>
+        )
+      }
       // A long list that was sorted out by hand should not vanish with one stray click.
       dismissable={staged.length < 2}
       onClose={props.onClose}
@@ -254,13 +328,41 @@ export function AddDialog(props: Props) {
                 <span>
                   {chosen.length} of {staged.length} selected
                 </span>
-                {notice && <span className="add-notice">{notice}</span>}
+                <span className="add-notice" title={notice}>
+                  {notice}
+                </span>
+                <Swipe open={grouped}>
+                  <input
+                    ref={nameBox}
+                    aria-label="Name of the group"
+                    value={group}
+                    spellCheck={false}
+                    onChange={(event) => setGroupName(event.target.value)}
+                  />
+                </Swipe>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Keep together as a group"
+                  title={chosen.length > 1 ? 'Keep together as a group' : 'A group needs two or more files'}
+                  aria-pressed={grouped}
+                  disabled={chosen.length < 2}
+                  onClick={toggleGroup}
+                >
+                  <GroupIcon size={16} />
+                </button>
               </div>
-              <ul className="add-list" style={{ minHeight: Math.min(staged.length, 3) * 48 }}>
+              {/* The height does not follow what is open in it, so that the dialog stays where it is. */}
+              <ul
+                className="add-list"
+                style={{ height: Math.min(MOST, Math.max(LEAST, staged.length * LINE - 2)) }}
+              >
                 {staged.map((link) => {
                   const usable = isUsable(link)
                   const isOpen = opened === link.url
-                  const own = Object.keys(link.own).length > 0
+                  const own = Object.entries(link.own).some(
+                    ([key, value]) => value !== common[key as keyof Options],
+                  )
                   return (
                     <li
                       key={link.url}
@@ -295,6 +397,17 @@ export function AddDialog(props: Props) {
                           {own && link.own.quality && !link.problem && <b>{qualityName(link.own.quality)}</b>}
                           {noteFor(link, downloads, optionsOf(link, common).quality)}
                         </span>
+                        {own && usable && (
+                          <button
+                            type="button"
+                            className="icon-button add-reset"
+                            aria-label={`Same options as the others for ${link.name}`}
+                            title="Same options as the others"
+                            onClick={() => onChange([link.url], { own: {} })}
+                          >
+                            <RotateCcw size={14} />
+                          </button>
+                        )}
                         {usable ? (
                           <button
                             type="button"
@@ -303,7 +416,7 @@ export function AddDialog(props: Props) {
                             title="Options for this one"
                             aria-expanded={isOpen}
                             data-own={own || undefined}
-                            onClick={() => open(link)}
+                            onClick={(event) => open(link, event.currentTarget.closest('li'))}
                           >
                             <SlidersHorizontal size={15} />
                           </button>
@@ -319,24 +432,18 @@ export function AddDialog(props: Props) {
                           </button>
                         )}
                       </div>
-                      {isOpen && (
-                        <div className="add-own">
-                          {link.asking && (
-                            <p className="note add-asking">
-                              <LoaderCircle size={14} className="spin" aria-hidden /> Checking its qualities
-                            </p>
-                          )}
-                          {fields(link)}
-                          <button
-                            type="button"
-                            className="text-button"
-                            disabled={!own}
-                            onClick={() => onChange([link.url], { own: {} })}
-                          >
-                            Same options as the others
-                          </button>
-                        </div>
-                      )}
+                      <Shut open={isOpen}>
+                        {() => (
+                          <div className="add-own">
+                            {link.asking && (
+                              <p className="note add-asking">
+                                <LoaderCircle size={14} className="spin" aria-hidden /> Checking its qualities
+                              </p>
+                            )}
+                            {fields(link)}
+                          </div>
+                        )}
+                      </Shut>
                     </li>
                   )
                 })}
@@ -350,72 +457,32 @@ export function AddDialog(props: Props) {
                   onChange={(changes) => setCommon((all) => ({ ...all, ...changes }))}
                   onPickFolder={props.onPickFolder}
                 />
-                <div className="add-group">
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={together}
-                      onChange={(event) => setTogether(event.target.checked)}
-                    />
-                    Keep together as a group
-                  </label>
-                  <input
-                    aria-label="Name of the group"
-                    value={group}
-                    disabled={!together}
-                    spellCheck={false}
-                    onChange={(event) => setGroupName(event.target.value)}
-                  />
-                </div>
               </div>
             </>
           )}
 
-          {linking && (
-            <textarea
-              // Another key, so that it is made again and gets the focus.
-              key={staged.length ? 'more' : 'first'}
-              className="add-links"
-              data-first={staged.length === 0 || undefined}
-              aria-label="Links to download"
-              rows={staged.length ? 1 : 3}
-              value={text}
-              autoFocus={staged.length > 0}
-              data-focus={staged.length === 0 || undefined}
-              spellCheck={false}
-              placeholder={staged.length ? 'Paste another link' : 'Paste one or more links'}
-              onChange={(event) => write(event.target.value)}
-              onPaste={paste}
-              onKeyDown={keyDown}
-            />
-          )}
-          {badText && text.trim() && (
-            <p className="field-error">That is not a web link. Links start with http:// or https://.</p>
-          )}
           {staged.length === 0 && (
-            <p className="note">A file, a video page, or a whole playlist. Several links at once work too.</p>
+            <>
+              <label className="link-box">
+                <Link2 size={17} aria-hidden />
+                {linkField(true)}
+              </label>
+              {badText && text.trim() ? (
+                <p className="field-error">{NOT_A_LINK}</p>
+              ) : (
+                <p className="note">
+                  A file, a video page, or a whole playlist. Several links at once work too.
+                </p>
+              )}
+            </>
           )}
 
           <div className="dialog-actions">
-            {staged.length > 0 && (
-              <div className="add-start">
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label="Paste another link"
-                  title="Paste another link"
-                  aria-expanded={linking}
-                  onClick={toggleLinking}
-                >
-                  <ListPlus size={18} />
-                </button>
-                {total > 0 && (
-                  <span className="add-total">
-                    {videos.length ? 'About ' : ''}
-                    {formatBytes(total)}
-                  </span>
-                )}
-              </div>
+            {total > 0 && (
+              <span className="add-total">
+                {videos.length ? 'About ' : ''}
+                {formatBytes(total)}
+              </span>
             )}
             <button type="button" className="button" onClick={close}>
               Cancel

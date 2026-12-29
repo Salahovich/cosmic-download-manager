@@ -55,7 +55,6 @@ interface PageProps {
   state: AppState
   section: Section
   onSection: (section: Section) => void
-  problem: ReactNode
   run: Run
 }
 
@@ -67,7 +66,7 @@ interface SectionProps {
   run: Run
 }
 
-export function SettingsPage({ state, section, onSection, problem, run }: PageProps) {
+export function SettingsPage({ state, section, onSection, run }: PageProps) {
   const props: SectionProps = {
     settings: state.settings,
     tools: state.tools,
@@ -99,7 +98,6 @@ export function SettingsPage({ state, section, onSection, problem, run }: PagePr
         <div className="settings-content">
           <div className="settings-column">
             <h2>{SECTIONS[section].name}</h2>
-            {problem}
             <Content {...props} />
           </div>
         </div>

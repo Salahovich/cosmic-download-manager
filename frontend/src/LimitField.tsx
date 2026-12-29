@@ -7,8 +7,7 @@ const MB = 1024 * 1024
 export const SMALLEST = 0.01
 
 interface Props {
-  /** Undefined when several downloads have different limits. */
-  value: OwnLimit | undefined
+  value: OwnLimit
   globalLimit: number
   onChange: (value: OwnLimit) => void
   className?: string
@@ -17,7 +16,7 @@ interface Props {
 /** Chooses between the global limit, no limit, and a limit for one download. */
 export function LimitField({ value, globalLimit, onChange, className }: Props) {
   const [text, setText] = useState(value ? String(value / MB) : '5')
-  const mode = value === undefined ? 'mixed' : value === null ? 'global' : value === 0 ? 'none' : 'own'
+  const mode = value === null ? 'global' : value === 0 ? 'none' : 'own'
   const bytes = (amount: string): number => Math.round((Number(amount) || 1) * MB)
 
   return (
@@ -31,11 +30,6 @@ export function LimitField({ value, globalLimit, onChange, className }: Props) {
           onChange(target.value === 'global' ? null : target.value === 'none' ? 0 : bytes(text))
         }
       >
-        {mode === 'mixed' && (
-          <option value="mixed" disabled>
-            Different limits
-          </option>
-        )}
         <option value="global">{globalLimit ? `Global, ${formatLimit(globalLimit)}` : 'Global, off'}</option>
         <option value="none">No limit</option>
         <option value="own">Own limit</option>
