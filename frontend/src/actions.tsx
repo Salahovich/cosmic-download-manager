@@ -6,10 +6,12 @@ import {
   Pencil,
   Play,
   RotateCw,
+  Share2,
   ShieldCheck,
   SquareArrowOutUpRight,
   Trash2,
   Ungroup,
+  Unplug,
   X,
 } from 'lucide-react'
 import { memo, useRef } from 'react'
@@ -86,7 +88,7 @@ export function MoreActions({
   onRemove,
   run,
 }: Omit<ItemProps, 'open' | 'selected'>) {
-  const { id, name, url, status } = download
+  const { id, name, url, status, torrent } = download
   const finished = status === 'finished'
   const items = (): MenuItem[] => [
     ...(finished
@@ -102,7 +104,17 @@ export function MoreActions({
         ]),
     { label: 'Edit', icon: Pencil, onSelect: () => onEdit(download) },
     { label: 'Copy link', icon: Link, onSelect: () => run(() => copy(url, 'Link')) },
-    ...(finished ? [{ label: 'Checksum', icon: ShieldCheck, onSelect: () => onCheck(id) }] : []),
+    ...(finished && torrent
+      ? [
+          {
+            label: torrent.sharing ? 'Stop sharing' : 'Share with others',
+            icon: torrent.sharing ? Unplug : Share2,
+            onSelect: () => run(() => backend.share([id], !torrent.sharing)),
+          },
+        ]
+      : []),
+    // A folder has none, and a torrent was compared piece by piece already.
+    ...(finished && !torrent ? [{ label: 'Checksum', icon: ShieldCheck, onSelect: () => onCheck(id) }] : []),
     ...(grouped
       ? [{ label: 'Take out of the group', icon: Ungroup, onSelect: () => run(() => backend.ungroup([id])) }]
       : []),
@@ -110,7 +122,14 @@ export function MoreActions({
       ? { label: 'Remove from list', icon: X, onSelect: () => onRemove(download, false) }
       : { label: 'Cancel download', icon: X, danger: true, onSelect: () => onRemove(download, true) },
     ...(finished
-      ? [{ label: 'Delete file', icon: Trash2, danger: true, onSelect: () => onRemove(download, true) }]
+      ? [
+          {
+            label: torrent?.many ? 'Delete files' : 'Delete file',
+            icon: Trash2,
+            danger: true,
+            onSelect: () => onRemove(download, true),
+          },
+        ]
       : []),
   ]
   return <Menu label={`More for ${name}`} items={items} />

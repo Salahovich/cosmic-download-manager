@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Download } from './backend/types'
-import { Connections } from './Connections'
+import { Details } from './Connections'
 import { MOVE, still } from './motion'
 
 interface Props {
@@ -35,7 +35,7 @@ export function RowDetails({ download, open, onGone }: Props) {
   return (
     <div ref={frame} className="row-details" data-closing={!open || undefined} inert={!open}>
       <div ref={inner}>
-        <Connections download={download} />
+        <Details download={download} />
       </div>
     </div>
   )

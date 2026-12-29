@@ -1,7 +1,7 @@
-import { Globe } from 'lucide-react'
+import { Globe, Magnet } from 'lucide-react'
 import { useEffect, useReducer } from 'react'
 import { backend } from './backend'
-import { hostOf } from './links'
+import { hostOf, isMagnet } from './links'
 import icons from './siteIcons.json'
 import { siteOf } from './sites'
 
@@ -59,9 +59,11 @@ interface Props {
 /** The logo of the website a link belongs to, or a globe when there is no logo for it. */
 export function SiteIcon({ url, size = 20, quiet = false }: Props) {
   const { id, name } = siteOf(url)
-  const icon = useOwnIcon(url, !id, quiet)
+  const magnet = isMagnet(url)
+  const icon = useOwnIcon(url, !id && !magnet, quiet)
   const [, refresh] = useReducer((count: number) => count + 1, 0)
   const box = { width: size, height: size }
+  if (magnet) return <Magnet className="site-magnet" {...box} strokeWidth={size > 30 ? 1.6 : 2} aria-hidden />
   if (icon) {
     return (
       <img

@@ -1,5 +1,5 @@
-import type { Kind, LinkInfo, NewDownload, OwnLimit, QualityId } from './backend/types'
-import { kindOf } from './links'
+import type { Kind, LinkInfo, NewDownload, OwnLimit, QualityId, Torrent, TorrentFile } from './backend/types'
+import { isMagnet, isSameLink, kindOf } from './links'
 import { fitQuality } from './quality'
 import { siteOf } from './sites'
 
@@ -22,6 +22,8 @@ export interface StagedLink {
   chosen: boolean
   /** The options that differ from those for all links. */
   own: Partial<Options>
+  /** The numbers of the files in a torrent that are not wanted. */
+  skip?: number[]
   /** The name of the list it came from. */
   list?: string
   /** True while a video of a list is asked which qualities it has. */
@@ -49,6 +51,16 @@ export function answer(
   info: LinkInfo,
   has: (url: string) => boolean = () => false,
 ): StagedLink[] {
+  if (info.torrent) {
+    // A .torrent file on a website becomes a magnet link, which may be there already.
+    const twice = all.some((link) => link.url !== url && isSameLink(link.url, info.url))
+    return all.flatMap((link) => {
+      if (link.url !== url) return [link]
+      if (twice) return []
+      const named = link.renamed && !link.name.toLowerCase().endsWith('.torrent')
+      return [{ ...link, url: info.url, info, ...(!named && { name: info.name, renamed: false }) }]
+    })
+  }
   if (!info.entries) {
     return all.map((link) =>
       link.url === url ? { ...link, info, asking: false, ...(!link.renamed && { name: info.name }) } : link,
@@ -75,9 +87,22 @@ export const optionsOf = (link: StagedLink, common: Options): Options => ({ ...c
 export const isUsable = ({ name, info, problem }: StagedLink): boolean =>
   !problem && !info?.needsTools && Boolean(name.trim())
 
-/** A page can turn out to be a list of videos, so it has to be read first. A file can start at once. */
+/** Whether it comes from other people instead of a website. */
+export const isTorrent = ({ url, info }: StagedLink): boolean => isMagnet(url) || Boolean(info?.torrent)
+
+export const chosenFiles = (files: TorrentFile[], skip: number[] = []): TorrentFile[] =>
+  files.filter(({ index }) => !skip.includes(index))
+
+/** False when every file of a torrent was left out. */
+export const hasFiles = ({ info, skip }: StagedLink): boolean =>
+  !info?.files?.length || chosenFiles(info.files, skip).length > 0
+
+/**
+ * A page can turn out to be a list of videos, so it has to be read first. A file
+ * can start at once, and so can a torrent, which then looks for its files itself.
+ */
 export const isWaiting = ({ url, info, problem }: StagedLink): boolean =>
-  !info && !problem && kindOf(new URL(url).pathname) === 'other'
+  !info && !problem && !isMagnet(url) && kindOf(new URL(url).pathname) === 'other'
 
 export function toDownload(link: StagedLink, common: Options): NewDownload {
   const { quality, ...options } = optionsOf(link, common)
@@ -86,6 +111,7 @@ export function toDownload(link: StagedLink, common: Options): NewDownload {
     name: link.name.trim(),
     ...options,
     ...(link.info?.video && { quality: fitQuality(link.info.qualities, quality) }),
+    ...(link.skip?.length && { skip: link.skip }),
   }
 }
 
@@ -101,14 +127,23 @@ export function suggestGroup(links: { url: string; list?: string }[]): string {
 }
 
 /** About how large the download will be. Only a file has an exact size before it starts. */
-export function sizeOf({ info }: StagedLink, quality: QualityId): number | undefined {
+export function sizeOf({ info, skip }: StagedLink, quality: QualityId): number | undefined {
+  if (info?.files) return chosenFiles(info.files, skip).reduce((total, { size }) => total + size, 0)
   if (!info?.video) return info?.size
   const fitting = fitQuality(info.qualities, quality)
   return info.qualities?.find(({ id }) => id === fitting)?.size
 }
 
 /** The name with the extension the file will most likely get, and what kind of file that is. */
-export function fileOf({ name, info }: StagedLink, quality: QualityId): { name: string; kind: Kind } {
+export function fileOf(
+  link: StagedLink,
+  quality: QualityId,
+): { name: string; kind: Kind; torrent?: Pick<Torrent, 'files' | 'many'> } {
+  const { name, info } = link
+  if (isTorrent(link)) {
+    const files = info?.files?.length ?? 0
+    return { name, kind: info?.kind ?? 'other', torrent: { files, many: files > 1 } }
+  }
   if (!info?.video) return { name, kind: kindOf(name) }
   return quality === 'audio' ? { name: `${name}.m4a`, kind: 'audio' } : { name: `${name}.mp4`, kind: 'video' }
 }

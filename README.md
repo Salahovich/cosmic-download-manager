@@ -4,8 +4,8 @@
 
 A fast download manager for Windows, written in Go with [Wails](https://wails.io) and React.
 
-**Status:** downloads direct `http` and `https` links, and videos from YouTube, X, Instagram, Facebook,
-TikTok and many other sites. [docs/architecture.md](docs/architecture.md) explains how it works and what is missing.
+**Status:** downloads direct `http` and `https` links, videos from YouTube, X, Instagram, Facebook,
+TikTok and many other sites, and torrents. [docs/architecture.md](docs/architecture.md) explains how it works and what is missing.
 
 ![Cosmic with several downloads, one opened to show its connections](docs/cosmic.png)
 
@@ -57,6 +57,13 @@ for each one. The first time, Cosmic asks to download
 read the pages and join picture and sound. Videos that need an account work with your sign-in from
 Firefox or a `cookies.txt` file, see Settings, Video sites. Videos protected with DRM never work.
 
+## Torrents
+
+Paste a magnet link, or drop a `.torrent` file on the window. Tick the files you want, now or later in the details of the
+download, which also show who you exchange it with. Torrents come from other people: they can see your internet address,
+and Cosmic gives them parts of the files too. Settings, Torrents says how long and how fast, and lets Windows open magnet
+links and `.torrent` files with Cosmic. Download and share only what you are allowed to.
+
 ## Develop
 
 You need [Go](https://go.dev/dl/) 1.25 or later (it fetches 1.26 by itself), Node.js 24, and:
@@ -96,7 +103,9 @@ internet, but they behave like real downloads: their speed goes up and down, one
 its size, one loses its connection again and again, one needs a cookie, and one is refused. Download tries the
 browser extension and the small window. Copy all links is for pasting them in Cosmic. `-speed 50` makes them faster.
 
-For a very long list, open the interface in a browser with `?downloads=5000` at the end of the address.
+For a very long list, open the interface in a browser with `?downloads=5000` at the end of the address, and for
+torrents with `?torrents`.
 
+Torrents use [anacrolix/torrent](https://github.com/anacrolix/torrent), under the Mozilla Public License 2.0.
 Glyphs on file icons come from [Lucide](https://lucide.dev). Website and program logos come from [Simple Icons](https://simpleicons.org) and
 [SVG Logos](https://github.com/gilbarbara/logos) and are trademarks of their owners.

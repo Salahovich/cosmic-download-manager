@@ -294,6 +294,19 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
   padding: 6px 20px 18px;
 }
 
+/* A torrent has files to choose from. Go makes its window this tall. */
+.small[data-tall] {
+  grid-template-rows: 40px minmax(0, 1fr);
+}
+
+.small[data-tall] .torrent-files {
+  flex: 1 1 0;
+}
+
+.small[data-tall] .torrent-files ul {
+  max-height: none;
+}
+
 /* Asking and answering have the same size, so it fills the window alone. */
 .small-body > .add-form {
   grid-row: 1 / -1;
@@ -3201,6 +3214,129 @@ dialog[data-closing] {
   color: var(--danger);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The files of a torrent, in the popup and in the details. */
+.torrent-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 4px;
+  width: 100%;
+  min-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.torrent-pick {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 28px;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.torrent-files ul {
+  max-height: 232px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--raised);
+  overflow-y: auto;
+}
+
+/* Where the ground is raised already. */
+:is(.details, .add-own) .torrent-files ul {
+  background: var(--background);
+}
+
+.torrent-files li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 32px;
+  padding: 0 8px 0 6px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  content-visibility: auto;
+  contain-intrinsic-height: 32px;
+}
+
+.torrent-files li:hover {
+  background: var(--hover);
+}
+
+.torrent-files li[data-off] > :is(.file-icon, span) {
+  opacity: 0.5;
+}
+
+.torrent-files li > :is(.file-icon, span:not(.torrent-file)) {
+  flex: none;
+}
+
+.torrent-files li > span:last-child {
+  min-width: 62px;
+  text-align: end;
+}
+
+.torrent-file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.torrent-file small {
+  margin-left: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.torrent-changed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.torrent-changed .note {
+  flex: 1;
+}
+
+.people {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.people :is(th, td) {
+  width: 118px;
+  padding: 3px 0;
+  font-weight: 400;
+  text-align: end;
+}
+
+.people :is(th, td):first-child {
+  width: auto;
+  text-align: start;
+}
+
+.people tbody td:first-child {
+  color: var(--text);
+}
+
+.site-magnet {
+  flex: none;
+  color: var(--muted);
+}
+
+.add-file {
+  margin-right: auto;
 }
 
 .add-own {

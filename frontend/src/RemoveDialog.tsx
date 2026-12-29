@@ -27,6 +27,10 @@ export function RemoveDialog({ downloads: current, deleteFiles, run, onClose }: 
   const finished = downloads.filter((download) => download.status === 'finished')
   const unfinished = downloads.filter((download) => download.status !== 'finished')
   const only = downloads.length === 1 ? downloads[0]! : undefined
+  const count = finished.reduce(
+    (total, { torrent }) => total + (torrent ? torrent.files - torrent.skip.length : 1),
+    0,
+  )
   const size = finished.reduce((total, download) => total + (download.size ?? download.received), 0)
 
   const remove = async (close: () => void): Promise<void> => {
@@ -67,8 +71,8 @@ export function RemoveDialog({ downloads: current, deleteFiles, run, onClose }: 
           {finished.length > 0 && (
             <p className="dialog-text">
               {alsoFiles
-                ? `${finished.length === 1 ? 'The file is' : 'The files are'} deleted for good.`
-                : `${finished.length === 1 ? 'The file stays' : 'The files stay'} on your disk. Only the list forgets ${finished.length === 1 ? 'it' : 'them'}.`}
+                ? `${count === 1 ? 'The file is' : 'The files are'} deleted for good.`
+                : `${count === 1 ? 'The file stays' : 'The files stay'} on your disk. Only the list forgets ${count === 1 ? 'it' : 'them'}.`}
             </p>
           )}
           {finished.length > 0 && (
@@ -78,7 +82,7 @@ export function RemoveDialog({ downloads: current, deleteFiles, run, onClose }: 
                 checked={alsoFiles}
                 onChange={(event) => setAlsoFiles(event.target.checked)}
               />
-              Also delete {files(finished.length)} from your disk ({formatBytes(size)})
+              Also delete {files(count)} from your disk ({formatBytes(size)})
             </label>
           )}
           <div className="dialog-actions">
@@ -86,7 +90,7 @@ export function RemoveDialog({ downloads: current, deleteFiles, run, onClose }: 
               Keep
             </button>
             <button className="button button-danger" onClick={() => remove(close)}>
-              {finished.length && alsoFiles ? `Remove and delete ${files(finished.length)}` : 'Remove'}
+              {finished.length && alsoFiles ? `Remove and delete ${files(count)}` : 'Remove'}
             </button>
           </div>
         </>

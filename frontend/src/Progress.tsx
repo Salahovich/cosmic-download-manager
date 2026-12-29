@@ -35,7 +35,7 @@ export function Progress({ download, onClick }: { download: Download; onClick?: 
   const progress = progressOf(download)
   return (
     // The button above it does the same for the keyboard.
-    <div className="progress" title={onClick && 'Show the connections'} onClick={onClick}>
+    <div className="progress" title={onClick && 'Show the details'} onClick={onClick}>
       <Bar label={`Progress of ${download.name}`} progress={progress} active={download.status === 'active'} />
       <span className="percent">{progress === undefined ? '' : `${Math.floor(progress * 100)}%`}</span>
     </div>

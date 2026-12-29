@@ -8,6 +8,7 @@ import { drawsWindowButtons, inDesktop } from './desktop'
 import { FileIcon } from './FileIcon'
 import { averageOf, folderName, formatAmount, formatDuration, formatSpeed, progressOf } from './format'
 import { holdKeys } from './holdKeys'
+import { isMagnet } from './links'
 import { Logo } from './Logo'
 import { Bar } from './Progress'
 import { beneathOf, StateLabel, stateOf } from './Row'
@@ -36,6 +37,7 @@ const run = async (action: () => Promise<unknown>): Promise<boolean> => {
 /**
  * The window of one download that came from a browser. It asks, shows the
  * progress, and says when the file is there, always in the same place and size.
+ * Only a torrent has more to choose from, so its question is taller.
  */
 export function SmallWindow({ id }: { id: string }) {
   const [state, setState] = useState<SmallState>()
@@ -108,7 +110,7 @@ export function SmallWindow({ id }: { id: string }) {
   const openInCosmic = (): void => void run(() => backend.openInCosmic(id, []))
 
   return (
-    <div className="small">
+    <div className="small" data-tall={(state && !download && isMagnet(state.link.url)) || undefined}>
       <header className="small-bar">
         <Logo size={16} />
         <h1>{title}</h1>
@@ -157,6 +159,7 @@ function Asking(props: {
   const { id, state, onAdded, onReady } = props
   const { staged, stage, change, unstage, askQualities } = useStaged(() => false, state.link)
   const known = staged.some(({ info, problem }) => info || problem)
+  const [knowsTorrents, setKnowsTorrents] = useState(state.settings.knowsTorrents)
   useEffect(() => {
     const timer = setTimeout(() => void onReady(), known ? 0 : PATIENCE)
     return () => clearTimeout(timer)
@@ -176,9 +179,13 @@ function Asking(props: {
         <AddForm
           staged={staged.slice(0, 1)}
           downloads={NOTHING}
-          settings={state.settings}
+          settings={{ ...state.settings, knowsTorrents }}
           tools={NO_TOOLS}
           onInstallTools={() => {}}
+          onKnowTorrents={() => {
+            setKnowsTorrents(true)
+            void run(() => backend.updateSettings({ knowsTorrents: true }))
+          }}
           onStage={stage}
           onChange={change}
           onUnstage={unstage}
@@ -236,7 +243,7 @@ function Running({ download, first }: { download: Download; first: boolean }) {
     <div className="small-body" data-first={first || undefined}>
       <div className="add-one">
         <span className="add-icon small-icon">
-          <FileIcon name={name} kind={download.kind} size={52} />
+          <FileIcon name={name} kind={download.kind} torrent={download.torrent} size={52} />
           {finished && <Check className="small-check" size={18} strokeWidth={3} aria-hidden />}
         </span>
         <h3 title={name}>{name}</h3>

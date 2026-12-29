@@ -1,4 +1,4 @@
-import { hostOf } from './links'
+import { hostOf, isMagnet } from './links'
 
 export interface Site {
   /** Also the name of its icon in siteIcons.json. Undefined for sites without one. */
@@ -110,6 +110,7 @@ export const SITES: Required<Site>[] = TABLE.trim()
 
 /** Finds the website behind a link. The closest host wins, so Drive is not taken for Google. */
 export function siteOf(url: string): Site {
+  if (isMagnet(url)) return { name: 'Torrent' }
   const host = hostOf(url).replace(/:\d+$/, '')
   const labels = host.split('.')
   for (let from = 0; from < labels.length - 1; from++) {

@@ -13,6 +13,8 @@ interface Props {
   globalLimit: number
   /** Left out when there is no video. */
   qualities?: Quality[]
+  /** People connect to a torrent as they like, so there is nothing to choose. */
+  torrent?: boolean
   onChange: (changes: Partial<Options>) => void
   onPickFolder: (current: string) => Promise<string | undefined>
 }
@@ -27,7 +29,14 @@ const Field = ({ name, icon: Icon, children }: { name: string; icon: LucideIcon;
 )
 
 /** The options of one download, or of all downloads that have none of their own. */
-export function OptionFields({ options, globalLimit, qualities, onChange, onPickFolder }: Props) {
+export function OptionFields({
+  options,
+  globalLimit,
+  qualities,
+  torrent = false,
+  onChange,
+  onPickFolder,
+}: Props) {
   return (
     <div className="options">
       {qualities && (
@@ -52,9 +61,14 @@ export function OptionFields({ options, globalLimit, qualities, onChange, onPick
           <span className="path">{folderName(options.folder)}</span>
         </button>
       </Field>
-      <Field name="Connections" icon={Network}>
-        <ConnectionsField value={options.connections} onChange={(connections) => onChange({ connections })} />
-      </Field>
+      {!torrent && (
+        <Field name="Connections" icon={Network}>
+          <ConnectionsField
+            value={options.connections}
+            onChange={(connections) => onChange({ connections })}
+          />
+        </Field>
+      )}
       <Field name="Speed limit" icon={Gauge}>
         <LimitField
           value={options.speedLimit}

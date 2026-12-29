@@ -1,17 +1,17 @@
 # Architecture of the download engine
 
-Status: built, for direct links and video sites. [Not done yet](#not-done-yet) lists what is missing. In a browser the
+Status: built, for direct links, video sites and torrents. [Not done yet](#not-done-yet) lists what is missing. In a browser the
 interface still runs on a simulator ([simulator.ts](../frontend/src/backend/simulator.ts)), so it can
 be worked on without the engine.
 
 ## What v1 does
 
-Downloads files from `http` and `https` links, and [videos from pages](#video-sites) such as YouTube:
+Downloads files from `http` and `https` links, [videos from pages](#video-sites) such as YouTube, and [torrents](#torrents):
 several files at once, several connections per file, pause and resume, a queue, a global speed limit
 and one per download, a history, and statistics. An [extension](#browser-extension) hands over downloads
 from browsers. Everything survives a restart or a crash.
 
-Not in v1: live streams, torrents, FTP and SFTP. [Later sources](#later-sources)
+Not in v1: live streams, FTP and SFTP. [Later sources](#later-sources)
 says where they fit. DRM-protected video is never supported.
 
 "Fastest" means we use all the speed the line and the server allow. Several connections help when
@@ -32,6 +32,8 @@ from a command line.
 | `internal/engine` | Owns the list, the queue, the settings and the state of every download | Import Wails, or read from the network |
 | `internal/fetch` | Asks servers, splits files, reads streams, runs connections, retries, limits speed | Know about the queue |
 | `internal/video` | Turns a page into streams, picks a quality, joins picture and sound | Know about the queue |
+| `internal/torrent` | Exchanges files with other people, keeps the pieces and the `.torrent` files | Know about the queue |
+| `internal/assoc` | Offers Cosmic to Windows for magnet links and `.torrent` files | Know what a torrent is |
 | `internal/tools` | Installs, updates and runs yt-dlp, Deno and FFmpeg | Know about videos |
 | `internal/browser` | Connects browsers: passes on what the extension asks, writes its files, knows which browsers there are | Know about downloads |
 | `extension` | The extension itself, as files inside the program | Hold any download logic |
@@ -351,6 +353,37 @@ For Mozilla, handing something to an app counts as collecting data, even when it
 for Firefox names what Cosmic gets: the links, the page they are on, and the cookies for them. Firefox shows that when it
 installs the extension, from version 140 on.
 
+## Torrents
+
+The protocol is the work of [anacrolix/torrent](https://github.com/anacrolix/torrent) (MPL-2.0), without its WebRTC
+part. `internal/torrent` puts it behind the same `transfer` that files and videos have in
+[job.go](../internal/engine/job.go), so the queue, pausing, snoozing, limits and groups know nothing about torrents.
+
+**One link.** Everything is a magnet link in the end. A `.torrent` file, from the disk or from a website, is read, kept
+as `%APPDATA%\Cosmic\torrents\<hash>.torrent`, and replaced by its magnet link. For a magnet link alone, others are asked
+for the list of files first. The question about a new download waits 45 seconds for that; a download that was added
+without the list goes on looking (step `looking`).
+
+**Choosing files.** `skip` has the numbers of the files that nobody wants, before and while it downloads. A piece can
+belong to two files. What it holds of an unwanted one goes to a `rest` folder and is deleted at the end.
+
+**On the disk.** An unfinished torrent is a folder `<name>.cosmic` with `files`, `rest`, and `pieces`, a note with one
+character for each piece. A piece is only noted after its bytes were flushed, so a crash costs seconds and nothing has to
+be compared again. The finished file or folder then moves to its place, as every other download does.
+
+**Sharing.** While it downloads, Cosmic gives pieces to others, as everybody does. After that it goes on until they got
+as much as the person did, until it is stopped, or not at all: Settings, Torrents. That has its own speed limit. Sharing
+does not take a place in the queue and does not keep the computer awake.
+
+**Privacy.** Others see the internet address of the person, and they are reached directly, because few proxies can do
+that. The proxy of Cosmic is only used for trackers. The first torrent says so once (`knowsTorrents`).
+
+**Windows.** Settings, Torrents writes the entries under `HKCU\Software\Classes` that let Windows offer Cosmic. Which
+program really opens a link is only the choice of the person, in the settings of Windows. Links go to the running
+Cosmic as arguments of a second start.
+
+The client only runs while something needs it, and one minute longer.
+
 ## Storage
 
 SQLite in the settings folder of the user, through `modernc.org/sqlite`, which needs no C compiler.
@@ -391,6 +424,9 @@ Links can contain secret tokens. They are stored for resuming, but never written
 | `remove` | `Remove(ids, deleteFiles)` | Waits until the file is closed |
 | `open`, `showInFolder` | `Open(id)`, `ShowInFolder(id)` | Take an id, never a path |
 | `updateSettings` | `UpdateSettings(changes)` | Applies to running downloads |
+| `swarm`, `share` | `Swarm(id) Swarm`, `Share(ids, on)` | Files and people of a [torrent](#torrents), asked each second while its details are open |
+| `readTorrent` | `ReadTorrent(content) LinkInfo` | A `.torrent` file that was dropped or opened |
+| `torrentApp`, `setTorrentApp`, `chooseTorrentApp` | `TorrentApp()`, `SetTorrentApp(on)`, `ChooseTorrentApp()` | What Windows does with torrents |
 | `getStats` | `History(days) History` | The rows of `files` and `hours`. [stats.ts](../frontend/src/backend/stats.ts) sums them up |
 | `clearStats` | `ClearHistory() error` | |
 | `installTools` | `InstallTools()` | Returns at once, the progress comes with the changes |
@@ -472,6 +508,8 @@ makes Cosmic contact the site. Addresses without a name, such as a router at hom
 - **A fake video site.** The test program plays yt-dlp and FFmpeg, and the site lets addresses expire,
   changes its formats and streams in pieces. `COSMIC_TOOLS=<folder of the tools> go test -run RealSites -v
   ./internal/video` downloads from the real sites.
+- **Torrents.** Several clients on the same computer exchange real torrents, with some files left out, after a pause, and
+  while sharing. Nothing leaves the computer.
 - **The extension.** `node --test "extension/*.test.js"` checks what it catches. The Go tests play the browser.
 - **Race detector** (`-race`, needs gcc), because splitting is where the risk is.
 
@@ -482,9 +520,7 @@ limit and not Cosmic. In the window, 40 MB/s over 8 connections used about 5 % o
 ## Later sources
 
 FTP and SFTP can read from any offset. They fit below the splitting code, as another way to open a
-range of a file. Torrents do not work that way: a torrent library manages its own pieces. They plug in
-where `video` does, as another `transfer` in [job.go](../internal/engine/job.go), and report the same
-progress to `engine`.
+range of a file.
 
 ## Not done yet
 
@@ -493,4 +529,3 @@ progress to `engine`.
 2. An installer.
 3. A sign-in window for video sites, so that nobody needs Firefox or a `cookies.txt` file.
 4. The browser extension in the stores of Chrome, Edge and Firefox, and its cookies for video pages.
-5. Torrents.

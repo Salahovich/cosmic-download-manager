@@ -41,6 +41,58 @@ export interface Failure {
   advice: string
 }
 
+/** What a download has on top when it comes from other people. */
+export interface Torrent {
+  /** The same for everybody who has this torrent. */
+  hash: string
+  /** How many there are, or 0 while nobody has told. */
+  files: number
+  /** The numbers of the files that are not wanted. */
+  skip: number[]
+  /** True for a folder with files. */
+  many: boolean
+  /** What most of the bytes are. */
+  kind: Kind
+  uploaded: number
+  /** True while a finished torrent is given to others. */
+  sharing: boolean
+  /** How much to give before that ends. 0 goes on until the person stops it. */
+  goal: number
+  /** How many are connected now, and how many of them have everything. */
+  peers: number
+  seeds: number
+  /** Bytes per second. */
+  uploadSpeed: number
+}
+
+export interface TorrentFile {
+  index: number
+  /** Inside the folder of the torrent, with / between the parts. */
+  path: string
+  size: number
+  /** Only known for a download in the list. */
+  received: number
+}
+
+/** Somebody else with the same torrent. */
+export interface Peer {
+  address: string
+  /** What the other one says it uses. */
+  program: string
+  /** The part of the torrent that the other one has, from 0 to 1. */
+  has: number
+  /** What comes from there, and what goes there, in bytes per second. */
+  down: number
+  up: number
+}
+
+/** What the details of a torrent show. */
+export interface Swarm {
+  /** Empty while nobody has told. */
+  files: TorrentFile[]
+  peers: Peer[]
+}
+
 export interface Download {
   id: string
   url: string
@@ -71,10 +123,11 @@ export interface Download {
   /** The id of the group it belongs to. */
   group?: string
   /**
-   * What it is busy with when it is not downloading: a queued one can wait for the
-   * internet, and a finished one can be compared with its checksum.
+   * What it is busy with when it is not downloading: a torrent can look for its
+   * files, a queued one can wait for the internet, and a finished one can be
+   * compared with its checksum.
    */
-  step?: 'preparing' | 'joining' | 'offline' | 'checking'
+  step?: 'preparing' | 'joining' | 'looking' | 'offline' | 'checking'
   /** When a snoozed download starts. It is queued until then. */
   startAt?: number
   /** Waits until nothing else runs, so that such downloads go one after another. */
@@ -83,6 +136,8 @@ export interface Download {
   checksum?: string
   /** Whether it has it. Undefined until it was compared. */
   verdict?: 'matches' | 'differs'
+  /** Only for a download that comes from other people. */
+  torrent?: Torrent
 }
 
 /** Keeps unfinished downloads together in the list. It ends when all of them are finished. */
@@ -111,6 +166,10 @@ export interface LinkInfo {
   entries?: LinkInfo[]
   /** How many videos the list has, which can be more than its entries. */
   total?: number
+  /** True for files that come from other people. */
+  torrent?: boolean
+  /** The files in the torrent. Left out while nobody has told. */
+  files?: TorrentFile[]
 }
 
 export interface NewDownload {
@@ -125,6 +184,8 @@ export interface NewDownload {
   oneByOne?: boolean
   /** Any text with a checksum in it. */
   checksum?: string
+  /** The numbers of the files in a torrent that are not wanted. */
+  skip?: number[]
 }
 
 /** What can still be changed after a download was added. */
@@ -141,6 +202,8 @@ export interface DownloadChanges {
   quality?: QualityId
   /** Any text with a checksum in it. An empty one takes it away. */
   checksum?: string
+  /** The numbers of the files in a torrent that are not wanted. */
+  skip?: number[]
 }
 
 export interface Settings {
@@ -183,6 +246,21 @@ export interface Settings {
   proxyAddress: string
   proxyUser: string
   proxyPassword: string
+  /** For all torrents together, in bytes per second. 0 means no limit. */
+  uploadLimit: number
+  /** How long a finished torrent is given to others: until they got as much as the person did, or until it is stopped. */
+  share: 'even' | 'always' | 'never'
+  /** True once the person has read how torrents work. */
+  knowsTorrents: boolean
+}
+
+/** Whether Windows opens torrents with Cosmic. */
+export interface TorrentApp {
+  /** Cosmic has offered itself to Windows. */
+  on: boolean
+  /** Windows really does it. The person may have chosen another program. */
+  files: boolean
+  links: boolean
 }
 
 /** What the computer can do when nothing is left to download. */
@@ -384,4 +462,14 @@ export interface Backend {
   doNow(): Promise<void>
   /** Reads a finished file. An expected checksum is compared, and the download remembers the result. */
   checksum(id: string, expected: string): Promise<Checksum>
+  /** The files of a torrent, and the people it is exchanged with at this moment. */
+  swarm(id: string): Promise<Swarm>
+  /** Begins or ends giving finished torrents to others. */
+  share(ids: string[], on: boolean): Promise<void>
+  /** Takes the content of a .torrent file. */
+  readTorrent(content: Uint8Array<ArrayBuffer>): Promise<LinkInfo>
+  torrentApp(): Promise<TorrentApp>
+  setTorrentApp(on: boolean): Promise<TorrentApp>
+  /** Opens the settings of Windows, where the person chooses the program for torrents. */
+  chooseTorrentApp(): Promise<void>
 }

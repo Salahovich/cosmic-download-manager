@@ -1,4 +1,4 @@
-import { kindOf, nameFromLink } from '../links'
+import { hashOf, isMagnet, kindOf, nameFromLink } from '../links'
 import { findChecksum } from '../checksum'
 import { averageSpeed } from '../shift'
 import { siteOf } from '../sites'
@@ -24,7 +24,11 @@ import type {
   Settings,
   SmallState,
   Stats,
+  Swarm,
   ToolsStatus,
+  Torrent,
+  TorrentApp,
+  TorrentFile,
 } from './types'
 
 // Stands in for the Go engine when the interface runs in a browser.
@@ -64,6 +68,9 @@ const DEFAULTS: Settings = {
   proxyAddress: '',
   proxyUser: '',
   proxyPassword: '',
+  uploadLimit: 0,
+  share: 'even',
+  knowsTorrents: false,
 }
 
 const EXTENSION = 'C:\\Users\\You\\AppData\\Local\\Cosmic\\browser\\'
@@ -95,6 +102,44 @@ function videoInfo(url: string, name: string): LinkInfo {
   qualities.push({ id: 'audio', size: seconds * 16 * KB })
   return { url, name, kind: 'video', resumable: true, video: true, seconds, qualities }
 }
+
+const magnet = (letter: string, name: string): string =>
+  `magnet:?xt=urn:btih:${letter.repeat(40)}&dn=${encodeURIComponent(name)}`
+
+const filesOf = (...files: [path: string, size: number][]): TorrentFile[] =>
+  files.map(([path, size], index) => ({ index, path, size, received: 0 }))
+
+/** What every magnet link leads to here. */
+const NIGHT_SKY = filesOf(
+  ...Array.from({ length: 9 }, (_, at): [string, number] => [
+    `Episodes/Night Sky ${at + 1}.mkv`,
+    (420 + at * 37) * MB,
+  ]),
+  ['Soundtrack/Night Sky.flac', 310 * MB],
+  ['Subtitles/English.srt', 96 * KB],
+  ['Cover.jpg', 3.1 * MB],
+  ['Read me.txt', 2 * KB],
+)
+
+const PEOPLE = ['qBittorrent 5.1', 'Transmission 4.0', 'libtorrent 2.0', 'Deluge 2.2', 'μTorrent 3.6', '']
+
+const total = (files: TorrentFile[], skip: number[] = []): number =>
+  files.reduce((sum, { index, size }) => sum + (skip.includes(index) ? 0 : size), 0)
+
+const torrentOf = (hash: string, files: TorrentFile[], more: Partial<Torrent> = {}): Torrent => ({
+  hash,
+  files: files.length,
+  skip: [],
+  many: files.length > 1,
+  kind: 'video',
+  uploaded: 0,
+  sharing: false,
+  goal: 0,
+  peers: 0,
+  seeds: 0,
+  uploadSpeed: 0,
+  ...more,
+})
 
 let lastId = 0
 const nextId = (): string => `d${++lastId}`
@@ -219,6 +264,59 @@ function samples(): Download[] {
   ]
 }
 
+/** Torrents in each state: open the preview with ?torrents. */
+export function torrentSamples(): Download[] {
+  const skip = [10, 12]
+  const size = total(NIGHT_SKY, skip)
+  const entry = (
+    letter: string,
+    name: string,
+    torrent: Partial<Torrent>,
+    rest: Partial<Download>,
+  ): Download =>
+    sample(magnet(letter, name), 12, {
+      name,
+      size,
+      kind: 'video',
+      torrent: torrentOf(letter.repeat(40), NIGHT_SKY, torrent),
+      ...rest,
+    })
+  return [
+    entry(
+      'a',
+      'Night Sky, season 1',
+      { skip, uploaded: 210 * MB },
+      { status: 'active', received: size * 0.31 },
+    ),
+    entry(
+      'b',
+      'Torrent bbbbbbbb',
+      { files: 0, many: false, kind: 'other' },
+      { status: 'active', size: undefined, step: 'looking' },
+    ),
+    entry(
+      'c',
+      'Deep field images',
+      { kind: 'image' },
+      { kind: 'image', status: 'paused', received: size * 0.7 },
+    ),
+    entry(
+      'd',
+      'Open music 2026',
+      { kind: 'audio', sharing: true, uploaded: 800 * MB, goal: size },
+      {
+        kind: 'audio',
+        status: 'finished',
+        received: size,
+        seconds: 400,
+        peakSpeed: 20 * MB,
+        finishedAt: Date.now() - 600_000,
+      },
+    ),
+    ...samples(),
+  ]
+}
+
 /** A long list, to see how the interface copes: open the preview with ?downloads=5000. */
 export const manySamples = (count: number): Download[] => [
   ...samples(),
@@ -288,9 +386,29 @@ export class Simulator implements Backend {
     await new Promise((resolve) => setTimeout(resolve, random(250, 900)))
     if (url.includes('404')) throw new Error('There is no file at this link (404).')
     const name = nameFromLink(url)
+    if (isMagnet(url) || name.endsWith('.torrent')) {
+      await new Promise((resolve) => setTimeout(resolve, 900))
+      if (name.includes('alone')) return { url, name, kind: 'other', resumable: true, torrent: true }
+      return this.torrentInfo(isMagnet(url) ? url : magnet('e', name.replace('.torrent', '')))
+    }
     if (VIDEO_SITES.has(siteOf(url).id ?? '') && !isFile(name)) return this.inspectVideo(url, name)
     const size = Math.round(random(40 * MB, 3 * GB))
     const info = { url, name, kind: kindOf(name), size, resumable: true }
+    this.inspected.set(url, info)
+    return info
+  }
+
+  private torrentInfo(url: string): LinkInfo {
+    const files = NIGHT_SKY
+    const info: LinkInfo = {
+      url,
+      name: nameFromLink(url),
+      kind: 'video',
+      size: total(files),
+      resumable: true,
+      torrent: true,
+      files,
+    }
     this.inspected.set(url, info)
     return info
   }
@@ -329,14 +447,16 @@ export class Simulator implements Backend {
     const added = downloads.map((entry, index): Download => {
       const given = entry.name || nameFromLink(entry.url)
       const name = entry.quality ? `${given}${entry.quality === 'audio' ? '.m4a' : '.mp4'}` : given
+      const info = this.inspected.get(entry.url)
+      const files = info?.files ?? []
       return {
         id: nextId(),
         url: entry.url,
         name,
-        kind: kindOf(name),
+        kind: info?.torrent ? info.kind : kindOf(name),
         folder: entry.folder,
         status: 'queued',
-        size: this.inspected.get(entry.url)?.size,
+        size: files.length ? total(files, entry.skip) : info?.size,
         received: 0,
         speed: 0,
         parts: [],
@@ -351,6 +471,9 @@ export class Simulator implements Backend {
         startAt: entry.startAt,
         oneByOne: entry.oneByOne,
         checksum: findChecksum(entry.checksum ?? '')?.value,
+        ...(isMagnet(entry.url) && {
+          torrent: torrentOf(hashOf(entry.url)!, files, { skip: entry.skip ?? [] }),
+        }),
       }
     })
     this.publish({
@@ -377,10 +500,12 @@ export class Simulator implements Backend {
     })
   }
 
-  async edit(ids: string[], changes: DownloadChanges): Promise<void> {
+  async edit(ids: string[], { skip, ...changes }: DownloadChanges): Promise<void> {
     this.change(ids, (download) => ({
       ...download,
       ...changes,
+      ...(skip &&
+        download.torrent && { torrent: { ...download.torrent, skip }, size: total(NIGHT_SKY, skip) }),
       ...(changes.name && { kind: kindOf(changes.name) }),
     }))
   }
@@ -557,6 +682,54 @@ export class Simulator implements Backend {
     return { name: wanted?.kind ?? 'SHA-256', value, verdict }
   }
 
+  async swarm(id: string): Promise<Swarm> {
+    const { size = 1, received, status, torrent } = this.state.downloads.find((one) => one.id === id)!
+    if (!torrent?.files) return { files: [], peers: [] }
+    const files = NIGHT_SKY.map((file) => {
+      // Some files are further than others.
+      const part = status === 'finished' ? 1 : Math.min(1, (received / size) * (0.6 + (file.index % 5) * 0.2))
+      return { ...file, received: torrent.skip.includes(file.index) ? 0 : Math.floor(file.size * part) }
+    })
+    const downloading = status === 'active'
+    const peers = Array.from({ length: torrent.peers }, (_, at) => ({
+      address: `203.0.113.${at + 10}:51413`,
+      program: PEOPLE[at % PEOPLE.length]!,
+      has: at < torrent.seeds ? 1 : ((at * 37) % 100) / 100,
+      down: downloading && at % 3 !== 2 ? random(0.2, 1.6) * MB : 0,
+      up: at >= torrent.seeds && at % 2 ? random(20, 300) * KB : 0,
+    }))
+    return { files, peers }
+  }
+
+  async share(ids: string[], on: boolean): Promise<void> {
+    this.change(ids, (download) =>
+      download.torrent && download.status === 'finished'
+        ? { ...download, torrent: { ...download.torrent, sharing: on, uploadSpeed: 0, peers: 0 } }
+        : download,
+    )
+  }
+
+  /** Every file is the same torrent here. */
+  async readTorrent(content: Uint8Array): Promise<LinkInfo> {
+    if (!content.length) throw new Error('Cosmic cannot read this file: this is no .torrent file.')
+    return this.torrentInfo(magnet('f', 'Night Sky, season 2'))
+  }
+
+  private torrentStatus: TorrentApp = { on: false, files: false, links: false }
+
+  async torrentApp(): Promise<TorrentApp> {
+    return this.torrentStatus
+  }
+
+  async setTorrentApp(on: boolean): Promise<TorrentApp> {
+    return (this.torrentStatus = { on, files: on, links: false })
+  }
+
+  async chooseTorrentApp(): Promise<void> {
+    this.torrentStatus = { on: true, files: true, links: true }
+    window.dispatchEvent(new Event('focus'))
+  }
+
   private busy(): boolean {
     return this.state.downloads.some(({ status }) => status === 'active' || status === 'queued')
   }
@@ -585,12 +758,14 @@ export class Simulator implements Backend {
       if (taken >= settings.simultaneous) break
       if (!download.oneByOne || taken === 0) next.add(download)
     }
-    if (running === 0 && waiting.length === 0) return
+    const giving = downloads.some(({ torrent }) => torrent?.sharing)
+    if (running === 0 && waiting.length === 0 && !giving) return
 
     // The global limit is shared by the downloads that have no limit of their own.
     const sharing = active.filter((download) => download.speedLimit === null).length
     const share = settings.speedLimit ? settings.speedLimit / Math.max(1, sharing) : Infinity
     const after = downloads.map((download) => {
+      if (download.torrent?.sharing) return give(download, seconds)
       if (download.status === 'active') {
         return advance(
           download,
@@ -675,9 +850,25 @@ const stopped = (download: Download): Download => ({
   ...download,
   speed: 0,
   parts: download.parts.map((part) => ({ ...part, speed: 0 })),
+  ...(download.torrent && { torrent: { ...download.torrent, uploadSpeed: 0, peers: 0, seeds: 0 } }),
 })
 
+/** A finished torrent gives to others until it has given enough. */
+function give(download: Download, seconds: number): Download {
+  const torrent = download.torrent!
+  const uploadSpeed = wander(torrent.uploadSpeed, 700 * KB)
+  const uploaded = torrent.uploaded + uploadSpeed * seconds
+  const enough = torrent.goal > 0 && uploaded >= torrent.goal
+  return {
+    ...download,
+    torrent: enough
+      ? { ...torrent, uploaded, sharing: false, uploadSpeed: 0, peers: 0, seeds: 0 }
+      : { ...torrent, uploaded, uploadSpeed, peers: 5, seeds: 0 },
+  }
+}
+
 function begin(download: Download, settings: Settings): Download {
+  if (download.torrent) return { ...download, status: 'active' }
   if (!download.resumable) return { ...download, status: 'active' }
   const size = download.size ?? Math.round(random(60 * MB, 2 * GB))
   const count = download.connections || settings.connections || (size > GB ? 8 : 4)
@@ -694,7 +885,31 @@ function advance(download: Download, seconds: number, limit: number): Download {
   }
 }
 
+function moveTorrent(download: Download, torrent: Torrent, seconds: number, limit: number): Download {
+  if (!download.size) return download
+  const speed = Math.min(limit, wander(download.speed, 6 * MB))
+  const received = Math.min(download.size, download.received + speed * seconds)
+  const uploadSpeed = wander(torrent.uploadSpeed, 400 * KB)
+  const now = {
+    ...torrent,
+    uploadSpeed,
+    uploaded: torrent.uploaded + uploadSpeed * seconds,
+    peers: 14,
+    seeds: 6,
+  }
+  if (received < download.size) return { ...download, received, speed, torrent: now }
+  return {
+    ...download,
+    status: 'finished',
+    received,
+    speed: 0,
+    finishedAt: Date.now(),
+    torrent: { ...now, sharing: true, goal: received },
+  }
+}
+
 function move(download: Download, seconds: number, limit: number): Download {
+  if (download.torrent) return moveTorrent(download, download.torrent, seconds, limit)
   if (!download.size) {
     const speed = Math.min(limit, wander(download.speed, 2.5 * MB))
     return { ...download, speed, received: download.received + speed * seconds }

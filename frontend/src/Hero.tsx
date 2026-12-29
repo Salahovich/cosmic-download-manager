@@ -35,7 +35,7 @@ export function Hero({ large, dropping, copied, onAdd, onTake, onIgnore }: Props
       {offer ? <SiteIcon url={copied.link} size={large ? 56 : 34} quiet /> : <Logo size={large ? 64 : 40} />}
       <div className="hero-text">
         <h2 title={offer ? copied.link : undefined}>
-          {dropping ? 'Drop the link' : offer ? (copied.name ?? 'You copied a link') : 'Download anything'}
+          {dropping ? 'Drop it here' : offer ? (copied.name ?? 'You copied a link') : 'Download anything'}
         </h2>
         <p>
           {offer ? (

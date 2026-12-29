@@ -1,6 +1,6 @@
 import { inDesktop } from '../desktop'
 import { GoEngine, SmallEngine } from './engine'
-import { manySamples, Simulator } from './simulator'
+import { manySamples, Simulator, torrentSamples } from './simulator'
 import type { Backend } from './types'
 
 function start<Kind extends Backend & { start: () => void }>(backend: Kind): Backend {
@@ -20,5 +20,5 @@ export const backend: Backend = start(
     ? smallKey
       ? new SmallEngine()
       : new GoEngine()
-    : new Simulator(many ? manySamples(many) : undefined),
+    : new Simulator(many ? manySamples(many) : query.has('torrents') ? torrentSamples() : undefined),
 )

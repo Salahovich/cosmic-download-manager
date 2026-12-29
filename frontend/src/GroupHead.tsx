@@ -76,8 +76,8 @@ export function GroupHead(props: Props) {
           onClick={() => run(() => backend.editGroup(group.id, { collapsed: open }))}
         >
           <span className="row-icon group-icon">
-            {all.slice(0, 3).map(({ id, name, kind }) => (
-              <FileIcon key={id} name={name} kind={kind} size={28} />
+            {all.slice(0, 3).map(({ id, name, kind, torrent }) => (
+              <FileIcon key={id} name={name} kind={kind} torrent={torrent} size={28} />
             ))}
           </span>
           <span className="row-title">

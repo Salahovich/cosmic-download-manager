@@ -33,7 +33,7 @@ import {
   Terminal,
   Type,
 } from 'lucide-react'
-import type { Kind } from './backend/types'
+import type { Kind, Torrent } from './backend/types'
 import brands from './brandGlyphs.json'
 import { fileTypeOf, TONES } from './fileTypes'
 
@@ -75,9 +75,18 @@ const GLYPHS: Record<string, LucideIcon> = {
 /** The longer the extension, the smaller its letters, so that it fits on the page. */
 const LETTERS = [0, 10, 10, 10, 8.6, 7.2, 6]
 
+interface Props {
+  name: string
+  kind: Kind
+  size?: number
+  /** It can be a folder, or nobody knows yet what it is. */
+  torrent?: Pick<Torrent, 'files' | 'many'>
+}
+
 /** A page in the colour of its type, with what is in it and its extension. */
-export function FileIcon({ name, kind, size = 36 }: { name: string; kind: Kind; size?: number }) {
-  const { glyph, tone, label = '' } = fileTypeOf(name, kind)
+export function FileIcon({ name, kind, size = 36, torrent }: Props) {
+  if (torrent?.many) return <FolderIcon kind={kind} size={size} />
+  const { glyph, tone, label = '' } = fileTypeOf(torrent?.files === 0 ? 'a.torrent' : name, kind)
   const Glyph = GLYPHS[glyph]
   const letters = LETTERS[label.length]
   const side = letters ? 13 : 16
@@ -98,6 +107,34 @@ export function FileIcon({ name, kind, size = 36 }: { name: string; kind: Kind; 
           {label}
         </text>
       )}
+    </svg>
+  )
+}
+
+/** A folder in the colour of what most of it is. */
+function FolderIcon({ kind, size }: { kind: Kind; size: number }) {
+  const { glyph, tone } = fileTypeOf('', kind)
+  const Glyph = GLYPHS[glyph]!
+  return (
+    <svg className="file-icon" width={size * 0.8} height={size} viewBox="0 0 32 40" aria-hidden>
+      <path
+        fill={TONES[tone]}
+        d="M4 6h8.5a4 4 0 0 1 2.8 1.2L18 10h10a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z"
+      />
+      <path
+        fill="#fff"
+        fillOpacity=".34"
+        d="M0 15.5V10a4 4 0 0 1 4-4h8.5a4 4 0 0 1 2.8 1.2L18 10h10a4 4 0 0 1 4 4v1.5z"
+      />
+      <Glyph
+        x={9.5}
+        y={18}
+        width={13}
+        height={13}
+        color="#fff"
+        strokeWidth={2.4}
+        {...(glyph === 'play' && { fill: '#fff' })}
+      />
     </svg>
   )
 }

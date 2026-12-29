@@ -6,7 +6,7 @@ import { AddDialog } from './AddDialog'
 import { type Arrangement, DownloadsPage, PLAIN } from './DownloadsPage'
 import { Hero } from './Hero'
 import { holdKeys } from './holdKeys'
-import { findLinks, kindOf, nameFromLink } from './links'
+import { findLinks, isMagnet, isSameLink, kindOf, nameFromLink } from './links'
 import { sectionOf } from './lines'
 import { type Section, SettingsPage } from './SettingsPage'
 import { Sidebar } from './Sidebar'
@@ -17,6 +17,7 @@ import { useCopiedLink } from './useCopiedLink'
 import { useStaged } from './useStaged'
 import { SidebarControl } from './Titlebar'
 import { complain, Toast } from './Toast'
+import { readTorrents } from './torrentFile'
 import type { Page } from './views'
 
 /** Runs an action and shows its error, if any. Resolves to whether it worked. */
@@ -26,11 +27,12 @@ const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && target.matches('input:not([type=checkbox]), textarea')
 
 const carriesLink = (event: DragEvent): boolean =>
-  event.dataTransfer?.types.some((type) => type === 'text/uri-list' || type === 'text/plain') ?? false
+  event.dataTransfer?.types.some((type) => ['text/uri-list', 'text/plain', 'Files'].includes(type)) ?? false
 
 /** The last part of a link only says something when it looks like a file. */
 function fileNameOf(link: string): string | undefined {
   const name = nameFromLink(link)
+  if (isMagnet(link)) return name
   return kindOf(name) === 'other' ? undefined : name
 }
 
@@ -51,7 +53,9 @@ export function App() {
   /** Links that came while the dialog was closing. They open it again. */
   const late = useRef<(string | BrowserLink)[]>([])
   const [dropping, setDropping] = useState(false)
-  const links = useStaged((url) => state?.downloads.some((download) => download.url === url) ?? false)
+  const links = useStaged(
+    (url) => state?.downloads.some((download) => isSameLink(download.url, url)) ?? false,
+  )
   const { staged, stage, askAgain, clear } = links
   const copied = useCopiedLink(state)
 
@@ -176,15 +180,21 @@ export function App() {
         setDropping(false)
       }
     }
-    const over = (event: DragEvent): void => event.preventDefault()
+    const over = (event: DragEvent): void => {
+      event.preventDefault()
+      // The runtime of the window would refuse files.
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+    }
     const drop = (event: DragEvent): void => {
       event.preventDefault()
       depth = 0
       setDropping(false)
       const data = event.dataTransfer
       const links = findLinks(data?.getData('text/uri-list') || data?.getData('text/plain') || '')
+      const files = [...(data?.files ?? [])]
       if (links.length) receive(links)
-      else complain('There was no web link in what you dropped.')
+      else if (files.length) readTorrents(files).then(receive, (reason: Error) => complain(reason.message))
+      else complain('There was no link in what you dropped.')
     }
     const paste = (event: ClipboardEvent): void => {
       if (isTyping(event.target)) return
@@ -300,6 +310,7 @@ export function App() {
             settings={settings}
             tools={state.tools}
             onInstallTools={() => void run(() => backend.installTools())}
+            onKnowTorrents={() => void run(() => backend.updateSettings({ knowsTorrents: true }))}
             onStage={stage}
             onChange={links.change}
             onUnstage={links.unstage}

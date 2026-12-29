@@ -1,11 +1,21 @@
 import type { Download } from './backend/types'
 import { averageOf, folderName, formatBytes, formatDuration, formatLimit, formatSpeed } from './format'
+import { Figure } from './Figure'
 import { hostOf } from './links'
 import { Strip } from './Strip'
 import { isDone, scaleOf, shiftColor, shiftOf } from './shift'
+import { TorrentDetails } from './TorrentDetails'
 
 /** Everything about one download that only the curious want to know. */
-export function Connections({ download }: { download: Download }) {
+export function Details({ download }: { download: Download }) {
+  return download.torrent ? (
+    <TorrentDetails download={download} torrent={download.torrent} />
+  ) : (
+    <Connections download={download} />
+  )
+}
+
+function Connections({ download }: { download: Download }) {
   const busy = download.parts.filter((part) => !isDone(part)).toSorted((a, b) => a.start - b.start)
   const scale = scaleOf(download.parts)
   const active = download.status === 'active'
@@ -84,10 +94,3 @@ export function Connections({ download }: { download: Download }) {
     </div>
   )
 }
-
-const Figure = ({ name, value }: { name: string; value: string }) => (
-  <div>
-    <dt>{name}</dt>
-    <dd>{value}</dd>
-  </div>
-)

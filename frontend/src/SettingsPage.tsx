@@ -8,6 +8,7 @@ import {
   Info,
   Globe,
   type LucideIcon,
+  Magnet,
   Palette,
   Router,
   SlidersHorizontal,
@@ -37,6 +38,7 @@ import { QualitySelect } from './QualitySelect'
 import { RemoveDialog } from './RemoveDialog'
 import { Select } from './Select'
 import { Titlebar } from './Titlebar'
+import { TorrentsSection } from './TorrentsSection'
 
 /** Five years, for everything that was ever counted. */
 const ALL_DAYS = 5 * 365
@@ -47,6 +49,7 @@ export type Section =
   | 'downloads'
   | 'browsers'
   | 'videos'
+  | 'torrents'
   | 'speed'
   | 'network'
   | 'files'
@@ -60,6 +63,7 @@ const SECTIONS: Record<Section, { name: string; icon: LucideIcon }> = {
   downloads: { name: 'Downloads', icon: DownloadIcon },
   browsers: { name: 'Browsers', icon: Globe },
   videos: { name: 'Video sites', icon: Clapperboard },
+  torrents: { name: 'Torrents', icon: Magnet },
   speed: { name: 'Speed limits', icon: Gauge },
   network: { name: 'Network', icon: Router },
   files: { name: 'Files', icon: Folder },
@@ -131,6 +135,7 @@ const CONTENT: Record<Section, (props: SectionProps) => ReactNode> = {
   downloads: DownloadsSection,
   browsers: BrowsersSection,
   videos: VideosSection,
+  torrents: TorrentsSection,
   speed: SpeedSection,
   network: NetworkSection,
   files: FilesSection,
@@ -433,7 +438,7 @@ function OwnLimitLine(props: { download: Download; globalLimit: number; onSave: 
       onBlur={() => limit !== download.speedLimit && onSave(limit)}
       onKeyDown={(event) => event.key === 'Enter' && (event.target as HTMLElement).blur()}
     >
-      <FileIcon name={download.name} kind={download.kind} size={26} />
+      <FileIcon name={download.name} kind={download.kind} torrent={download.torrent} size={26} />
       <span className="own-limit-name" title={download.name}>
         {download.name}
       </span>

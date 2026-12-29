@@ -1,7 +1,7 @@
 import { AlarmClock } from 'lucide-react'
 import { type ItemProps, MainAction } from './actions'
 import type { Download } from './backend/types'
-import { Connections } from './Connections'
+import { Details } from './Connections'
 import { Dialog } from './Dialog'
 import { FileIcon } from './FileIcon'
 import { averageOf, formatAmount, formatDuration, formatSpeed } from './format'
@@ -26,7 +26,7 @@ export function DetailsDialog({ download, run, onClose }: Props) {
         <div data-status={status} className="card-details">
           <div className="add-one">
             <span className="add-icon">
-              <FileIcon name={name} kind={kind} size={52} />
+              <FileIcon name={name} kind={kind} torrent={download.torrent} size={52} />
             </span>
             <h3 title={name}>{name}</h3>
             <p className="add-facts">
@@ -49,7 +49,7 @@ export function DetailsDialog({ download, run, onClose }: Props) {
               {failure.message} <span>{failure.advice}</span>
             </p>
           )}
-          <Connections download={download} />
+          <Details download={download} />
         </div>
       )}
     </Dialog>

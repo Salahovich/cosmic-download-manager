@@ -22,6 +22,8 @@ export function EditDialog({ download, globalLimit, run, onClose }: Props) {
   const change = (more: DownloadChanges): void => setChanges((all) => ({ ...all, ...more }))
 
   const unfinished = download.status !== 'finished'
+  // Its link says which files it is, so another one would be another download.
+  const torrent = Boolean(download.torrent)
   const { name, url, folder, connections, speedLimit, quality } = { ...download, ...changes }
   const { checksum = '' } = { ...download, ...changes }
   const badChecksum = checksum.trim() !== '' && !findChecksum(checksum)
@@ -60,7 +62,7 @@ export function EditDialog({ download, globalLimit, run, onClose }: Props) {
             />
             {badName && <span className="field-error">Give the file a name.</span>}
           </label>
-          {unfinished && (
+          {unfinished && !torrent && (
             <label className="field">
               Link
               <input
@@ -113,13 +115,15 @@ export function EditDialog({ download, globalLimit, run, onClose }: Props) {
                 />
                 <span className="note">Its own limit replaces the global one, even when it is higher.</span>
               </div>
-              <div className="field">
-                Connections
-                <ConnectionsField value={connections} onChange={(connections) => change({ connections })} />
-              </div>
+              {!torrent && (
+                <div className="field">
+                  Connections
+                  <ConnectionsField value={connections} onChange={(connections) => change({ connections })} />
+                </div>
+              )}
             </>
           )}
-          {unfinished && !quality && (
+          {unfinished && !quality && !torrent && (
             <label className="field">
               Checksum
               <input

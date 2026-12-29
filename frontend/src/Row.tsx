@@ -1,5 +1,6 @@
 import {
   AlarmClock,
+  ArrowUp,
   Gauge,
   HardDrive,
   ListOrdered,
@@ -7,6 +8,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Timer,
+  Users,
   WifiOff,
   Zap,
 } from 'lucide-react'
@@ -36,8 +38,10 @@ export function stateOf(download: Download): string {
   switch (download.status) {
     case 'active':
       if (download.step === 'joining') return 'Joining'
+      if (download.step === 'looking') return 'Looking'
       if (download.step) return 'Preparing'
-      return download.speed ? formatSpeed(download.speed) : 'Connecting'
+      if (download.speed) return formatSpeed(download.speed)
+      return download.torrent && !download.torrent.peers ? 'Looking' : 'Connecting'
     case 'queued':
       if (isSnoozed(download)) return 'Snoozed'
       if (download.step === 'offline') return 'No internet'
@@ -58,10 +62,17 @@ export const beneathOf = (download: Download): string =>
   isSnoozed(download)
     ? formatSoon(download.startAt!)
     : download.status === 'active'
-      ? timeLeftOf(download)
+      ? timeLeftOf(download) || lookingFor(download)
       : download.step === 'offline'
         ? 'Starts when it is back'
         : ''
+
+/** A torrent begins with nobody. */
+const lookingFor = ({ step, torrent, speed }: Download): string => {
+  if (!torrent || speed) return ''
+  if (step === 'looking') return 'For its files'
+  return !step && !torrent.peers ? 'For people' : ''
+}
 
 /** The state, with an icon while it waits for a time or for its turn. */
 export function StateLabel({ download }: { download: Download }) {
@@ -94,7 +105,7 @@ export const clickOf =
 /** One download in the list. What is under its name lines up with all other rows. */
 export const Row = memo(function Row(props: ItemProps) {
   const { download, open, selected, grouped, arrival, onToggle, onSelect } = props
-  const { id, name, status, failure, speedLimit, quality, verdict } = download
+  const { id, name, status, failure, speedLimit, quality, verdict, torrent } = download
   const finished = status === 'finished'
   const item = useRef<HTMLLIElement>(null)
   useFinishMotion(item, status)
@@ -126,7 +137,7 @@ export const Row = memo(function Row(props: ItemProps) {
         <Checkbox label={`Select ${name}`} checked={selected} onChange={(range) => onSelect(id, range)} />
         <button className="row-main" aria-expanded={open} onClick={clickOf(props)}>
           <span className="row-icon" data-icon>
-            <FileIcon name={name} kind={download.kind} size={38} />
+            <FileIcon name={name} kind={download.kind} torrent={torrent} size={38} />
           </span>
           <span className="row-title">
             <span className="row-name" title={name}>
@@ -149,6 +160,18 @@ export const Row = memo(function Row(props: ItemProps) {
                     <ShieldAlert size={13} aria-hidden />
                   )}
                   {verdict === 'matches' ? 'Checksum fits' : 'Wrong checksum'}
+                </span>
+              )}
+              {torrent && status === 'active' && torrent.peers > 0 && (
+                <span title={`${torrent.peers} connected, ${torrent.seeds} of them have everything`}>
+                  <Users size={13} aria-hidden />
+                  {torrent.peers === 1 ? '1 person' : `${torrent.peers} people`}
+                </span>
+              )}
+              {torrent && (torrent.sharing || torrent.uploadSpeed > 0) && (
+                <span title="What others get from you">
+                  <ArrowUp size={13} aria-hidden />
+                  {torrent.uploadSpeed ? formatSpeed(torrent.uploadSpeed) : 'Sharing'}
                 </span>
               )}
               {average > 0 && (

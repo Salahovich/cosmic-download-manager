@@ -1,6 +1,17 @@
 import { expect, test } from 'vitest'
 import type { LinkInfo } from './backend/types'
-import { answer, fileOf, isWaiting, type Options, optionsOf, stagedLink, type StagedLink, toDownload } from './staged'
+import {
+  answer,
+  fileOf,
+  hasFiles,
+  isWaiting,
+  type Options,
+  optionsOf,
+  sizeOf,
+  stagedLink,
+  type StagedLink,
+  toDownload,
+} from './staged'
 
 const info = (url: string, more: Partial<LinkInfo> = {}): LinkInfo => ({
   url,
@@ -41,7 +52,12 @@ test('options of one link win over those for all', () => {
   expect(optionsOf(link!, common)).toEqual({ ...common, speedLimit: null, quality: '720' })
   expect(toDownload(link!, common)).not.toHaveProperty('quality')
   link!.info = info('a', { video: true, qualities: [{ id: '2160' }, { id: '480' }] })
-  expect(toDownload(link!, common)).toMatchObject({ url: 'a', folder: 'C:\\All', speedLimit: null, quality: '480' })
+  expect(toDownload(link!, common)).toMatchObject({
+    url: 'a',
+    folder: 'C:\\All',
+    speedLimit: null,
+    quality: '480',
+  })
 })
 
 test('reads a page before it can be downloaded, but not a file', () => {
@@ -60,4 +76,32 @@ test('shows a video as the file it will become', () => {
 test('keeps the name a browser gave', () => {
   const link = stagedLink('a', 'download.php', 'Report.pdf')
   expect(answer([link], 'a', info('a', { name: 'x.bin' }))[0]!.name).toBe('Report.pdf')
+})
+
+const magnet = (letter: string): string => `magnet:?xt=urn:btih:${letter.repeat(40)}`
+const torrent = (letter: string): LinkInfo =>
+  info(magnet(letter), {
+    torrent: true,
+    files: [30, 20, 10].map((size, index) => ({ index, path: `Sky/${index}.mkv`, size, received: 0 })),
+  })
+
+test('a torrent file on a website becomes its magnet link, only once', () => {
+  const all = [stagedLink('https://a.com/x.torrent', 'x.torrent', 'x.torrent'), stagedLink(magnet('b'), 'b')]
+  const [first, ...rest] = answer(all, all[0]!.url, torrent('a'))
+  expect(first).toMatchObject({ url: magnet('a'), name: `Title of ${magnet('a')}`, renamed: false })
+  expect(rest).toHaveLength(1)
+  expect(answer(all, all[0]!.url, torrent('b')).map(({ url }) => url)).toEqual([magnet('b')])
+})
+
+test('leaves out the files of a torrent that are not wanted', () => {
+  const common: Options = { folder: 'C:\\All', connections: 0, speedLimit: null, quality: '1080' }
+  const [link] = answer([stagedLink(magnet('a'), 'a')], magnet('a'), torrent('a'))
+  expect(isWaiting({ ...link!, info: undefined })).toBe(false)
+  expect(toDownload(link!, common)).not.toHaveProperty('skip')
+  expect(sizeOf(link!, '1080')).toBe(60)
+  const some = { ...link!, skip: [0] }
+  expect(sizeOf(some, '1080')).toBe(30)
+  expect(toDownload(some, common).skip).toEqual([0])
+  expect([hasFiles(some), hasFiles({ ...link!, skip: [0, 1, 2] })]).toEqual([true, false])
+  expect(fileOf(link!, '1080').torrent).toEqual({ files: 3, many: true })
 })

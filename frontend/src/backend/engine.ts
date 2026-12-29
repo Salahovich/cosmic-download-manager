@@ -18,6 +18,8 @@ import type {
   Settings,
   SmallState,
   Stats,
+  Swarm,
+  TorrentApp,
 } from './types'
 
 const SERVICE = 'github.com/Salahovich/cosmic-download-manager/internal/app.Service'
@@ -213,6 +215,37 @@ export class GoEngine implements Backend {
 
   checksum(id: string, expected: string): Promise<Checksum> {
     return call('Checksum', id, expected)
+  }
+
+  swarm(id: string): Promise<Swarm> {
+    return call('Swarm', id)
+  }
+
+  share(ids: string[], on: boolean): Promise<void> {
+    return this.act('Share', ids, on)
+  }
+
+  /** Go reads bytes in JSON as base64. */
+  async readTorrent(content: Uint8Array<ArrayBuffer>): Promise<LinkInfo> {
+    const address = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(new Blob([content]))
+    })
+    return call('ReadTorrent', address.slice(address.indexOf(',') + 1))
+  }
+
+  torrentApp(): Promise<TorrentApp> {
+    return call('TorrentApp')
+  }
+
+  setTorrentApp(on: boolean): Promise<TorrentApp> {
+    return call('SetTorrentApp', on)
+  }
+
+  chooseTorrentApp(): Promise<void> {
+    return call('ChooseTorrentApp')
   }
 
   /** The new state is there when the action resolves. */

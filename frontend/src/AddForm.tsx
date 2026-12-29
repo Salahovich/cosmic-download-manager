@@ -8,6 +8,7 @@ import {
   ListOrdered,
   ListPlus,
   LoaderCircle,
+  Magnet,
   RotateCcw,
   SlidersHorizontal,
   X,
@@ -21,12 +22,12 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { Download, NewDownload, QualityId, Settings, ToolsStatus } from './backend/types'
+import type { BrowserLink, Download, NewDownload, QualityId, Settings, ToolsStatus } from './backend/types'
 import { Checkbox } from './Checkbox'
 import { findChecksum } from './checksum'
 import { FileIcon } from './FileIcon'
 import { formatBytes, formatClock } from './format'
-import { findLinks } from './links'
+import { findLinks, hashOf, isMagnet } from './links'
 import { MOVE, still } from './motion'
 import { OptionFields } from './OptionFields'
 import { Popover } from './Popover'
@@ -37,6 +38,8 @@ import { siteOf } from './sites'
 import { SnoozePanel } from './SnoozePicker'
 import {
   fileOf,
+  hasFiles,
+  isTorrent,
   isUsable,
   isWaiting,
   type Options,
@@ -48,6 +51,9 @@ import {
 } from './staged'
 import { SwipeField } from './SwipeField'
 import { complain, forgive } from './Toast'
+import { readTorrents } from './torrentFile'
+import { TorrentFiles } from './TorrentFiles'
+import { TorrentNotice } from './TorrentNotice'
 import { VideoSetup } from './VideoSetup'
 import { formatSoon } from './waiting'
 
@@ -58,7 +64,9 @@ export interface AddProps {
   settings: Settings
   tools: ToolsStatus
   onInstallTools: () => void
-  onStage: (urls: string[]) => void
+  /** The person has read how torrents work. */
+  onKnowTorrents: () => void
+  onStage: (links: (string | BrowserLink)[]) => void
   onChange: (urls: string[], changes: Partial<StagedLink>) => void
   onUnstage: (url: string) => void
   /** The person opened the options of one link. */
@@ -73,7 +81,7 @@ export interface AddProps {
 
 const NOTHING: Download[] = []
 const NOT_A_CHECKSUM = 'That is not a checksum. Cosmic knows MD5, SHA-1, SHA-256, SHA-384 and SHA-512.'
-const NOT_A_LINK = 'That is not a web link. Links start with http:// or https://.'
+const NOT_A_LINK = 'That is not a link. Links start with http://, https:// or magnet:.'
 /** A line of the list with the gap after it, and the least and most height of all of them together. */
 const [LINE, LEAST, MOST] = [48, 190, 460]
 /** Long enough to see the arrow of the button drop. */
@@ -110,7 +118,7 @@ export function AddForm(props: AddProps) {
 
   const only = staged.length === 1 ? staged[0] : undefined
   const possible = staged.filter(isUsable)
-  const chosen = possible.filter((link) => link.chosen || link === only)
+  const chosen = possible.filter((link) => (link.chosen || link === only) && hasFiles(link))
   const videos = possible.filter((link) => link.info?.video)
   const reading = chosen.some(isWaiting)
   const group = groupName ?? (chosen.length ? suggestGroup(chosen) : '')
@@ -124,15 +132,18 @@ export function AddForm(props: AddProps) {
   }, [ready, adding])
 
   const linkBox = useRef<HTMLInputElement>(null)
+  const filePicker = useRef<HTMLInputElement>(null)
   const grouped = together && chosen.length > 1
   const total = sizes.every((size) => size !== undefined)
     ? sizes.reduce<number>((sum, size) => sum + size!, 0)
     : 0
-  /** One file has nothing to wait for. */
   /** Only one file can have it, and nobody knows it for a video. */
-  const compares = Boolean(only && isUsable(only) && only.info && !only.info.video)
+  const compares = Boolean(only && isUsable(only) && only.info && !only.info.video && !isTorrent(only))
   const badChecksum = compares && checksum.trim() !== '' && !findChecksum(checksum)
+  /** One file has nothing to wait for. */
   const inTurn = queued && chosen.length > 1
+  /** The first torrent begins with something to read. */
+  const explains = staged.some(isTorrent) && !settings.knowsTorrents
 
   const write = (value: string): void => {
     setText(value)
@@ -175,8 +186,18 @@ export function AddForm(props: AddProps) {
       ),
       wait(still.matches ? 0 : DROP),
     ])
-    if (added) props.onAdded(added)
-    else setSending(false)
+    if (!added) return setSending(false)
+    props.onAdded(added)
+    if (explains) props.onKnowTorrents()
+  }
+
+  /** For .torrent files from the disk. */
+  const openFiles = async (files: File[]): Promise<void> => {
+    try {
+      props.onStage(await readTorrents(files))
+    } catch (reason) {
+      complain((reason as Error).message)
+    }
   }
 
   const paste = (event: ClipboardEvent): void => {
@@ -237,10 +258,21 @@ export function AddForm(props: AddProps) {
       options={optionsOf(link, common)}
       globalLimit={settings.speedLimit}
       qualities={link.info?.video ? qualitiesOf([link.info]) : undefined}
+      torrent={isTorrent(link)}
       onChange={(changes) => onChange([link.url], { own: { ...link.own, ...changes } })}
       onPickFolder={props.onPickFolder}
     />
   )
+
+  const filesOf = (link: StagedLink) =>
+    link.info?.files &&
+    link.info.files.length > 1 && (
+      <TorrentFiles
+        files={link.info.files}
+        skip={link.skip ?? []}
+        onChange={(skip) => onChange([link.url], { skip })}
+      />
+    )
 
   const nameField = (link: StagedLink) => (
     <input
@@ -282,6 +314,8 @@ export function AddForm(props: AddProps) {
         <VideoSetup tools={props.tools} onInstall={props.onInstallTools} />
       )}
 
+      {explains && <TorrentNotice onKnow={props.onKnowTorrents} />}
+
       {only && (
         <>
           <div className="add-one" data-problem={Boolean(only.problem) || undefined}>
@@ -300,6 +334,7 @@ export function AddForm(props: AddProps) {
               </span>
             )}
           </div>
+          {filesOf(only)}
           {!only.problem && !only.info?.needsTools && fields(only)}
         </>
       )}
@@ -426,6 +461,7 @@ export function AddForm(props: AddProps) {
                             <LoaderCircle size={14} className="spin" aria-hidden /> Checking its qualities
                           </p>
                         )}
+                        {filesOf(link)}
                         {fields(link)}
                       </div>
                     )}
@@ -464,12 +500,34 @@ export function AddForm(props: AddProps) {
           {badText && text.trim() ? (
             <p className="field-error">{NOT_A_LINK}</p>
           ) : (
-            <p className="note">A file, a video page, or a whole playlist. Several links at once work too.</p>
+            <p className="note">
+              A file, a video page, a whole playlist, or a torrent. Several links at once work too.
+            </p>
           )}
+          <input
+            ref={filePicker}
+            type="file"
+            accept=".torrent"
+            multiple
+            hidden
+            onChange={(event) => {
+              void openFiles([...(event.target.files ?? [])])
+              event.target.value = ''
+            }}
+          />
         </>
       )}
 
       <div className="dialog-actions">
+        {staged.length === 0 && (
+          <button
+            type="button"
+            className="button button-quiet add-file"
+            onClick={() => filePicker.current?.click()}
+          >
+            <Magnet size={15} aria-hidden /> Open a .torrent file
+          </button>
+        )}
         {staged.length > 0 && (
           <div className="add-start">
             <SwipeField
@@ -592,8 +650,13 @@ export function AddForm(props: AddProps) {
 function noteFor(link: StagedLink, downloads: Download[]): string {
   if (link.problem) return link.problem
   if (!link.name.trim()) return 'Give the file a name'
-  if (downloads.some((download) => download.url === link.url)) return 'Already in your list'
-  if (!link.info) return 'Checking'
+  const hash = isMagnet(link.url) ? hashOf(link.url) : undefined
+  if (downloads.some(({ url, torrent }) => url === link.url || (hash && torrent?.hash === hash))) {
+    return 'Already in your list'
+  }
+  if (!link.info) return hash ? 'Looking for its files' : 'Checking'
+  if (!hasFiles(link)) return 'Choose a file'
+  if (link.info.torrent && !link.info.files) return 'Nobody has told its files yet'
   if (link.info.needsTools) return 'Waiting for the setup'
   if (link.info.video) return link.info.seconds ? formatClock(link.info.seconds) : ''
   return link.info.size ? '' : 'Size unknown'

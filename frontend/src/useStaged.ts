@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { backend } from './backend'
 import type { BrowserLink } from './backend/types'
-import { nameFromLink } from './links'
+import { isSameLink, nameFromLink } from './links'
 import { answer, type StagedLink, stagedLink } from './staged'
 
 const stagedFrom = ({ url, name, info }: BrowserLink): StagedLink[] => {
@@ -53,12 +53,14 @@ export function useStaged(has: (url: string) => boolean, first?: BrowserLink) {
         links.map((link) => (typeof link === 'string' ? [link, { url: link, name: '' }] : [link.url, link])),
       )
       const urls = [...given.keys()]
-      const known = new Set(latest.current.staged.map((link) => link.url))
-      const fresh = urls.filter((url) => !known.has(url))
+      const known = latest.current.staged.map((link) => link.url)
+      const fresh = urls.filter(
+        (url, at) => ![...known, ...urls.slice(0, at)].some((other) => isSameLink(other, url)),
+      )
       setStaged((all) => [
         ...all,
         ...fresh
-          .filter((url) => !all.some((link) => link.url === url))
+          .filter((url) => !all.some((link) => isSameLink(link.url, url)))
           .flatMap((url) => stagedFrom(given.get(url)!)),
       ])
       fresh.filter((url) => !given.get(url)!.info).forEach(ask)

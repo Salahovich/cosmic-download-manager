@@ -8,6 +8,7 @@ import (
 
 	"github.com/Salahovich/cosmic-download-manager/internal/engine"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	"github.com/Salahovich/cosmic-download-manager/internal/torrent"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -15,6 +16,8 @@ import (
 const (
 	// The page has the same numbers, in SmallWindow.tsx.
 	smallWidth, smallHeight = 640, 250
+	// The question about a torrent has files to choose from.
+	tallHeight = 480
 	// More links than this at the same time go to the window of Cosmic.
 	mostSmall = 8
 	// A new window appears this much to the right of and below the last one.
@@ -34,6 +37,8 @@ type small struct {
 	// download is its id, once it was added.
 	download string
 	shown    bool
+	// tall is true while it asks about a torrent.
+	tall bool
 }
 
 // SmallState is what the page of a small window has to know.
@@ -77,7 +82,11 @@ func (s *Service) openSmall(link BrowserLink, id string) bool {
 	}
 	s.opened++
 	key := strconv.Itoa(s.opened*mostSmall + place)
-	w := &small{key: key, link: link, download: id}
+	w := &small{key: key, link: link, download: id, tall: id == "" && torrent.IsLink(link.URL)}
+	height := smallHeight
+	if w.tall {
+		height = tallHeight
+	}
 	s.smalls[key] = w
 	s.mu.Unlock()
 
@@ -88,11 +97,11 @@ func (s *Service) openSmall(link BrowserLink, id string) bool {
 		}
 		window := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
 			Name: "small-" + key, Title: "Cosmic", URL: "/?small=" + url.QueryEscape(key),
-			Width: smallWidth, Height: smallHeight, DisableResize: true, Frameless: true, Hidden: true,
+			Width: smallWidth, Height: height, DisableResize: true, Frameless: true, Hidden: true,
 			MaximiseButtonState: application.ButtonDisabled,
 			InitialPosition:     application.WindowXY,
 			X:                   area.X + (area.Width-smallWidth)/2 + place*step,
-			Y:                   area.Y + (area.Height-smallHeight)/2 + place*step,
+			Y:                   area.Y + (area.Height-height)/2 + place*step,
 			BackgroundColour:    s.surface(),
 		})
 		window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
@@ -271,9 +280,12 @@ func (s *Service) AddFromSmall(key string, entry model.NewDownload) error {
 		return err
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if w := s.smalls[key]; w != nil {
-		w.download = id
+		w.download, w.tall = id, false
+	}
+	s.mu.Unlock()
+	if w.tall && w.window != nil {
+		w.window.SetSize(smallWidth, smallHeight)
 	}
 	return nil
 }
