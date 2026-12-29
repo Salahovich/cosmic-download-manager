@@ -34,15 +34,20 @@ type Service struct {
 
 	bridge   *browser.Bridge
 	listener io.Closer
-	mu       sync.Mutex
+	// show brings the window of Cosmic to the front.
+	show func()
+	mu   sync.Mutex
 	// links came from browsers and wait for the window.
-	links []BrowserLink
+	links  []BrowserLink
+	smalls map[string]*small
+	// opened counts the small windows there have been.
+	opened int
 }
 
 // New keeps its data in the folder. What can be fetched again goes into cache:
 // the programs for video sites, and the icons of websites.
 func New(folder, cache string, notifier *notifications.NotificationService, bridge *browser.Bridge) *Service {
-	return &Service{folder: folder, cache: cache, notifier: notifier, bridge: bridge, icons: icons.New(filepath.Join(cache, "icons"))}
+	return &Service{folder: folder, cache: cache, notifier: notifier, bridge: bridge, smalls: map[string]*small{}, icons: icons.New(filepath.Join(cache, "icons"))}
 }
 
 // ServiceStartup is called by Wails before the window opens.
@@ -65,12 +70,16 @@ func (s *Service) ServiceShutdown() error {
 
 // changed tells the window what is new. A hidden window does not need to know.
 func (s *Service) changed(change engine.Change) {
+	s.changedSmall(change)
 	if !s.hidden.Load() {
 		application.Get().Event.Emit("changes", change)
 	}
 }
 
 func (s *Service) ended(d model.Download) {
+	if s.endedSmall(d) {
+		return
+	}
 	settings := s.engine.Settings()
 	options := notifications.NotificationOptions{ID: "download-" + d.ID, Title: "Download finished", Body: d.Name}
 	switch {

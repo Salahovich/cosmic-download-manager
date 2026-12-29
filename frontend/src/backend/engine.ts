@@ -6,6 +6,7 @@ import type {
   Backend,
   Browser,
   BrowserLink,
+  Download,
   DownloadChanges,
   FileRecord,
   Group,
@@ -13,6 +14,7 @@ import type {
   LinkInfo,
   NewDownload,
   Settings,
+  SmallState,
   Stats,
 } from './types'
 
@@ -131,6 +133,32 @@ export class GoEngine implements Backend {
     return Events.On('links', () => void take())
   }
 
+  onReveal(listener: (id: string) => void): () => void {
+    return Events.On('reveal', ({ data }: { data: string }) => listener(data))
+  }
+
+  small(key: string): Promise<SmallState> {
+    return call('Small', key)
+  }
+
+  onSmall(key: string, listener: (download: Download) => void): () => void {
+    return Events.On('small', ({ data }: { data: { key: string; download: Download } }) => {
+      if (data.key === key) listener(data.download)
+    })
+  }
+
+  smallReady(key: string): Promise<void> {
+    return call('SmallReady', key)
+  }
+
+  addFromSmall(key: string, download: NewDownload): Promise<void> {
+    return call('AddFromSmall', key, download)
+  }
+
+  openInCosmic(key: string, links: BrowserLink[]): Promise<void> {
+    return call('OpenInCosmic', key, links)
+  }
+
   browsers(): Promise<Browser[]> {
     return call('Browsers')
   }
@@ -162,7 +190,7 @@ export class GoEngine implements Backend {
   }
 
   /** The new state is there when the action resolves. */
-  private async act(method: string, ...values: unknown[]): Promise<void> {
+  protected async act(method: string, ...values: unknown[]): Promise<void> {
     try {
       await call(method, ...values)
     } finally {
@@ -203,6 +231,17 @@ export class GoEngine implements Backend {
   private publish(state: Numbered): void {
     this.state = state
     for (const listener of this.listeners) listener(state)
+  }
+}
+
+/** For a small window. It only follows its own download, never the whole list. */
+export class SmallEngine extends GoEngine {
+  override start(): () => void {
+    return () => {}
+  }
+
+  protected override act(method: string, ...values: unknown[]): Promise<void> {
+    return call(method, ...values)
   }
 }
 

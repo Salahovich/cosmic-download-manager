@@ -329,6 +329,30 @@ func (e *Engine) State() State {
 
 // Add puts downloads at the end of the queue. With a name for a group, they are kept together.
 func (e *Engine) Add(entries []model.NewDownload, group string) error {
+	_, err := e.add(entries, group)
+	return err
+}
+
+// AddOne returns the id of the new download.
+func (e *Engine) AddOne(entry model.NewDownload) (string, error) {
+	added, err := e.add([]model.NewDownload{entry}, "")
+	if err != nil {
+		return "", err
+	}
+	return added[0].ID, nil
+}
+
+// Download returns one of the list.
+func (e *Engine) Download(id string) (model.Download, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if d := e.find(id); d != nil {
+		return *d, true
+	}
+	return model.Download{}, false
+}
+
+func (e *Engine) add(entries []model.NewDownload, group string) ([]*model.Download, error) {
 	e.mu.Lock()
 	settings := e.settings
 	e.mu.Unlock()
@@ -336,7 +360,7 @@ func (e *Engine) Add(entries []model.NewDownload, group string) error {
 	added := []*model.Download{}
 	for index, entry := range entries {
 		if err := checkLink(entry.URL); err != nil {
-			return err
+			return nil, err
 		}
 		name := cmp.Or(strings.TrimSpace(entry.Name), model.NameFromLink(entry.URL))
 		quality := entry.Quality
@@ -367,7 +391,7 @@ func (e *Engine) Add(entries []model.NewDownload, group string) error {
 		}
 	}
 	if err := e.store.Add(added); err != nil {
-		return err
+		return nil, err
 	}
 	e.mu.Lock()
 	e.list = append(e.list, added...)
@@ -380,9 +404,9 @@ func (e *Engine) Add(entries []model.NewDownload, group string) error {
 	e.schedule()
 	e.mu.Unlock()
 	if together == nil {
-		return nil
+		return added, nil
 	}
-	return e.saveGroups()
+	return added, e.saveGroups()
 }
 
 func checkLink(link string) error {

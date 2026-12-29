@@ -21,6 +21,7 @@ func ListenToBrowsers(s *Service, show func()) {
 	if err := s.bridge.Refresh(); err != nil {
 		log.Println("could not renew the browser extension:", err)
 	}
+	s.show = show
 	listener, err := s.bridge.Listen(func(request browser.Request) browser.Reply { return s.answer(request, show) })
 	if err != nil {
 		log.Println("could not listen to browsers:", err)
@@ -45,7 +46,7 @@ func (s *Service) answer(request browser.Request, show func()) browser.Reply {
 		if err := s.engine.Fits(context.Background(), link.URL, link.Type, link.Size, link.Least); err != nil {
 			return browser.Reply{OK: true, Reason: err.Error()}
 		}
-		if err := s.take(request.Links, show); err != nil {
+		if err := s.take(link, show); err != nil {
 			return browser.Reply{OK: true, Reason: err.Error()}
 		}
 		return browser.Reply{OK: true, Taken: true}
@@ -56,15 +57,23 @@ func (s *Service) answer(request browser.Request, show func()) browser.Reply {
 			}
 			s.engine.Remember(link.URL, link.Access)
 		}
-		if len(request.Links) != 1 || s.engine.Settings().AskBrowserLinks {
-			s.stage(request.Links, show)
+		if len(request.Links) != 1 {
+			links := []BrowserLink{}
+			for _, link := range request.Links {
+				links = append(links, BrowserLink{URL: link.URL, Name: link.Name})
+			}
+			s.stage(links, show)
+			break
+		}
+		if s.engine.Settings().AskBrowserLinks {
+			s.ask(request.Links[0], show)
 			break
 		}
 		// A page needs choices. Finding out can take a moment, and the browser does not wait for it.
 		go func() {
 			link := request.Links[0]
-			if s.engine.Fits(context.Background(), link.URL, "", 0, 0) != nil || s.take(request.Links, show) != nil {
-				s.stage(request.Links, show)
+			if s.engine.Fits(context.Background(), link.URL, "", 0, 0) != nil || s.take(link, show) != nil {
+				s.ask(link, show)
 			}
 		}()
 	default:
@@ -74,14 +83,18 @@ func (s *Service) answer(request browser.Request, show func()) browser.Reply {
 }
 
 // take downloads a file at once, or asks in the window, whatever the person has chosen.
-func (s *Service) take(links []browser.Link, show func()) error {
-	if s.engine.Settings().AskBrowserLinks {
-		s.stage(links, show)
+func (s *Service) take(link browser.Link, show func()) error {
+	settings := s.engine.Settings()
+	if settings.AskBrowserLinks {
+		s.ask(link, show)
 		return nil
 	}
-	link := links[0]
-	if err := s.engine.Add([]model.NewDownload{{URL: link.URL, Name: link.Name, Connections: s.engine.Settings().Connections}}, ""); err != nil {
+	id, err := s.engine.AddOne(model.NewDownload{URL: link.URL, Name: link.Name, Connections: settings.Connections})
+	if err != nil {
 		return err
+	}
+	if settings.SmallWindow && s.openSmall(BrowserLink{URL: link.URL, Name: link.Name}, id) {
+		return nil
 	}
 	name := link.Name
 	if name == "" {
@@ -93,12 +106,17 @@ func (s *Service) take(links []browser.Link, show func()) error {
 	return nil
 }
 
-// stage keeps links until the page of the window takes them. It may not be there yet.
-func (s *Service) stage(links []browser.Link, show func()) {
-	s.mu.Lock()
-	for _, link := range links {
-		s.links = append(s.links, BrowserLink{URL: link.URL, Name: link.Name})
+// ask shows one link before it is downloaded.
+func (s *Service) ask(link browser.Link, show func()) {
+	if !s.engine.Settings().SmallWindow || !s.openSmall(BrowserLink{URL: link.URL, Name: link.Name}, "") {
+		s.stage([]BrowserLink{{URL: link.URL, Name: link.Name}}, show)
 	}
+}
+
+// stage keeps links until the page of the window takes them. It may not be there yet.
+func (s *Service) stage(links []BrowserLink, show func()) {
+	s.mu.Lock()
+	s.links = append(s.links, links...)
 	s.mu.Unlock()
 	application.Get().Event.Emit("links", nil)
 	go show()

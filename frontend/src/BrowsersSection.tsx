@@ -83,6 +83,16 @@ export function BrowsersSection({ settings, save, run }: SectionProps) {
           onChange={(askBrowserLinks) => save({ askBrowserLinks })}
         />
       </Setting>
+      <Setting
+        title="Small window"
+        note="Shows a download from a browser in a window of its own, from the first question to the finished file."
+      >
+        <Switch
+          label="Small window for downloads from a browser"
+          checked={settings.smallWindow}
+          onChange={(smallWindow) => save({ smallWindow })}
+        />
+      </Setting>
       <p className="settings-none">
         With a link, the extension sends the cookies of its website, so files that need your sign-in work too.
         Cosmic keeps them locked on this computer, shows them only to that website, and deletes them when the

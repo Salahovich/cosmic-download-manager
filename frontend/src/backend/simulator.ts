@@ -19,6 +19,7 @@ import type {
   Part,
   Quality,
   Settings,
+  SmallState,
   Stats,
   ToolsStatus,
 } from './types'
@@ -50,6 +51,7 @@ const DEFAULTS: Settings = {
   startWithSystem: false,
   offerCopiedLinks: true,
   askBrowserLinks: true,
+  smallWindow: true,
   notifyWhenFinished: true,
   notifyWhenFailed: true,
   videoQuality: '1080',
@@ -440,6 +442,35 @@ export class Simulator implements Backend {
     const receive = (event: Event): void => listener((event as CustomEvent<BrowserLink[]>).detail)
     window.addEventListener('links', receive)
     return () => window.removeEventListener('links', receive)
+  }
+
+  onReveal(listener: (id: string) => void): () => void {
+    const receive = (event: Event): void => listener((event as CustomEvent<string>).detail)
+    window.addEventListener('reveal', receive)
+    return () => window.removeEventListener('reveal', receive)
+  }
+
+  /** Open the preview with ?small= and a link to see the small window. */
+  async small(key: string): Promise<SmallState> {
+    const { downloads, settings } = this.state
+    const url = URL.canParse(key) ? key : 'https://archive.org/download/sky/sky-survey-1998.zip'
+    return { link: { url, name: '' }, download: downloads.find((one) => one.url === url), settings }
+  }
+
+  onSmall(key: string, listener: (download: Download) => void): () => void {
+    return this.onState(() => {
+      void this.small(key).then(({ download }) => download && listener(download))
+    })
+  }
+
+  async smallReady(): Promise<void> {}
+
+  addFromSmall(_: string, download: NewDownload): Promise<void> {
+    return this.add([download])
+  }
+
+  async openInCosmic(): Promise<void> {
+    location.search = ''
   }
 
   async browsers(): Promise<Browser[]> {

@@ -178,6 +178,8 @@ type Settings struct {
 	SignIn string `json:"signIn"`
 	// AskBrowserLinks opens the window for each link from a browser. Otherwise files start at once.
 	AskBrowserLinks bool `json:"askBrowserLinks"`
+	// SmallWindow shows a download from a browser in a window of its own instead of the whole app.
+	SmallWindow bool `json:"smallWindow"`
 }
 
 func DefaultSettings(folder string) Settings {
@@ -194,6 +196,7 @@ func DefaultSettings(folder string) Settings {
 		NotifyWhenFailed:   true,
 		VideoQuality:       "1080",
 		AskBrowserLinks:    true,
+		SmallWindow:        true,
 	}
 }
 

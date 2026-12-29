@@ -157,6 +157,8 @@ export interface Settings {
   offerCopiedLinks: boolean
   /** Opens the window for each link from a browser. Otherwise files start at once. */
   askBrowserLinks: boolean
+  /** Shows a download from a browser in a window of its own instead of the whole app. */
+  smallWindow: boolean
   notifyWhenFinished: boolean
   notifyWhenFailed: boolean
   /** Chosen for videos until the person picks another one. */
@@ -244,6 +246,14 @@ export interface BrowserLink {
   name: string
 }
 
+/** What the small window of one download begins with. */
+export interface SmallState {
+  link: BrowserLink
+  /** Undefined until it was added. */
+  download?: Download
+  settings: Settings
+}
+
 /** A browser on this computer. */
 export interface Browser {
   id: string
@@ -301,6 +311,17 @@ export interface Backend {
   updateSettings(changes: Partial<Settings>): Promise<void>
   /** Calls back with links from the browser extension. Returns a function that stops it. */
   onLinks(listener: (links: BrowserLink[]) => void): () => void
+  /** Calls back with a download that the person wants to see. Returns a function that stops it. */
+  onReveal(listener: (id: string) => void): () => void
+  /** For the small window with this key. */
+  small(key: string): Promise<SmallState>
+  /** Calls back with every change of its download. Returns a function that stops it. */
+  onSmall(key: string, listener: (download: Download) => void): () => void
+  /** Its page is there, so it can be shown. */
+  smallReady(key: string): Promise<void>
+  addFromSmall(key: string, download: NewDownload): Promise<void>
+  /** Closes it and goes on in the window of Cosmic, with these links or with its own. */
+  openInCosmic(key: string, links: BrowserLink[]): Promise<void>
   browsers(): Promise<Browser[]>
   /** Calls back when a browser has spoken. Returns a function that stops it. */
   onBrowsers(listener: () => void): () => void

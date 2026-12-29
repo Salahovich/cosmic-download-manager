@@ -114,6 +114,17 @@ export function App() {
     })
   }, [here, receive])
 
+  // Somebody pressed Open in Cosmic in a small window.
+  useEffect(
+    () =>
+      backend.onReveal((id) => {
+        setArrangement((current) => ({ ...PLAIN, sort: current.sort }))
+        setPage('all')
+        setFresh([id])
+      }),
+    [],
+  )
+
   const narrow = state?.settings.narrowSidebar ?? false
   const sidebar = useMemo(
     () => ({ narrow, toggle: () => void run(() => backend.updateSettings({ narrowSidebar: !narrow })) }),
