@@ -14,7 +14,7 @@ doing: the coloured strip is the whole file, and each connection fills its own s
 fastest, red ones the slowest.
 
 Several links at once become a group that opens and closes with a click. Unfinished downloads can also be
-selected and grouped later. The headings of the list close with a click too, and `Ctrl` `B` shrinks the
+selected and grouped later. Websites show their own icon. The headings of the list close with a click too, and `Ctrl` `B` shrinks the
 sidebar to its icons.
 
 ![The same downloads as icons, with their progress around them](docs/icons.png)

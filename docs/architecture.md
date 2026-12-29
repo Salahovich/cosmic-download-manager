@@ -32,6 +32,7 @@ from a command line.
 | `internal/fetch` | Asks servers, splits files, reads streams, runs connections, retries, limits speed | Know about the queue |
 | `internal/video` | Turns a page into streams, picks a quality, joins picture and sound | Know about the queue |
 | `internal/tools` | Installs, updates and runs yt-dlp, Deno and FFmpeg | Know about videos |
+| `internal/icons` | Gets the icons of websites and keeps them on disk | Ask anyone but the site itself |
 | `internal/disk` | Creates, writes, checks and renames files, cleans file names | Know about HTTP |
 | `internal/store` | Reads and writes SQLite | Hold state of its own |
 | `internal/model` | The shapes all of them share, with the JSON of `types.ts` | Do anything |
@@ -259,13 +260,14 @@ Links can contain secret tokens. They are stored for resuming, but never written
 | `add` | `Add([]NewDownload, group) error` | With a name for the group, or none |
 | `group`, `ungroup`, `editGroup` | `Group(ids, name)`, `Ungroup(ids)`, `EditGroup(id, changes)` | See [Groups](#groups) |
 | `pause`, `resume` | `Pause(ids)`, `Resume(ids)` | Resume also retries failed ones |
-| `edit` | `Edit(ids, changes) error` | See [Changing a download](#changing-a-download) |
+| `edit` | `Edit(ids, changes) error` | See [Changing a download](#changing-a-download). The interface edits one at a time |
 | `remove` | `Remove(ids, deleteFiles)` | Waits until the file is closed |
 | `open`, `showInFolder` | `Open(id)`, `ShowInFolder(id)` | Take an id, never a path |
 | `updateSettings` | `UpdateSettings(changes)` | Applies to running downloads |
 | `getStats` | `History(days) History` | The rows of `files` and `hours`. [stats.ts](../frontend/src/backend/stats.ts) sums them up |
 | `clearStats` | `ClearHistory() error` | |
 | `installTools` | `InstallTools()` | Returns at once, the progress comes with the changes |
+| `siteIcon` | `SiteIcon(ctx, link, ask) string` | See website icons below |
 
 The engine reports changes as they happen. `app` collects them and sends at most 4 events a second,
 each with only the downloads that changed and a running number. A small adapter in the interface
@@ -282,10 +284,15 @@ in the app with 10,000 finished files: the list is there about 0.8 seconds after
 
 **Motion.** What enters, moves or leaves the list is animated with `transform` and `opacity` only
 ([useListMotion.ts](../frontend/src/useListMotion.ts)), because the graphics card does those without a new
-layout. Each change moves in its own way: icons fly between the list and the icon view, a group closes like a
-shutter, pages slide to the side, and another view fades in as a whole. Times and curves are shared through
+layout. Each change moves in its own way: icons fly between the list and the icon view, a group or a
+section closes like a shutter and opens the same way in reverse, pages slide to the side, and another view
+fades in as a whole. Times and curves are shared through
 [motion.ts](../frontend/src/motion.ts) and the variables at the top of `styles.css`. Windows can turn
 animations off, and then Cosmic has none.
+
+**Messages** about something that went wrong appear in the same place as "Link copied"
+([Toast.tsx](../frontend/src/Toast.tsx)), also above an open dialog, and go away on their own. Only what is wrong
+with one download stays, on its own line.
 
 **Buttons** for a whole list or a selection never come and go. One with nothing to do is dimmed, and its tooltip
 says why. Whatever removes something asks first ([RemoveDialog.tsx](../frontend/src/RemoveDialog.tsx)).
@@ -293,9 +300,13 @@ says why. Whatever removes something asks first ([RemoveDialog.tsx](../frontend/
 **Opening files** goes straight to `ShellExecuteW`. The usual way with `rundll32` does nothing, and reports
 no error, when a name has characters outside the code page of the computer, such as Arabic or an emoji.
 
-**Website icons** also stay in the interface. The logos of 87 well-known sites are built into the app
-([sites.ts](../frontend/src/sites.ts)), so showing a list never asks the internet for anything. Other
-sites get a tile with their first letter.
+**Website icons.** The logos of 87 well-known sites are built into the app
+([sites.ts](../frontend/src/sites.ts)). For any other site, Cosmic reads the icon that its front page names, or
+`/favicon.ico`, and then tries the main domain, because servers that only hold files often have none. It asks
+only the site itself, never an icon service that would learn what is downloaded. The answer stays in
+`%LOCALAPPDATA%\Cosmic\icons`, an icon for 60 days and "has none" for 7, so showing a list again asks nobody.
+Without an icon, the site gets a tile with its first letter. A link that was only copied, not added, never
+makes Cosmic contact the site. Addresses without a name, such as a router at home, are not asked.
 
 `frontend/src/backend/index.ts` takes the engine in the desktop app and the simulator in a browser.
 
