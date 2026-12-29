@@ -1,0 +1,438 @@
+import {
+  Bell,
+  Download as DownloadIcon,
+  Folder,
+  Gauge,
+  History,
+  Info,
+  type LucideIcon,
+  Palette,
+  SlidersHorizontal,
+} from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import type { Run } from './App'
+import { backend } from './backend'
+import type { AppState, Density, Download, Settings, Theme } from './backend/types'
+import { ConnectionsSelect } from './ConnectionsSelect'
+import { Dialog } from './Dialog'
+import { formatLimit } from './format'
+import { LimitField, SMALLEST, SpeedInput } from './LimitField'
+import { Logo } from './Logo'
+import { SiteIcon } from './SiteIcon'
+import { Titlebar } from './Titlebar'
+
+const MB = 1024 * 1024
+
+export type Section =
+  | 'general'
+  | 'appearance'
+  | 'downloads'
+  | 'speed'
+  | 'files'
+  | 'notifications'
+  | 'history'
+  | 'about'
+
+const SECTIONS: Record<Section, { name: string; icon: LucideIcon }> = {
+  general: { name: 'General', icon: SlidersHorizontal },
+  appearance: { name: 'Appearance', icon: Palette },
+  downloads: { name: 'Downloads', icon: DownloadIcon },
+  speed: { name: 'Speed limits', icon: Gauge },
+  files: { name: 'Files', icon: Folder },
+  notifications: { name: 'Notifications', icon: Bell },
+  history: { name: 'History', icon: History },
+  about: { name: 'About', icon: Info },
+}
+
+interface PageProps {
+  state: AppState
+  section: Section
+  onSection: (section: Section) => void
+  problem: ReactNode
+  run: Run
+}
+
+interface SectionProps {
+  settings: Settings
+  downloads: Download[]
+  save: (changes: Partial<Settings>) => void
+  run: Run
+}
+
+export function SettingsPage({ state, section, onSection, problem, run }: PageProps) {
+  const props: SectionProps = {
+    settings: state.settings,
+    downloads: state.downloads,
+    save: (changes) => void run(() => backend.updateSettings(changes)),
+    run,
+  }
+  const Content = CONTENT[section]
+  return (
+    <>
+      <Titlebar title="Settings" />
+      <div className="settings">
+        <nav className="settings-nav" aria-label="Settings">
+          {(Object.keys(SECTIONS) as Section[]).map((key) => {
+            const { name, icon: Icon } = SECTIONS[key]
+            return (
+              <button
+                key={key}
+                className="view"
+                aria-current={key === section || undefined}
+                onClick={() => onSection(key)}
+              >
+                <Icon size={16} aria-hidden />
+                <span>{name}</span>
+              </button>
+            )
+          })}
+        </nav>
+        <div className="settings-content">
+          <div className="settings-column">
+            <h2>{SECTIONS[section].name}</h2>
+            {problem}
+            <Content {...props} />
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+const CONTENT: Record<Section, (props: SectionProps) => ReactNode> = {
+  general: GeneralSection,
+  appearance: AppearanceSection,
+  downloads: DownloadsSection,
+  speed: SpeedSection,
+  files: FilesSection,
+  notifications: NotificationsSection,
+  history: HistorySection,
+  about: AboutSection,
+}
+
+function Setting({ title, note, children }: { title: string; note?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="setting">
+      <div>
+        <h3>{title}</h3>
+        {note && <p>{note}</p>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function Switch(props: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <input
+      type="checkbox"
+      role="switch"
+      className="switch"
+      aria-label={props.label}
+      checked={props.checked}
+      onChange={(event) => props.onChange(event.target.checked)}
+    />
+  )
+}
+
+function Segments<Key extends string>(props: {
+  label: string
+  options: Record<Key, string>
+  value: Key
+  onChange: (value: Key) => void
+}) {
+  return (
+    <div className="segments" role="radiogroup" aria-label={props.label}>
+      {(Object.keys(props.options) as Key[]).map((key) => (
+        <label key={key}>
+          <input
+            type="radio"
+            name={props.label}
+            checked={props.value === key}
+            onChange={() => props.onChange(key)}
+          />
+          {props.options[key]}
+        </label>
+      ))}
+    </div>
+  )
+}
+
+function GeneralSection({ settings, save }: SectionProps) {
+  return (
+    <>
+      <Setting title="Start with Windows" note="Cosmic opens quietly in the tray and continues your downloads.">
+        <Switch
+          label="Start with Windows"
+          checked={settings.startWithSystem}
+          onChange={(startWithSystem) => save({ startWithSystem })}
+        />
+      </Setting>
+      <Setting title="Offer copied links" note="Copy a link, come back here, and add it with one click.">
+        <Switch
+          label="Offer copied links"
+          checked={settings.offerCopiedLinks}
+          onChange={(offerCopiedLinks) => save({ offerCopiedLinks })}
+        />
+      </Setting>
+    </>
+  )
+}
+
+const THEMES: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' }
+const DENSITIES: Record<Density, string> = { comfortable: 'Comfortable', compact: 'Compact' }
+
+function AppearanceSection({ settings, save }: SectionProps) {
+  return (
+    <>
+      <Setting title="Theme" note="System follows the colours of Windows.">
+        <Segments label="Theme" options={THEMES} value={settings.theme} onChange={(theme) => save({ theme })} />
+      </Setting>
+      <Setting title="List" note="Compact fits more downloads on the screen.">
+        <Segments
+          label="List"
+          options={DENSITIES}
+          value={settings.density}
+          onChange={(density) => save({ density })}
+        />
+      </Setting>
+    </>
+  )
+}
+
+function DownloadsSection({ settings, save }: SectionProps) {
+  return (
+    <>
+      <Setting title="Downloads at the same time" note="The rest wait their turn.">
+        <select
+          aria-label="Downloads at the same time"
+          value={settings.simultaneous}
+          onChange={(event) => save({ simultaneous: Number(event.target.value) })}
+        >
+          {[1, 2, 3, 4, 5, 6, 8, 10].map((count) => (
+            <option key={count}>{count}</option>
+          ))}
+        </select>
+      </Setting>
+      <Setting title="Connections for each file" note="Automatic picks a number that suits the size and the server.">
+        <ConnectionsSelect value={settings.connections} onChange={(connections) => save({ connections })} />
+      </Setting>
+      <Setting title="Before a download fails" note="Tries in a row that bring nothing. Each one waits a little longer.">
+        <select
+          aria-label="Tries before a download fails"
+          value={settings.tries}
+          onChange={(event) => save({ tries: Number(event.target.value) })}
+        >
+          {[1, 3, 5, 10, 20].map((count) => (
+            <option key={count} value={count}>
+              {count === 1 ? '1 try' : `${count} tries`}
+            </option>
+          ))}
+        </select>
+      </Setting>
+    </>
+  )
+}
+
+function SpeedSection({ settings, downloads, save, run }: SectionProps) {
+  const [text, setText] = useState(String(settings.speedLimit ? settings.speedLimit / MB : 5))
+  const limited = settings.speedLimit > 0
+  const own = downloads.filter((download) => download.speedLimit !== null && download.status !== 'finished')
+  const bytes = (amount: string): number => Math.round((Number(amount) || 5) * MB)
+
+  return (
+    <>
+      <Setting title="Global limit" note="Shared by all downloads that have no limit of their own.">
+        <div className="limit">
+          {limited && (
+            <SpeedInput
+              label="Global speed limit"
+              text={text}
+              onText={(next) => {
+                setText(next)
+                if (Number(next) >= SMALLEST) save({ speedLimit: bytes(next) })
+              }}
+            />
+          )}
+          <Switch
+            label="Global limit"
+            checked={limited}
+            onChange={(checked) => save({ speedLimit: checked ? bytes(text) : 0 })}
+          />
+        </div>
+      </Setting>
+      <div className="settings-group">
+        <h3>Limits for single downloads</h3>
+        <p className="note">
+          A download&apos;s own limit replaces the global one, even when it is higher. Set it when you add the
+          download, or later with Edit.
+        </p>
+        {own.length > 0 ? (
+          <ul className="own-limits">
+            {own.map((download) => (
+              <li key={download.id}>
+                <SiteIcon url={download.url} size={18} />
+                <span className="own-limit-name" title={download.name}>
+                  {download.name}
+                </span>
+                <LimitField
+                  value={download.speedLimit}
+                  globalLimit={settings.speedLimit}
+                  onChange={(speedLimit) => run(() => backend.edit([download.id], { speedLimit }))}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="settings-none">
+            Every download follows the global limit{limited ? ` of ${formatLimit(settings.speedLimit)}` : ''}.
+          </p>
+        )}
+      </div>
+    </>
+  )
+}
+
+function FilesSection({ settings, save, run }: SectionProps) {
+  return (
+    <>
+      <Setting title="Save to" note={<span className="path">{settings.folder}</span>}>
+        <button
+          className="button"
+          onClick={() =>
+            run(async () => {
+              const folder = await backend.pickFolder(settings.folder)
+              if (folder) await backend.updateSettings({ folder })
+            })
+          }
+        >
+          Change
+        </button>
+      </Setting>
+      <Setting title="Sort into folders by type" note="Videos go to a Video folder, music to a Music folder, and so on.">
+        <Switch
+          label="Sort into folders by type"
+          checked={settings.sortByKind}
+          onChange={(sortByKind) => save({ sortByKind })}
+        />
+      </Setting>
+    </>
+  )
+}
+
+function NotificationsSection({ settings, save }: SectionProps) {
+  return (
+    <>
+      <Setting title="When a download finishes">
+        <Switch
+          label="Notify when a download finishes"
+          checked={settings.notifyWhenFinished}
+          onChange={(notifyWhenFinished) => save({ notifyWhenFinished })}
+        />
+      </Setting>
+      <Setting title="When a download fails">
+        <Switch
+          label="Notify when a download fails"
+          checked={settings.notifyWhenFailed}
+          onChange={(notifyWhenFailed) => save({ notifyWhenFailed })}
+        />
+      </Setting>
+    </>
+  )
+}
+
+function HistorySection({ downloads, run }: SectionProps) {
+  const [asking, setAsking] = useState(false)
+  const [cleared, setCleared] = useState(false)
+  const finished = downloads.filter((download) => download.status === 'finished')
+  return (
+    <>
+      <Setting
+        title="Finished downloads"
+        note={
+          finished.length
+            ? 'Clears them from the list. Your files and the statistics stay.'
+            : 'There are none in the list.'
+        }
+      >
+        <button
+          className="button"
+          disabled={finished.length === 0}
+          onClick={() => run(() => backend.remove(finished.map(({ id }) => id), { deleteFiles: false }))}
+        >
+          Clear list
+        </button>
+      </Setting>
+      <Setting
+        title="Statistics"
+        note={cleared ? 'Cleared. Counting starts again with your next download.' : 'Kept only on this computer.'}
+      >
+        <button className="button" disabled={cleared} onClick={() => setAsking(true)}>
+          Clear statistics
+        </button>
+      </Setting>
+      {asking && (
+        <Dialog title="Clear statistics?" onClose={() => setAsking(false)}>
+          <p className="dialog-text">
+            All speeds, records and totals are deleted. This cannot be undone. Your files and downloads stay.
+          </p>
+          <div className="dialog-actions">
+            <button className="button" autoFocus onClick={() => setAsking(false)}>
+              Keep
+            </button>
+            <button
+              className="button button-danger"
+              onClick={async () => {
+                setAsking(false)
+                setCleared(await run(() => backend.clearStats()))
+              }}
+            >
+              Clear statistics
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+const SHORTCUTS: [keys: string, does: string][] = [
+  ['Ctrl V', 'Add the links you copied'],
+  ['Ctrl F', 'Search downloads'],
+  ['Ctrl A', 'Select all downloads in the list'],
+  ['Ctrl click', 'Select one more download'],
+  ['Shift click', 'Select everything up to here'],
+  ['Delete', 'Remove the selected downloads'],
+  ['Esc', 'Clear the selection'],
+]
+
+function AboutSection() {
+  return (
+    <>
+      <div className="about">
+        <Logo size={40} />
+        <div>
+          <h3>Cosmic {__APP_VERSION__}</h3>
+          <p className="note">
+            Website logos are trademarks of their owners. They show where a file came from, nothing more.
+          </p>
+        </div>
+      </div>
+      <div className="settings-group">
+        <h3>Keyboard</h3>
+        <dl className="shortcuts">
+          {SHORTCUTS.map(([keys, does]) => (
+            <div key={keys}>
+              <dt>
+                {keys.split(' ').map((key) => (
+                  <kbd key={key}>{key}</kbd>
+                ))}
+              </dt>
+              <dd>{does}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </>
+  )
+}
