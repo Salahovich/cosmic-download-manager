@@ -360,6 +360,29 @@ func TestAnotherVideoInTheSameFolderStartsAgain(t *testing.T) {
 	a.right(t, s.picture, s.sound)
 }
 
+// YouTube does not offer the same formats every time.
+func TestStaysWithTheFormatsItBegan(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	folder := t.TempDir()
+	first := s.start(t, folder, Best)
+	first.right(t, s.picture, s.sound)
+	s.change = func(page map[string]any) {
+		page["formats"] = append(page["formats"].([]any), map[string]any{
+			"format_id": "better", "url": s.URL + "/better", "protocol": "https", "height": 2160, "vcodec": "avc1", "acodec": "none",
+		})
+	}
+	s.sent.Store(0)
+	s.speed = 1 << 30
+	s.start(t, folder, Best).right(t, s.picture, s.sound)
+	if s.sent.Load() != 0 {
+		t.Errorf("downloaded %d bytes again", s.sent.Load())
+	}
+	if picture, _ := (record{}).keep(&page{Formats: []format{{ID: "a", URL: "x", Protocol: "https"}}}, Best); picture == nil {
+		t.Error("chose nothing without an earlier run")
+	}
+}
+
 func TestNeverSendsTheVideo(t *testing.T) {
 	t.Parallel()
 	s := newSite(t)

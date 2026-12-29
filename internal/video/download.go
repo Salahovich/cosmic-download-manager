@@ -97,6 +97,7 @@ type saved struct {
 type record struct {
 	// Link is there because every video of a site has formats with the same names.
 	Link    string           `json:"link"`
+	Quality string           `json:"quality"`
 	Streams map[string]saved `json:"streams"`
 }
 
@@ -133,7 +134,8 @@ func (d *Download) Run(ctx context.Context) (string, error) {
 }
 
 func (d *Download) run(ctx context.Context, page *page) (string, error) {
-	picture, sound := page.choose(d.options.Quality)
+	before := d.before()
+	picture, sound := before.keep(page, d.options.Quality)
 	extension := extensionFor(picture, sound)
 	d.options.Named(page.name(), extension)
 
@@ -147,7 +149,12 @@ func (d *Download) run(ctx context.Context, page *page) (string, error) {
 	if len(streams) == 0 {
 		return "", failure("Cosmic found no video at this link on %s.", "Open the video itself, then copy its link.", siteOf(d.options.Link))
 	}
-	d.restore(streams)
+	for _, s := range streams {
+		s.saved = saved{Format: s.format.ID}
+		if known := before.Streams[s.name]; known.Format == s.format.ID {
+			s.saved = known
+		}
+	}
 	defer func() {
 		if err := d.Save(); err != nil {
 			log.Println("could not save the progress of a video:", err)
@@ -414,25 +421,50 @@ func (d *Download) closeFiles() {
 	}
 }
 
-// restore finds what an earlier run left behind for the same formats.
-func (d *Download) restore(streams []*stream) {
-	var record record
+// before reads what an earlier run noted about this video.
+func (d *Download) before() record {
+	var found record
 	text, err := os.ReadFile(filepath.Join(d.options.Folder, recordFile))
 	if err == nil {
-		err = json.Unmarshal(text, &record)
+		err = json.Unmarshal(text, &found)
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Println("could not read the progress of a video:", err)
 	}
-	for _, s := range streams {
-		if before, ok := record.Streams[s.name]; ok && record.Link == d.options.Link && before.Format == s.format.ID {
-			if _, err := os.Stat(filepath.Join(d.options.Folder, s.name)); err == nil {
-				s.saved = before
-				continue
-			}
-		}
-		s.saved = saved{Format: s.format.ID}
+	if err != nil || found.Link != d.options.Link || found.Quality != d.options.Quality {
+		return record{}
 	}
+	for name := range found.Streams {
+		if _, err := os.Stat(filepath.Join(d.options.Folder, name)); err != nil {
+			delete(found.Streams, name)
+		}
+	}
+	return found
+}
+
+// keep chooses like page.choose, but stays with the formats that an earlier run
+// began. YouTube does not offer the same ones every time.
+func (r record) keep(p *page, quality string) (picture, sound *format) {
+	picture, sound = p.choose(quality)
+	begun := func(name string) *format {
+		if known := r.Streams[name]; known.Bytes > 0 {
+			return p.last(func(f *format) bool { return f.ID == known.Format })
+		}
+		return nil
+	}
+	if f := begun(pictureFile); f != nil && picture != nil {
+		picture = f
+		if f.hasAudio() {
+			return picture, nil
+		}
+		if sound == nil {
+			sound = p.sound()
+		}
+	}
+	if f := begun(soundFile); f != nil && sound != nil {
+		sound = f
+	}
+	return picture, sound
 }
 
 // Save notes how far each stream is and then flushes the files, in this order,
@@ -441,7 +473,7 @@ func (d *Download) Save() error {
 	d.saving.Lock()
 	defer d.saving.Unlock()
 	d.mu.Lock()
-	record := record{Link: d.options.Link, Streams: map[string]saved{}}
+	record := record{Link: d.options.Link, Quality: d.options.Quality, Streams: map[string]saved{}}
 	files := []*os.File{}
 	for _, s := range d.streams {
 		s.note()
