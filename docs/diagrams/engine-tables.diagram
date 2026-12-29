@@ -22,11 +22,16 @@ table downloads @0 accent
   added_at integer
   finished_at integer
   quality text "empty for a file"
+  group_id FK text "empty without one"
 table parts @1
   download_id PK FK integer
   start PK integer
   length integer
   received integer "safe on disk"
+table groups @1
+  id PK text
+  name text
+  collapsed integer
 table hosts @2
   host PK text
   connections integer "worked best"
@@ -48,3 +53,4 @@ table hours @2
   seconds real
   peak_speed real
 downloads 1--* parts "split into"
+groups 1--* downloads "keeps together"

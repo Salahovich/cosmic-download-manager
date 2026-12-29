@@ -166,6 +166,13 @@ at once, without a new connection.
 With `sortByKind`, `Add` puts a file in a folder for its type, such as `Downloads/Video`. Files that
 are already in the list stay where they are.
 
+### Groups
+
+A group is a name, and whether it is open in the list. Each download belongs to one at most (`group_id`).
+Several links that are added together become one group. Only unfinished downloads can be put in a group
+later, but a download that finishes stays in its group. When everything in a group
+is finished, the group ends and its files join the other finished ones.
+
 ## Video sites
 
 ![From a link to one file: reading the page, downloading, joining](diagrams/engine-video.svg)
@@ -223,7 +230,7 @@ refused the connection of the development computer, and Reddit wants a sign-in.
 SQLite in the settings folder of the user, through `modernc.org/sqlite`, which needs no C compiler.
 WAL mode, one writer.
 
-![Tables downloads, parts, hosts, settings, files and hours](diagrams/engine-tables.svg)
+![Tables downloads, parts, groups, hosts, settings, files and hours](diagrams/engine-tables.svg)
 
 `files` and `hours` hold the statistics. They have no link to `downloads` on purpose, so removing a
 download from the list does not change the past. `Clear statistics` empties both.
@@ -247,9 +254,10 @@ Links can contain secret tokens. They are stored for resuming, but never written
 | Interface | Go service | Note |
 | --- | --- | --- |
 | `getState` | `State() AppState` | Once, when the window opens |
-| `onState` | event `changes` | See below |
+| `onState` | event `changes`, `Sync() int64` | See below |
 | `inspect` | `Inspect(ctx, url) (LinkInfo, error)` | Stops after 15 seconds, or 90 for a video page |
-| `add` | `Add([]NewDownload) error` | |
+| `add` | `Add([]NewDownload, group) error` | With a name for the group, or none |
+| `group`, `ungroup`, `editGroup` | `Group(ids, name)`, `Ungroup(ids)`, `EditGroup(id, changes)` | See [Groups](#groups) |
 | `pause`, `resume` | `Pause(ids)`, `Resume(ids)` | Resume also retries failed ones |
 | `edit` | `Edit(ids, changes) error` | See [Changing a download](#changing-a-download) |
 | `remove` | `Remove(ids, deleteFiles)` | Waits until the file is closed |
@@ -263,9 +271,21 @@ The engine reports changes as they happen. `app` collects them and sends at most
 each with only the downloads that changed and a running number. A small adapter in the interface
 ([changes.ts](../frontend/src/backend/changes.ts)) merges them into the state it already has. If a
 number is missing, it asks for the whole state. While the window is hidden, nothing is sent, and when
-it opens it asks once.
+it opens it asks once. After each call the interface asks `Sync` for the last number and waits until it has
+that change, so it never reads a long list again just to be sure.
 
 Selecting, sorting and filtering happen in the interface alone. The engine only gets the ids.
+
+**Long lists.** The interface holds the facts of all downloads, but draws only one page of 100 lines
+([lines.ts](../frontend/src/lines.ts)), and a line is drawn again only when its download changes. Measured
+in the app with 10,000 finished files: the list is there about 0.8 seconds after the start.
+
+**Motion.** What enters, moves or leaves the list is animated with `transform` and `opacity` only
+([useListMotion.ts](../frontend/src/useListMotion.ts)), because the graphics card does those without a new
+layout. Windows can turn animations off, and then Cosmic has none.
+
+**Opening files** goes straight to `ShellExecuteW`. The usual way with `rundll32` does nothing, and reports
+no error, when a name has characters outside the code page of the computer, such as Arabic or an emoji.
 
 **Website icons** also stay in the interface. The logos of 87 well-known sites are built into the app
 ([sites.ts](../frontend/src/sites.ts)), so showing a list never asks the internet for anything. Other

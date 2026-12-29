@@ -9,9 +9,14 @@ TikTok and many other sites. [docs/architecture.md](docs/architecture.md) explai
 
 ![Cosmic with several downloads, one opened to show its connections](docs/cosmic.png)
 
-Paste a link anywhere in the window, or press New download. Click a download to see what each
-connection is doing: the coloured bar is the whole file, and each connection fills its own stretch.
-The fastest connection is blue and the slowest is red.
+Paste a link anywhere in the window, or press New download. The bar of a download is blue while it runs
+as fast as it can and turns red when it falls behind. Click a download to see what each connection is
+doing: the coloured strip is the whole file, and each connection fills its own stretch.
+
+Several links at once become a group that opens and closes with a click. Unfinished downloads can also be
+selected and grouped later.
+
+![The same downloads as icons, with their progress around them](docs/icons.png)
 
 ![A playlist, with other options for one of its videos](docs/new-download.png)
 
@@ -38,6 +43,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | `wails3 dev` | Runs the app and reloads on changes |
 | `wails3 build` | Builds `bin/cosmic-download-manager.exe` |
 | `npm run dev` in `frontend` | Runs only the interface, in a browser, with sample downloads |
+| `go run ./cmd/testfiles` | Serves files from this computer to try Cosmic with, see below |
 | `go test ./internal/...` | Tests the engine |
 | `npm test` in `frontend` | Tests the interface |
 | `npm run site-icons` in `frontend` | Rebuilds the website icons after a change in `scripts/site-icons.mjs` |
@@ -47,10 +53,20 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | --- | --- |
 | `main.go` | Window and tray icon |
 | `internal` | Download engine |
+| `cmd/testfiles` | Server with test files |
 | `frontend/src` | Interface |
 | `frontend/src/backend` | Connection to the engine, and the simulator |
 | `docs` | Architecture and its diagrams |
 | `build` | Icons, app details and build steps |
+
+### Test files
+
+`go run ./cmd/testfiles` opens a page with ten links. The files are made on this computer and never use the
+internet, but they behave like real downloads: their speed goes up and down, one is 1 GB, one does not tell
+its size, one loses its connection again and again, and one is refused. Choose Copy all links and paste them
+in Cosmic. `-speed 50` makes them faster.
+
+For a very long list, open the interface in a browser with `?downloads=5000` at the end of the address.
 
 Glyphs on file icons come from [Lucide](https://lucide.dev). Website and program logos come from [Simple Icons](https://simpleicons.org) and
 [SVG Logos](https://github.com/gilbarbara/logos) and are trademarks of their owners.
