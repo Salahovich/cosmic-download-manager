@@ -1,0 +1,594 @@
+// Package engine owns the list, the queue, the settings and the state of every
+// download. It knows nothing about the window.
+package engine
+
+import (
+	"cmp"
+	"encoding/json"
+	"errors"
+	"log"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Salahovich/cosmic-download-manager/internal/disk"
+	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
+	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	"github.com/Salahovich/cosmic-download-manager/internal/store"
+)
+
+const (
+	reportEvery = 250 * time.Millisecond
+	// Asking about more links at once would look like an attack to a server.
+	inspections = 8
+)
+
+// saveEvery is how much progress a crash can cost. Only tests change it.
+var saveEvery = 5 * time.Second
+
+// State is everything the interface shows. Number is that of the last Change in it.
+type State struct {
+	Number    int64            `json:"number"`
+	Downloads []model.Download `json:"downloads"`
+	Settings  model.Settings   `json:"settings"`
+}
+
+// Change holds only what is new since the change with the number before.
+type Change struct {
+	Number    int64            `json:"number"`
+	Downloads []model.Download `json:"downloads"`
+	Removed   []string         `json:"removed"`
+	Settings  *model.Settings  `json:"settings,omitempty"`
+}
+
+// Events are called one after another, never at the same time.
+type Events struct {
+	Changed func(Change)
+	// Ended is called when a download finished or failed.
+	Ended func(model.Download)
+}
+
+type Engine struct {
+	client *fetch.Client
+	store  *store.Store
+	events Events
+	asking chan struct{}
+	wake   chan struct{}
+	quit   chan struct{}
+	ended  chan struct{}
+
+	// saving keeps writes to the database in the same order as the changes.
+	saving sync.Mutex
+
+	// running counts jobs until their very last step, longer than jobs does.
+	running sync.WaitGroup
+
+	mu       sync.Mutex
+	list     []*model.Download
+	jobs     map[string]*job
+	settings model.Settings
+	// global is the limit shared by all downloads without their own.
+	global  *fetch.Limiter
+	closing bool
+
+	number          int64
+	changed         map[string]bool
+	removed         []string
+	settingsChanged bool
+	justEnded       []model.Download
+
+	meter meter
+}
+
+// Open loads the list and continues what was running when Cosmic closed.
+func Open(database, downloadsFolder string, events Events) (*Engine, error) {
+	if err := os.MkdirAll(filepath.Dir(database), 0o755); err != nil {
+		return nil, err
+	}
+	db, err := store.Open(database)
+	if err != nil {
+		return nil, err
+	}
+	e := &Engine{
+		client: fetch.NewClient(), store: db, events: events,
+		asking: make(chan struct{}, inspections), wake: make(chan struct{}, 1), quit: make(chan struct{}), ended: make(chan struct{}),
+		jobs: map[string]*job{}, changed: map[string]bool{},
+		settings: model.DefaultSettings(downloadsFolder),
+	}
+	e.list, err = db.Downloads()
+	if err = errors.Join(err, db.Settings(&e.settings)); err != nil {
+		db.Close()
+		return nil, err
+	}
+	e.global = fetch.NewLimiter(e.settings.SpeedLimit)
+	for _, d := range e.list {
+		if d.Status == model.Active {
+			d.Status = model.Queued
+		}
+	}
+	go e.loop()
+	e.mu.Lock()
+	e.schedule()
+	e.mu.Unlock()
+	return e, nil
+}
+
+// Close stops all downloads and keeps what they received.
+func (e *Engine) Close() error {
+	e.mu.Lock()
+	if e.closing {
+		e.mu.Unlock()
+		return nil
+	}
+	e.closing = true
+	for _, j := range e.jobs {
+		j.cancel(errStopped)
+	}
+	e.mu.Unlock()
+	e.running.Wait()
+	close(e.quit)
+	<-e.ended
+	e.saveHour()
+	return e.store.Close()
+}
+
+// loop measures, saves the statistics, and reports what changed.
+func (e *Engine) loop() {
+	defer close(e.ended)
+	ticker := time.NewTicker(reportEvery)
+	defer ticker.Stop()
+	ticking, saved := true, time.Now()
+	for {
+		select {
+		case <-e.quit:
+			return
+		case <-e.wake:
+		case now := <-ticker.C:
+			e.mu.Lock()
+			e.measure(now)
+			e.mu.Unlock()
+			if now.Sub(saved) >= saveEvery {
+				saved = now
+				e.saveHour()
+			}
+		}
+		e.report()
+
+		// Nothing runs most of the time, and then nothing should wake the computer.
+		e.mu.Lock()
+		busy := len(e.jobs) > 0
+		e.mu.Unlock()
+		if busy && !ticking {
+			ticker.Reset(reportEvery)
+		} else if !busy && ticking {
+			ticker.Stop()
+			e.saveHour()
+		}
+		ticking = busy
+	}
+}
+
+func (e *Engine) report() {
+	e.mu.Lock()
+	ended := e.justEnded
+	e.justEnded = nil
+	var change *Change
+	if len(e.changed) > 0 || len(e.removed) > 0 || e.settingsChanged {
+		e.number++
+		change = &Change{Number: e.number, Downloads: []model.Download{}, Removed: append([]string{}, e.removed...)}
+		for _, d := range e.list {
+			if e.changed[d.ID] {
+				change.Downloads = append(change.Downloads, *d)
+			}
+		}
+		if e.settingsChanged {
+			change.Settings = new(e.settings)
+		}
+		clear(e.changed)
+		e.removed, e.settingsChanged = nil, false
+	}
+	e.mu.Unlock()
+	if change != nil && e.events.Changed != nil {
+		e.events.Changed(*change)
+	}
+	for _, d := range ended {
+		if e.events.Ended != nil {
+			e.events.Ended(d)
+		}
+	}
+}
+
+// touch marks a download as changed and has it reported soon. Call it with the lock.
+func (e *Engine) touch(d *model.Download) {
+	e.changed[d.ID] = true
+	e.nudge()
+}
+
+func (e *Engine) nudge() {
+	select {
+	case e.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (e *Engine) find(id string) *model.Download {
+	for _, d := range e.list {
+		if d.ID == id {
+			return d
+		}
+	}
+	return nil
+}
+
+// pick returns the downloads with these ids that still exist. Call it with the lock.
+func (e *Engine) pick(ids []string) []*model.Download {
+	wanted := map[string]bool{}
+	for _, id := range ids {
+		wanted[id] = true
+	}
+	found := []*model.Download{}
+	for _, d := range e.list {
+		if wanted[d.ID] {
+			found = append(found, d)
+		}
+	}
+	return found
+}
+
+// save writes downloads as they are now. Progress that may not be on the disk
+// yet stays out, so after a crash the database never promises too much.
+func (e *Engine) save(ids ...string) error {
+	e.saving.Lock()
+	defer e.saving.Unlock()
+	e.mu.Lock()
+	copies := []model.Download{}
+	for _, d := range e.pick(ids) {
+		c := *d
+		if j := e.jobs[d.ID]; j != nil {
+			c.Received, c.Parts = j.safe.Received, j.safe.Parts
+		}
+		copies = append(copies, c)
+	}
+	e.mu.Unlock()
+	return e.store.Save(copies...)
+}
+
+func (e *Engine) State() State {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	state := State{Number: e.number, Downloads: make([]model.Download, 0, len(e.list)), Settings: e.settings}
+	for _, d := range e.list {
+		state.Downloads = append(state.Downloads, *d)
+	}
+	return state
+}
+
+func (e *Engine) Add(entries []model.NewDownload) error {
+	e.mu.Lock()
+	settings := e.settings
+	e.mu.Unlock()
+	now := time.Now().UnixMilli()
+	added := []*model.Download{}
+	for index, entry := range entries {
+		if err := checkLink(entry.URL); err != nil {
+			return err
+		}
+		name := disk.CleanName(cmp.Or(strings.TrimSpace(entry.Name), model.NameFromLink(entry.URL)))
+		d := &model.Download{
+			URL: entry.URL, Name: name, Kind: model.KindOf(name), Folder: cmp.Or(entry.Folder, settings.Folder),
+			Status: model.Queued, Parts: []model.Part{}, Connections: clampConnections(entry.Connections),
+			SpeedLimit: entry.SpeedLimit, Resumable: true, AddedAt: now + int64(index),
+		}
+		if settings.SortByKind {
+			d.Folder = filepath.Join(d.Folder, d.Kind.Folder())
+		}
+		added = append(added, d)
+	}
+	if err := e.store.Add(added); err != nil {
+		return err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.list = append(e.list, added...)
+	for _, d := range added {
+		e.touch(d)
+	}
+	e.schedule()
+	return nil
+}
+
+func checkLink(link string) error {
+	parsed, err := url.Parse(link)
+	if err != nil || parsed.Host == "" || parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return errors.New("Cosmic can only download links that start with http:// or https://.")
+	}
+	return nil
+}
+
+func clampConnections(count int) int { return min(max(count, 0), fetch.MaxConnections) }
+
+func (e *Engine) Pause(ids []string) error {
+	e.mu.Lock()
+	changed := []string{}
+	for _, d := range e.pick(ids) {
+		if d.Status != model.Active && d.Status != model.Queued {
+			continue
+		}
+		e.stop(d, model.Paused)
+		changed = append(changed, d.ID)
+	}
+	e.schedule()
+	e.mu.Unlock()
+	return e.save(changed...)
+}
+
+// Resume continues paused downloads and tries failed ones again.
+func (e *Engine) Resume(ids []string) error {
+	e.mu.Lock()
+	changed := []string{}
+	for _, d := range e.pick(ids) {
+		if d.Status != model.Paused && d.Status != model.Failed {
+			continue
+		}
+		d.Status, d.Failure = model.Queued, nil
+		e.touch(d)
+		changed = append(changed, d.ID)
+	}
+	e.schedule()
+	e.mu.Unlock()
+	return e.save(changed...)
+}
+
+// Remove takes downloads off the list. Unfinished files always go, finished
+// ones only when asked.
+func (e *Engine) Remove(ids []string, deleteFiles bool) error {
+	e.mu.Lock()
+	picked := e.pick(ids)
+	finished := []model.Download{}
+	for _, d := range picked {
+		if d.Status == model.Finished {
+			finished = append(finished, *d)
+		}
+	}
+	e.mu.Unlock()
+
+	kept := map[string]bool{}
+	var problem error
+	for _, d := range finished {
+		if !deleteFiles {
+			break
+		}
+		if err := os.Remove(d.Path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			kept[d.ID] = true
+			problem = errors.New("Could not delete " + d.Name + ". It may be open in another program.")
+		}
+	}
+
+	e.mu.Lock()
+	gone := map[string]bool{}
+	jobs, leftovers := []*job{}, []string{}
+	for _, d := range picked {
+		if kept[d.ID] || e.find(d.ID) == nil {
+			continue
+		}
+		gone[d.ID] = true
+		e.removed = append(e.removed, d.ID)
+		if j := e.jobs[d.ID]; j != nil {
+			j.cancel(errStopped)
+			jobs = append(jobs, j)
+		} else if d.Status != model.Finished {
+			leftovers = append(leftovers, d.Path)
+		}
+	}
+	e.list = slices.DeleteFunc(e.list, func(d *model.Download) bool { return gone[d.ID] })
+	e.nudge()
+	e.schedule()
+	e.mu.Unlock()
+
+	removed := []string{}
+	for id := range gone {
+		removed = append(removed, id)
+	}
+	err := e.store.Remove(removed)
+	for _, j := range jobs {
+		<-j.done
+	}
+	for _, path := range leftovers {
+		removeUnfinished(path)
+	}
+	return errors.Join(problem, err)
+}
+
+// removeUnfinished checks the ending, so that a mix-up can never cost a finished file.
+func removeUnfinished(path string) {
+	if !strings.HasSuffix(path, disk.Suffix) {
+		return
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Println("could not remove an unfinished file:", err)
+	}
+}
+
+// Changes is what can be edited after a download was added. Nil leaves it as it is.
+type Changes struct {
+	Name        *string  `json:"name"`
+	Folder      *string  `json:"folder"`
+	URL         *string  `json:"url"`
+	Connections *int     `json:"connections"`
+	SpeedLimit  OwnLimit `json:"speedLimit"`
+}
+
+// OwnLimit tells apart "not mentioned" and null, which means the global limit.
+type OwnLimit struct {
+	Set   bool
+	Value *int64
+}
+
+func (o *OwnLimit) UnmarshalJSON(text []byte) error {
+	o.Set = true
+	return json.Unmarshal(text, &o.Value)
+}
+
+func (e *Engine) Edit(ids []string, changes Changes) error {
+	if changes.URL != nil {
+		if err := checkLink(*changes.URL); err != nil {
+			return err
+		}
+	}
+	e.mu.Lock()
+	finished := []model.Download{}
+	for _, d := range e.pick(ids) {
+		if d.Status == model.Finished {
+			finished = append(finished, *d)
+			continue
+		}
+		if changes.Name != nil {
+			d.Name = disk.CleanName(*changes.Name)
+			d.Kind = model.KindOf(d.Name)
+		}
+		if changes.Folder != nil {
+			d.Folder = *changes.Folder
+		}
+		j := e.jobs[d.ID]
+		if changes.Connections != nil {
+			d.Connections = clampConnections(*changes.Connections)
+			if j != nil && j.transfer != nil {
+				j.transfer.SetConnections(e.connections(d))
+			}
+		}
+		if changes.SpeedLimit.Set {
+			d.SpeedLimit = changes.SpeedLimit.Value
+			if j != nil && j.transfer != nil {
+				j.transfer.SetLimiter(e.limiter(d))
+			}
+		}
+		if changes.URL != nil && *changes.URL != d.URL {
+			e.relink(d, *changes.URL)
+		}
+		e.touch(d)
+	}
+	e.schedule()
+	e.mu.Unlock()
+
+	var problem error
+	for _, d := range finished {
+		if err := e.moveFinished(d, changes); err != nil {
+			problem = errors.Join(problem, err)
+		}
+	}
+	return errors.Join(problem, e.save(ids...))
+}
+
+// relink gives a download a new link and continues, if the server can prove
+// that it is the same file. Call it with the lock.
+func (e *Engine) relink(d *model.Download, link string) {
+	d.URL = link
+	if d.ETag == "" && d.LastModified == "" {
+		d.Received, d.Parts, d.Resumable = 0, []model.Part{}, true
+		if j := e.jobs[d.ID]; j != nil {
+			j.startOver = true
+		}
+	}
+	switch d.Status {
+	case model.Active, model.Failed:
+		e.stop(d, model.Queued)
+		d.Failure = nil
+	}
+}
+
+func (e *Engine) moveFinished(d model.Download, changes Changes) error {
+	if changes.Name == nil && changes.Folder == nil {
+		return nil
+	}
+	name, folder := d.Name, d.Folder
+	if changes.Name != nil {
+		name = *changes.Name
+	}
+	if changes.Folder != nil {
+		folder = *changes.Folder
+	}
+	path, err := disk.Place(d.Path, folder, name)
+	if errors.Is(err, os.ErrNotExist) {
+		return errors.New(d.Name + " is no longer in its folder.")
+	}
+	if err != nil {
+		return errors.New("Could not move " + d.Name + ". It may be open in another program.")
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if now := e.find(d.ID); now != nil {
+		now.Path, now.Folder, now.Name = path, folder, filepath.Base(path)
+		now.Kind = model.KindOf(now.Name)
+		e.touch(now)
+	}
+	return nil
+}
+
+// UpdateSettings takes the settings that change, by their JSON names.
+func (e *Engine) UpdateSettings(changes map[string]json.RawMessage) error {
+	text, err := json.Marshal(changes)
+	if err != nil {
+		return err
+	}
+	e.saving.Lock()
+	defer e.saving.Unlock()
+	e.mu.Lock()
+	next := e.settings
+	if err := json.Unmarshal(text, &next); err != nil {
+		e.mu.Unlock()
+		return err
+	}
+	next.Simultaneous = min(max(next.Simultaneous, 1), 50)
+	next.Connections = clampConnections(next.Connections)
+	next.Tries = min(max(next.Tries, 1), 100)
+	next.SpeedLimit = max(next.SpeedLimit, 0)
+	connections := next.Connections != e.settings.Connections
+	e.settings, e.settingsChanged = next, true
+	e.global.Set(next.SpeedLimit)
+	for id, j := range e.jobs {
+		if d := e.find(id); connections && d != nil && j.transfer != nil {
+			j.transfer.SetConnections(e.connections(d))
+		}
+	}
+	e.schedule()
+	e.nudge()
+	e.mu.Unlock()
+	return e.store.SaveSettings(next)
+}
+
+func (e *Engine) connections(d *model.Download) int {
+	return cmp.Or(d.Connections, e.settings.Connections)
+}
+
+func (e *Engine) limiter(d *model.Download) *fetch.Limiter {
+	if d.SpeedLimit == nil {
+		return e.global
+	}
+	return fetch.NewLimiter(*d.SpeedLimit)
+}
+
+// Path is where a finished file is.
+func (e *Engine) Path(id string) (string, error) {
+	e.mu.Lock()
+	d := e.find(id)
+	if d == nil || d.Status != model.Finished {
+		e.mu.Unlock()
+		return "", errors.New("This download is not finished.")
+	}
+	path, name := d.Path, d.Name
+	e.mu.Unlock()
+	if _, err := os.Stat(path); err != nil {
+		return "", errors.New(name + " is no longer in its folder.")
+	}
+	return path, nil
+}
+
+func (e *Engine) Settings() model.Settings {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.settings
+}

@@ -16,7 +16,7 @@ import (
 
 const (
 	stallTime      = 30 * time.Second
-	maxConnections = 32
+	MaxConnections = 32
 	// With automatic connections, it starts with these and stops growing at most.
 	firstConnections = 4
 	mostAutomatic    = 16
@@ -136,7 +136,7 @@ func (t *Transfer) Run(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
-		if !errors.Is(err, errChanged) || restarts == 3 {
+		if !errors.Is(err, ErrChanging) || restarts == 3 {
 			return err
 		}
 		t.mu.Lock()
@@ -177,7 +177,7 @@ func (t *Transfer) connect(ctx context.Context, ask func(context.Context) (*http
 		return nil, err
 	}
 	c.resp = resp
-	c.stall = time.AfterFunc(t.client.stall, func() { c.end(errStalled) })
+	c.stall = time.AfterFunc(t.client.stall, func() { c.end(ErrStalled) })
 	return c, nil
 }
 
@@ -470,7 +470,7 @@ func (t *Transfer) fetch(ctx context.Context, s *segment, conn *connection, buff
 			return errRefused
 		}
 		// An overloaded server can send a page instead of the file. Make sure.
-		if errors.Is(err, errChanged) && failures >= sureAfter {
+		if errors.Is(err, ErrChanging) && failures >= sureAfter {
 			return err
 		}
 		if err := t.rest(ctx, err, failures); err != nil {
@@ -484,7 +484,7 @@ func (t *Transfer) fetch(ctx context.Context, s *segment, conn *connection, buff
 // them, or sends something else. The last connection never leaves.
 func (t *Transfer) leave(s *segment, err error, failures int) bool {
 	var status *StatusError
-	refused := errors.As(err, &status) && (status.busy() || status.lasting()) || errors.Is(err, errChanged)
+	refused := errors.As(err, &status) && (status.busy() || status.lasting()) || errors.Is(err, ErrChanging)
 	if !refused && failures < 2 {
 		return false
 	}

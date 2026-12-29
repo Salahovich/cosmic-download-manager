@@ -1,0 +1,375 @@
+package engine
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"io"
+	"log"
+	"net/url"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/Salahovich/cosmic-download-manager/internal/disk"
+	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
+	"github.com/Salahovich/cosmic-download-manager/internal/model"
+)
+
+// errStopped means that the person or a closing window ended the download.
+var errStopped = errors.New("stopped")
+
+// job is a download that is running, or still busy stopping.
+type job struct {
+	cancel context.CancelCauseFunc
+	done   chan struct{}
+	// file belongs to the goroutine of the job.
+	file *os.File
+
+	// The lock of the engine protects the rest.
+	transfer *fetch.Transfer
+	// safe is the progress that is surely on the disk.
+	safe fetch.Progress
+	// counted is how many bytes the statistics know about.
+	counted int64
+	// startOver throws the received bytes away, because the link is another one.
+	startOver bool
+}
+
+// schedule starts waiting downloads while there is a free place. Call it with the lock.
+func (e *Engine) schedule() {
+	if e.closing {
+		return
+	}
+	free := e.settings.Simultaneous
+	for _, d := range e.list {
+		if d.Status == model.Active {
+			free--
+		}
+	}
+	for _, d := range e.list {
+		if free <= 0 {
+			return
+		}
+		// A job that is still stopping has the file open. It calls schedule at its end.
+		if d.Status == model.Queued && e.jobs[d.ID] == nil {
+			e.start(d)
+			free--
+		}
+	}
+}
+
+func (e *Engine) start(d *model.Download) {
+	ctx, cancel := context.WithCancelCause(context.Background())
+	j := &job{cancel: cancel, done: make(chan struct{}), counted: d.Received}
+	j.safe = fetch.Progress{Received: d.Received, Parts: d.Parts}
+	d.Status, d.Failure = model.Active, nil
+	if len(e.jobs) == 0 {
+		e.meter.last = time.Now()
+	}
+	e.jobs[d.ID] = j
+	e.touch(d)
+	copied := *d
+	e.running.Go(func() {
+		path, err := e.download(ctx, j, copied)
+		e.finish(j, copied.ID, path, err)
+	})
+}
+
+// stop ends a running download. The job sorts out the rest. Call it with the lock.
+func (e *Engine) stop(d *model.Download, status model.Status) {
+	d.Status, d.Speed, d.Parts = status, 0, still(d.Parts)
+	if j := e.jobs[d.ID]; j != nil {
+		j.cancel(errStopped)
+	} else if !d.Resumable {
+		d.Received = 0
+	}
+	e.touch(d)
+}
+
+// download runs until the file is in its place, and returns that place.
+func (e *Engine) download(ctx context.Context, j *job, d model.Download) (string, error) {
+	options := fetch.Options{URL: d.URL, Open: func(info fetch.Info) (io.WriterAt, error) { return e.open(j, d.ID, info) }}
+	if file := reopen(d); file != nil {
+		j.file = file
+		options.File, options.Parts = file, d.Parts
+		options.Info = fetch.Info{Size: *d.Size, Resumable: true, ETag: d.ETag, LastModified: d.LastModified}
+	} else if d.Path != "" {
+		removeUnfinished(d.Path)
+	}
+	known, err := e.store.Connections(hostOf(d.URL))
+	if err != nil {
+		log.Println("could not read what is known about a server:", err)
+	}
+
+	e.mu.Lock()
+	now := e.find(d.ID)
+	if now == nil {
+		e.mu.Unlock()
+		return "", errStopped
+	}
+	if j.file == nil {
+		now.Received, now.Parts, j.counted, j.safe = 0, []model.Part{}, 0, fetch.Progress{}
+	}
+	options.Known, options.Tries = known, e.settings.Tries
+	options.Connections, options.Limiter = e.connections(now), e.limiter(now)
+	j.transfer = fetch.NewTransfer(e.client, options)
+	e.mu.Unlock()
+
+	saving, stop := context.WithCancel(ctx)
+	saved := make(chan struct{})
+	go func() {
+		defer close(saved)
+		e.keepSaving(saving, j, d.ID)
+	}()
+	err = j.transfer.Run(ctx)
+	stop()
+	<-saved
+	if err != nil {
+		e.checkpoint(j)
+		return "", err
+	}
+	return e.complete(j, d.ID)
+}
+
+// reopen returns the unfinished file if the download can continue with it.
+func reopen(d model.Download) *os.File {
+	if !d.Resumable || d.Size == nil || len(d.Parts) == 0 || d.Path == "" {
+		return nil
+	}
+	file, err := disk.Open(d.Path)
+	if err != nil {
+		return nil
+	}
+	if info, err := file.Stat(); err != nil || info.Size() != *d.Size {
+		file.Close()
+		return nil
+	}
+	return file
+}
+
+// open is called when the server has said what the file is, before any byte is kept.
+func (e *Engine) open(j *job, id string, info fetch.Info) (io.WriterAt, error) {
+	e.mu.Lock()
+	d := e.find(id)
+	if d == nil {
+		e.mu.Unlock()
+		return nil, errStopped
+	}
+	if page := pageOf(d.URL, info); page != nil {
+		e.mu.Unlock()
+		return nil, page
+	}
+	// The name is still our guess from the link, so the server knows better.
+	if d.Name == disk.CleanName(model.NameFromLink(d.URL)) {
+		before := d.Kind.Folder()
+		d.Name = disk.CleanName(info.Name)
+		d.Kind = model.KindOf(d.Name)
+		if e.settings.SortByKind && d.Kind.Folder() != before {
+			if before != "" && filepath.Base(d.Folder) == before {
+				d.Folder = filepath.Dir(d.Folder)
+			}
+			d.Folder = filepath.Join(d.Folder, d.Kind.Folder())
+		}
+	}
+	folder, name := d.Folder, d.Name
+	e.mu.Unlock()
+
+	if j.file == nil {
+		file, err := disk.Create(folder, name)
+		if err != nil {
+			return nil, err
+		}
+		j.file = file
+	}
+	if err := disk.Fit(j.file, max(info.Size, 0)); err != nil {
+		return nil, err
+	}
+
+	e.mu.Lock()
+	d.Path, d.Resumable, d.ETag, d.LastModified = j.file.Name(), info.Resumable, info.ETag, info.LastModified
+	d.Received, d.Parts, d.Size = 0, []model.Part{}, nil
+	if info.Size >= 0 {
+		d.Size = new(info.Size)
+	}
+	j.safe, j.counted = fetch.Progress{}, 0
+	e.touch(d)
+	e.mu.Unlock()
+	return j.file, e.save(id)
+}
+
+// keepSaving notes the progress every few seconds.
+func (e *Engine) keepSaving(ctx context.Context, j *job, id string) {
+	ticker := time.NewTicker(saveEvery)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if e.checkpoint(j) {
+				if err := e.save(id); err != nil {
+					log.Println("could not save the progress:", err)
+				}
+			}
+		}
+	}
+}
+
+// checkpoint first notes how far the download is and then flushes the file. The
+// other way round, the note could promise bytes that are not on the disk.
+func (e *Engine) checkpoint(j *job) bool {
+	progress := j.transfer.Progress()
+	if progress.Received == 0 {
+		return false
+	}
+	if err := j.file.Sync(); err != nil {
+		log.Println("could not flush a file:", err)
+		return false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	j.safe = progress
+	return true
+}
+
+// complete moves the file into place under its final name.
+func (e *Engine) complete(j *job, id string) (string, error) {
+	path := j.file.Name()
+	if info := j.transfer.Progress(); info.Info.Size < 0 {
+		// The size was not known, and a stream that broke may have left more behind.
+		if err := j.file.Truncate(info.Received); err != nil {
+			return "", &fetch.WriteError{Err: err}
+		}
+	}
+	if err := errors.Join(j.file.Sync(), j.file.Close()); err != nil {
+		return "", &fetch.WriteError{Err: err}
+	}
+	j.file = nil
+	for {
+		e.mu.Lock()
+		d := e.find(id)
+		if d == nil {
+			e.mu.Unlock()
+			removeUnfinished(path)
+			return "", errStopped
+		}
+		folder, name := d.Folder, d.Name
+		e.mu.Unlock()
+
+		placed, err := disk.Place(path, folder, name)
+		if err != nil {
+			return "", &fetch.WriteError{Err: err}
+		}
+		disk.MarkFromInternet(placed)
+
+		e.mu.Lock()
+		same := d.Folder == folder && d.Name == name
+		if same {
+			d.Path, d.Name = placed, filepath.Base(placed)
+			d.Kind = model.KindOf(d.Name)
+		}
+		e.mu.Unlock()
+		if same {
+			return placed, nil
+		}
+		// The person renamed it in this very moment.
+		path = placed
+	}
+}
+
+// finish gives the download its next state after the job ended.
+func (e *Engine) finish(j *job, id, path string, err error) {
+	if j.file != nil {
+		path = j.file.Name()
+		j.file.Close()
+	}
+	e.mu.Lock()
+	d := e.find(id)
+	e.measure(time.Now())
+	if d != nil && j.transfer != nil {
+		e.count(d, j, 0)
+	}
+	delete(e.jobs, id)
+	if d == nil {
+		e.mu.Unlock()
+		removeUnfinished(path)
+		e.afterwards(j)
+		return
+	}
+
+	d.Speed = 0
+	switch {
+	case err == nil:
+		d.Status, d.Failure = model.Finished, nil
+		d.Size, d.Parts = new(d.Received), []model.Part{}
+		d.FinishedAt = new(time.Now().UnixMilli())
+		// A small file can be done before its speed was ever measured.
+		d.Seconds = max(d.Seconds, 0.001)
+		d.PeakSpeed = max(d.PeakSpeed, float64(d.Received)/d.Seconds)
+	case d.Status == model.Active && !e.closing:
+		d.Status, d.Failure = model.Failed, explain(err, d.URL, e.settings.Tries)
+	}
+	leftover := ""
+	if err != nil {
+		d.Parts = still(d.Parts)
+		if !d.Resumable || j.startOver {
+			leftover = cmp.Or(path, d.Path)
+			d.Received, d.Parts, d.Path = 0, []model.Part{}, ""
+		}
+	}
+	over := *d
+	if d.Status == model.Finished || d.Status == model.Failed {
+		e.justEnded = append(e.justEnded, over)
+	}
+	e.touch(d)
+	e.mu.Unlock()
+
+	removeUnfinished(leftover)
+	if err := e.save(id); err != nil {
+		log.Println("could not save a download:", err)
+	}
+	if err == nil {
+		e.remember(over, j)
+	}
+	e.afterwards(j)
+}
+
+func (e *Engine) afterwards(j *job) {
+	j.cancel(nil)
+	close(j.done)
+	e.mu.Lock()
+	e.schedule()
+	e.mu.Unlock()
+	e.nudge()
+}
+
+// remember adds a finished file to the statistics.
+func (e *Engine) remember(d model.Download, j *job) {
+	err := e.store.AddFile(model.FileRecord{
+		Name: d.Name, URL: d.URL, Kind: d.Kind, Size: d.Received, Seconds: d.Seconds, PeakSpeed: d.PeakSpeed, FinishedAt: *d.FinishedAt,
+	})
+	if progress := j.transfer.Progress(); d.Connections == 0 && progress.Info.Resumable && d.Seconds > 5 {
+		err = errors.Join(err, e.store.SaveConnections(hostOf(d.URL), progress.Connections))
+	}
+	if err != nil {
+		log.Println("could not save the statistics:", err)
+	}
+}
+
+func still(parts []model.Part) []model.Part {
+	copies := make([]model.Part, len(parts))
+	for index, part := range parts {
+		part.Speed = 0
+		copies[index] = part
+	}
+	return copies
+}
+
+func hostOf(link string) string {
+	parsed, err := url.Parse(link)
+	if err != nil {
+		return ""
+	}
+	return parsed.Hostname()
+}

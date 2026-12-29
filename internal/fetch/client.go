@@ -22,9 +22,9 @@ const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Cosmic/0.1"
 
 var (
 	ErrInsecure = errors.New("a protected link leads to an unprotected one")
-	errStalled  = errors.New("the server stopped sending")
-	// errChanged means that the file on the server is not the one we started with.
-	errChanged = errors.New("the file on the server has changed")
+	ErrStalled  = errors.New("the server stopped sending")
+	// ErrChanging means that the file on the server is not the one we started with.
+	ErrChanging = errors.New("the file on the server has changed")
 )
 
 // StatusError is an answer that is not a file.
@@ -90,7 +90,7 @@ func NewClient() *Client {
 			ResponseHeaderTimeout: stallTime,
 			// Compressed answers have other sizes and offsets than the file.
 			DisableCompression:  true,
-			MaxIdleConnsPerHost: maxConnections,
+			MaxIdleConnsPerHost: MaxConnections,
 			IdleConnTimeout:     30 * time.Second,
 			ReadBufferSize:      64 << 10,
 		},
@@ -164,9 +164,9 @@ func (c *Client) part(ctx context.Context, link string, info Info, start, end in
 		if ok && from == start && size == info.Size && (tag == "" || info.ETag == "" || tag == info.ETag) {
 			return resp, nil
 		}
-		err = errChanged
+		err = ErrChanging
 	} else if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusRequestedRangeNotSatisfiable {
-		err = errChanged
+		err = ErrChanging
 	} else {
 		err = statusError(resp)
 	}
