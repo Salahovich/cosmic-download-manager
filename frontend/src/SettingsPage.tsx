@@ -1,5 +1,6 @@
 import {
   Bell,
+  Clapperboard,
   Download as DownloadIcon,
   Folder,
   Gauge,
@@ -12,12 +13,13 @@ import {
 import { type ReactNode, useState } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
-import type { AppState, Density, Download, Settings, Theme } from './backend/types'
+import type { AppState, Density, Download, Settings, Theme, ToolsStatus } from './backend/types'
 import { ConnectionsSelect } from './ConnectionsSelect'
 import { Dialog } from './Dialog'
-import { formatLimit } from './format'
+import { formatBytes, formatLimit, formatWhen } from './format'
 import { LimitField, SMALLEST, SpeedInput } from './LimitField'
 import { Logo } from './Logo'
+import { QualitySelect } from './QualitySelect'
 import { SiteIcon } from './SiteIcon'
 import { Titlebar } from './Titlebar'
 
@@ -27,6 +29,7 @@ export type Section =
   | 'general'
   | 'appearance'
   | 'downloads'
+  | 'videos'
   | 'speed'
   | 'files'
   | 'notifications'
@@ -37,6 +40,7 @@ const SECTIONS: Record<Section, { name: string; icon: LucideIcon }> = {
   general: { name: 'General', icon: SlidersHorizontal },
   appearance: { name: 'Appearance', icon: Palette },
   downloads: { name: 'Downloads', icon: DownloadIcon },
+  videos: { name: 'Video sites', icon: Clapperboard },
   speed: { name: 'Speed limits', icon: Gauge },
   files: { name: 'Files', icon: Folder },
   notifications: { name: 'Notifications', icon: Bell },
@@ -54,6 +58,7 @@ interface PageProps {
 
 interface SectionProps {
   settings: Settings
+  tools: ToolsStatus
   downloads: Download[]
   save: (changes: Partial<Settings>) => void
   run: Run
@@ -62,6 +67,7 @@ interface SectionProps {
 export function SettingsPage({ state, section, onSection, problem, run }: PageProps) {
   const props: SectionProps = {
     settings: state.settings,
+    tools: state.tools,
     downloads: state.downloads,
     save: (changes) => void run(() => backend.updateSettings(changes)),
     run,
@@ -103,6 +109,7 @@ const CONTENT: Record<Section, (props: SectionProps) => ReactNode> = {
   general: GeneralSection,
   appearance: AppearanceSection,
   downloads: DownloadsSection,
+  videos: VideosSection,
   speed: SpeedSection,
   files: FilesSection,
   notifications: NotificationsSection,
@@ -232,6 +239,66 @@ function DownloadsSection({ settings, save }: SectionProps) {
       </Setting>
     </>
   )
+}
+
+function VideosSection({ settings, tools, save, run }: SectionProps) {
+  const { signIn } = settings
+  const file = signIn !== '' && signIn !== 'firefox'
+  const pickFile = (): Promise<boolean> =>
+    run(async () => {
+      const picked = await backend.pickCookies()
+      if (picked) await backend.updateSettings({ signIn: picked })
+    })
+  return (
+    <>
+      <Setting title="Quality" note="If a video does not have it, Cosmic takes the next lower one.">
+        <QualitySelect value={settings.videoQuality} onChange={(videoQuality) => save({ videoQuality })} />
+      </Setting>
+      <Setting
+        title="Your sign-in"
+        note={
+          <>
+            Some videos are only for people who are signed in. Cosmic can use the sign-in of Firefox. Chrome and Edge
+            keep theirs locked, but a browser extension can save them as a cookies.txt file.
+            {file && <span className="path">{signIn}</span>}
+          </>
+        }
+      >
+        <select
+          aria-label="Your sign-in"
+          value={file ? 'file' : signIn}
+          onChange={({ target }) => (target.value === 'file' ? void pickFile() : save({ signIn: target.value }))}
+        >
+          <option value="">Not used</option>
+          <option value="firefox">From Firefox</option>
+          <option value="file">From a cookies.txt file</option>
+        </select>
+      </Setting>
+      <Setting title="Video tools" note={toolsNote(tools)}>
+        <button
+          className="button"
+          disabled={tools.installing}
+          onClick={() => run(() => backend.installTools())}
+        >
+          {tools.installing ? 'Working' : tools.ready ? 'Update now' : 'Set up'}
+        </button>
+      </Setting>
+      <p className="settings-none">
+        Cosmic never copies videos that are locked with DRM, such as those on Netflix. Download only what you are allowed
+        to keep.
+      </p>
+    </>
+  )
+}
+
+function toolsNote(tools: ToolsStatus): string {
+  if (tools.problem) return tools.problem
+  if (tools.installing) {
+    return tools.received ? `${formatBytes(tools.received)} of ${formatBytes(tools.size)}` : 'Looking for the newest version.'
+  }
+  if (!tools.ready) return `yt-dlp, Deno and FFmpeg read pages and join videos. ${formatBytes(tools.size)}, once.`
+  const checked = tools.checked ? ` Last checked: ${formatWhen(tools.checked)}.` : ''
+  return `Ready. yt-dlp updates itself once a day, because sites change often.${checked}`
 }
 
 function SpeedSection({ settings, downloads, save, run }: SectionProps) {

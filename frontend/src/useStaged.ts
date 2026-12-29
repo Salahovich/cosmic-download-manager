@@ -1,37 +1,49 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { backend } from './backend'
-import type { LinkInfo } from './backend/types'
 import { nameFromLink } from './links'
+import { answer, type StagedLink } from './staged'
 
-/** A link waiting in the box, before the person presses Download. */
-export interface StagedLink {
-  url: string
-  name: string
-  /** True once the person typed a name, so the server's answer must not replace it. */
-  renamed: boolean
-  info?: LinkInfo
-  problem?: string
-}
-
-export function useStaged() {
+export function useStaged(onMessage: (message: string) => void) {
   const [staged, setStaged] = useState<StagedLink[]>([])
+  const latest = useRef(staged)
+  latest.current = staged
 
-  const stage = useCallback((urls: string[]) => {
-    const update = (url: string, change: (link: StagedLink) => Partial<StagedLink>): void =>
-      setStaged((all) => all.map((link) => (link.url === url ? { ...link, ...change(link) } : link)))
-
-    setStaged((current) => {
-      const known = new Set(current.map((link) => link.url))
-      const fresh = urls.filter((url) => !known.has(url))
-      return [...current, ...fresh.map((url) => ({ url, name: nameFromLink(url), renamed: false }))]
-    })
-    for (const url of urls) {
+  const ask = useCallback(
+    (url: string) => {
       backend.inspect(url).then(
-        (info) => update(url, (link) => ({ info, ...(!link.renamed && { name: info.name }) })),
-        (reason: Error) => update(url, () => ({ problem: reason.message })),
+        (info) => {
+          setStaged((all) => answer(all, url, info))
+          const count = info.entries?.length ?? 0
+          if (count && info.total && info.total > count) {
+            onMessage(`This list has ${info.total} videos. Cosmic added the first ${count}.`)
+          }
+        },
+        (reason: Error) =>
+          setStaged((all) => all.map((link) => (link.url === url ? { ...link, problem: reason.message } : link))),
       )
-    }
-  }, [])
+    },
+    [onMessage],
+  )
+
+  const stage = useCallback(
+    (urls: string[]) => {
+      setStaged((current) => {
+        const known = new Set(current.map((link) => link.url))
+        const fresh = urls.filter((url) => !known.has(url))
+        return [...current, ...fresh.map((url) => ({ url, name: nameFromLink(url), renamed: false }))]
+      })
+      urls.forEach(ask)
+    },
+    [ask],
+  )
+
+  /** For links that could not be read without the video tools. */
+  const askAgain = useCallback(() => {
+    const waiting = latest.current.filter((link) => link.info?.needsTools).map((link) => link.url)
+    if (waiting.length === 0) return
+    setStaged((all) => all.map((link) => (waiting.includes(link.url) ? { ...link, info: undefined } : link)))
+    waiting.forEach(ask)
+  }, [ask])
 
   const rename = useCallback(
     (url: string, name: string) =>
@@ -44,5 +56,5 @@ export function useStaged() {
   )
   const clear = useCallback(() => setStaged([]), [])
 
-  return { staged, stage, rename, unstage, clear }
+  return { staged, stage, askAgain, rename, unstage, clear }
 }

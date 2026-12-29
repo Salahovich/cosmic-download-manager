@@ -1,5 +1,6 @@
 import { kindOf, nameFromLink } from '../links'
 import { averageSpeed } from '../shift'
+import { siteOf } from '../sites'
 import { sampleHistory } from './history'
 import { startOfHour, summarise } from './stats'
 import type {
@@ -12,8 +13,10 @@ import type {
   LinkInfo,
   NewDownload,
   Part,
+  Quality,
   Settings,
   Stats,
+  ToolsStatus,
 } from './types'
 
 // Stands in for the Go engine when the interface runs in a browser.
@@ -40,6 +43,22 @@ const DEFAULTS: Settings = {
   offerCopiedLinks: true,
   notifyWhenFinished: true,
   notifyWhenFailed: true,
+  videoQuality: '1080',
+  signIn: '',
+}
+
+const TOOLS: ToolsStatus = { ready: false, installing: false, received: 0, size: 163 * MB }
+const VIDEO_SITES = new Set(
+  'youtube x instagram facebook tiktok vimeo dailymotion twitch reddit pinterest'.split(' '),
+)
+const ROWS = [2160, 1440, 1080, 720, 480, 360]
+const isFile = (name: string): boolean => kindOf(name) !== 'other'
+
+function videoInfo(url: string, name: string): LinkInfo {
+  const seconds = Math.round(random(40, 1500))
+  const qualities: Quality[] = ROWS.map((rows) => ({ id: String(rows), size: Math.round(seconds * rows * 420) }))
+  qualities.push({ id: 'audio', size: seconds * 16 * KB })
+  return { url, name, kind: 'video', resumable: true, video: true, seconds, qualities }
 }
 
 let lastId = 0
@@ -112,6 +131,7 @@ function samples(): Download[] {
     }),
     sample('https://www.youtube.com/watch?v=aurora-4k', 28, {
       name: 'Aurora over Tromsø 4K.mp4',
+      quality: '2160',
       size: 1.3 * GB,
       status: 'active',
       split: 4,
@@ -170,7 +190,7 @@ export class Simulator implements Backend {
   private hours: HourRecord[]
 
   constructor(downloads = samples(), settings: Partial<Settings> = {}) {
-    this.state = { downloads, settings: { ...DEFAULTS, ...settings } }
+    this.state = { downloads, settings: { ...DEFAULTS, ...settings }, tools: TOOLS }
     const finished = downloads.filter((download) => download.status === 'finished')
     const past = downloads.length ? sampleHistory(Date.now()) : { files: [], hours: [] }
     this.files = [...past.files, ...finished.map(recordOf)]
@@ -196,16 +216,44 @@ export class Simulator implements Backend {
     await new Promise((resolve) => setTimeout(resolve, random(250, 900)))
     if (url.includes('404')) throw new Error('There is no file at this link (404).')
     const name = nameFromLink(url)
+    if (VIDEO_SITES.has(siteOf(url).id ?? '') && !isFile(name)) return this.inspectVideo(url, name)
     const size = Math.round(random(40 * MB, 3 * GB))
     const info = { url, name, kind: kindOf(name), size, resumable: true }
     this.inspected.set(url, info)
     return info
   }
 
+  private inspectVideo(url: string, name: string): LinkInfo {
+    if (!this.state.tools.ready) {
+      return { url, name, kind: 'video', resumable: true, video: true, needsTools: true }
+    }
+    const video = videoInfo(url, 'Northern lights over the fjord')
+    if (!url.includes('/playlist')) return video
+    const entries = Array.from({ length: 4 }, (_, index): LinkInfo => {
+      const own = `https://www.youtube.com/watch?v=light-${index + 1}`
+      return { ...videoInfo(own, `Night walk, part ${index + 1}`), qualities: undefined }
+    })
+    return { ...video, name: 'Night walks', entries, total: 64 }
+  }
+
+  async installTools(): Promise<void> {
+    const { size } = this.state.tools
+    for (let step = 0; step < 8; step++) {
+      this.publish({ tools: { ...TOOLS, installing: true, size, received: (size * step) / 8 } })
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    this.publish({ tools: { ...TOOLS, ready: true, size: 0, checked: Date.now() } })
+  }
+
+  async pickCookies(): Promise<string | undefined> {
+    return 'C:\\Users\\You\\cookies.txt'
+  }
+
   async add(downloads: NewDownload[]): Promise<void> {
     const now = Date.now()
     const added = downloads.map((entry, index): Download => {
-      const name = entry.name || nameFromLink(entry.url)
+      const given = entry.name || nameFromLink(entry.url)
+      const name = entry.quality ? `${given}${entry.quality === 'audio' ? '.m4a' : '.mp4'}` : given
       return {
         id: nextId(),
         url: entry.url,
@@ -219,6 +267,7 @@ export class Simulator implements Backend {
         parts: [],
         connections: entry.connections,
         speedLimit: entry.speedLimit,
+        quality: entry.quality,
         seconds: 0,
         peakSpeed: 0,
         resumable: true,

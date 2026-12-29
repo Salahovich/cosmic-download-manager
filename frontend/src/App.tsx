@@ -3,12 +3,15 @@ import { backend } from './backend'
 import type { AppState } from './backend/types'
 import { type BatchOptions, Composer } from './Composer'
 import { type Arrangement, DownloadsPage, PLAIN } from './DownloadsPage'
-import { findLinks, hostOf, nameFromLink } from './links'
+import { findLinks, kindOf, nameFromLink } from './links'
+import { fitQuality } from './quality'
 import { type Section, SettingsPage } from './SettingsPage'
 import { Sidebar } from './Sidebar'
+import { siteOf } from './sites'
 import { StatsPage } from './StatsPage'
 import { useCopiedLink } from './useCopiedLink'
-import { type StagedLink, useStaged } from './useStaged'
+import type { StagedLink } from './staged'
+import { useStaged } from './useStaged'
 import type { Page } from './views'
 
 /** Runs an action and shows its error, if any. Resolves to whether it worked. */
@@ -20,6 +23,12 @@ const isTyping = (target: EventTarget | null): boolean =>
 const carriesLink = (event: DragEvent): boolean =>
   event.dataTransfer?.types.some((type) => type === 'text/uri-list' || type === 'text/plain') ?? false
 
+/** The last part of a link only says something when it looks like a file. */
+function describe(link: string) {
+  const name = nameFromLink(link)
+  return kindOf(name) === 'other' ? 'a link' : <strong>{name}</strong>
+}
+
 export function App() {
   const [state, setState] = useState<AppState>()
   const [page, setPage] = useState<Page>('all')
@@ -28,7 +37,7 @@ export function App() {
   const [added, setAdded] = useState(0)
   const [error, setError] = useState<string>()
   const [dropping, setDropping] = useState(false)
-  const { staged, stage, rename, unstage, clear } = useStaged()
+  const { staged, stage, askAgain, rename, unstage, clear } = useStaged(setError)
   const copied = useCopiedLink(state)
 
   useEffect(() => {
@@ -40,6 +49,12 @@ export function App() {
   useEffect(() => {
     document.documentElement.style.colorScheme = theme === 'system' ? 'light dark' : theme
   }, [theme])
+
+  // Links that waited for the video tools can be read now.
+  const ready = state?.tools.ready
+  useEffect(() => {
+    if (ready) askAgain()
+  }, [ready, askAgain])
 
   const run = useCallback<Run>(async (action) => {
     setError(undefined)
@@ -108,8 +123,13 @@ export function App() {
     setPage(next)
   }
 
-  const download = async (links: StagedLink[], options: BatchOptions): Promise<void> => {
-    const batch = links.map(({ url, name }) => ({ url, name: name.trim(), ...options }))
+  const download = async (links: StagedLink[], { quality, ...options }: BatchOptions): Promise<void> => {
+    const batch = links.map(({ url, name, info }) => ({
+      url,
+      name: name.trim(),
+      ...options,
+      ...(info?.video && { quality: fitQuality(info.qualities, quality) }),
+    }))
     if (!(await run(() => backend.add(batch)))) return
     clear()
     setArrangement((current) => ({ ...PLAIN, sort: current.sort }))
@@ -158,7 +178,7 @@ export function App() {
             {copied.link && staged.length === 0 && (
               <div className="offer">
                 <p>
-                  You copied <strong>{nameFromLink(copied.link)}</strong> from {hostOf(copied.link)}
+                  You copied {describe(copied.link)} from {siteOf(copied.link).name}
                 </p>
                 <button className="button button-quiet" onClick={copied.dismiss}>
                   Ignore
@@ -178,6 +198,8 @@ export function App() {
               staged={staged}
               downloads={downloads}
               settings={settings}
+              tools={state.tools}
+              onInstallTools={() => void run(() => backend.installTools())}
               dropping={dropping}
               onStage={stage}
               onRename={rename}

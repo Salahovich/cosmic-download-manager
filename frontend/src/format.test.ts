@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatBytes, formatDuration, formatTimeLeft } from './format'
+import { formatClock, formatBytes, formatDuration, formatTimeLeft } from './format'
 
 test('sizes match Windows Explorer', () => {
   expect(formatBytes(1)).toBe('1 byte')
@@ -16,4 +16,8 @@ test('time left uses the largest useful unit', () => {
   expect(formatTimeLeft(5400)).toBe('1 hr 30 min left')
   expect(formatTimeLeft(Infinity)).toBe('')
   expect(formatDuration(200 * 3600)).toBe('8 days')
+})
+
+test('shows the length of a video as players do', () => {
+  expect([19.2, 187, 3765].map(formatClock)).toEqual(['0:19', '3:07', '1:02:45'])
 })

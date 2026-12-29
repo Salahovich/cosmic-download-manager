@@ -1,4 +1,4 @@
-import type { AppState, Download, Settings } from './types'
+import type { AppState, Download, Settings, ToolsStatus } from './types'
 
 /** The state after a number of changes. */
 export interface Numbered extends AppState {
@@ -11,6 +11,7 @@ export interface Change {
   downloads: Download[]
   removed: string[]
   settings?: Settings
+  tools?: ToolsStatus
 }
 
 /** Adds a change to the state, or says that one before it never arrived. */
@@ -30,5 +31,6 @@ export function merge(state: Numbered, change: Change): Numbered | 'missed' {
     number: change.number,
     downloads: [...downloads, ...fresh.values()],
     settings: change.settings ?? state.settings,
+    tools: change.tools ?? state.tools,
   }
 }

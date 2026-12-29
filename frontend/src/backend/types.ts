@@ -12,6 +12,15 @@ export type Density = 'comfortable' | 'compact'
  */
 export type OwnLimit = number | null
 
+/** "best", "audio", or the most lines the picture may have, such as "1080". */
+export type QualityId = string
+
+/** One choice for a video. The size is only about right. */
+export interface Quality {
+  id: QualityId
+  size?: number
+}
+
 /** One stretch of a file, fetched by one connection. */
 export interface Part {
   id: number
@@ -56,6 +65,10 @@ export interface Download {
   addedAt: number
   finishedAt?: number
   failure?: Failure
+  /** Only for a video from a page. */
+  quality?: QualityId
+  /** What an active video is busy with when it is not downloading. */
+  step?: 'preparing' | 'joining'
 }
 
 /** What the server said about a link before it was downloaded. */
@@ -65,6 +78,18 @@ export interface LinkInfo {
   kind: Kind
   size?: number
   resumable: boolean
+  /** True for a page with a video. Its name has no extension. */
+  video?: boolean
+  /** True when nothing more is known before the video tools are there. */
+  needsTools?: boolean
+  /** Length of the video. */
+  seconds?: number
+  /** Undefined when the site was not asked yet, as for the videos of a list. */
+  qualities?: Quality[]
+  /** The videos of a list. */
+  entries?: LinkInfo[]
+  /** How many videos the list has, which can be more than its entries. */
+  total?: number
 }
 
 export interface NewDownload {
@@ -73,6 +98,8 @@ export interface NewDownload {
   folder: string
   connections: number
   speedLimit: OwnLimit
+  /** Only for a video from a page. */
+  quality?: QualityId
 }
 
 /** What can still be changed after a download was added. */
@@ -85,6 +112,8 @@ export interface DownloadChanges {
   url?: string
   connections?: number
   speedLimit?: OwnLimit
+  /** Starts the video again. */
+  quality?: QualityId
 }
 
 export interface Settings {
@@ -105,11 +134,27 @@ export interface Settings {
   offerCopiedLinks: boolean
   notifyWhenFinished: boolean
   notifyWhenFailed: boolean
+  /** Chosen for videos until the person picks another one. */
+  videoQuality: QualityId
+  /** Where the person is signed in to video sites: '', 'firefox', or the path of a cookies.txt file. */
+  signIn: string
+}
+
+/** The programs that video sites need. They are downloaded once. */
+export interface ToolsStatus {
+  ready: boolean
+  installing: boolean
+  received: number
+  size: number
+  /** When yt-dlp was last known to be the newest one. */
+  checked?: number
+  problem?: string
 }
 
 export interface AppState {
   downloads: Download[]
   settings: Settings
+  tools: ToolsStatus
 }
 
 /** A finished download as the statistics remember it, even after it left the list. */
@@ -185,6 +230,10 @@ export interface Backend {
   showInFolder(id: string): Promise<void>
   /** Resolves to undefined when the person cancels. */
   pickFolder(current: string): Promise<string | undefined>
+  /** Resolves to undefined when the person cancels. */
+  pickCookies(): Promise<string | undefined>
+  /** Starts to download the video tools, or the newest yt-dlp. */
+  installTools(): Promise<void>
   updateSettings(changes: Partial<Settings>): Promise<void>
   /** Statistics for the last days, today included. */
   getStats(days: number): Promise<Stats>

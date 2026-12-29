@@ -904,6 +904,44 @@ svg {
   text-overflow: ellipsis;
 }
 
+.setup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 8px 8px 0;
+  padding: 10px 10px 10px 14px;
+  border-radius: 12px;
+  background: var(--accent-wash);
+}
+
+.setup strong {
+  font-weight: 600;
+}
+
+.setup .note[data-problem] {
+  color: var(--danger);
+}
+
+.setup progress {
+  flex: none;
+  width: 140px;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--hover);
+  overflow: hidden;
+  appearance: none;
+}
+
+.setup progress::-webkit-progress-bar {
+  background: var(--hover);
+}
+
+.setup progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
 .staged {
   display: grid;
   gap: 2px;
@@ -1423,6 +1461,10 @@ kbd {
   min-width: 0;
 }
 
+.setting > select {
+  flex: none;
+}
+
 .setting p {
   color: var(--muted);
   font-size: 13px;
@@ -1826,7 +1868,11 @@ kbd {
     width: 100px;
   }
 
-  .composer-actions:has(.speed-input) .folder-name {
+  .composer-actions .quality-select {
+    flex: none;
+  }
+
+  .composer-actions:has(.speed-input, .quality-select) .folder-name {
     display: none;
   }
 

@@ -8,6 +8,7 @@ import { Connections } from './Connections'
 import { formatBytes, formatLimit, formatSpeed, formatWhen, progressOf, timeLeftOf } from './format'
 import { KindIcon } from './KindIcon'
 import { Menu, type MenuItem } from './Menu'
+import { qualityName } from './quality'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
 import { Strip } from './Strip'
@@ -36,6 +37,7 @@ function stateOf(download: Download): string {
   const percent = progress ? `${Math.floor(progress * 100)}%` : ''
   switch (download.status) {
     case 'active':
+      if (download.step) return download.step === 'joining' ? 'Joining' : 'Preparing'
       return download.speed ? formatSpeed(download.speed) : 'Connecting'
     case 'queued':
       return 'Waiting'
@@ -50,7 +52,7 @@ function stateOf(download: Download): string {
 
 export const Row = memo(function Row(props: Props) {
   const { download, open, selected, onToggle, onSelect, onEdit, onRemove, run } = props
-  const { id, name, status, failure, speedLimit } = download
+  const { id, name, status, failure, speedLimit, quality } = download
   const finished = status === 'finished'
   const amount = amountOf(download)
   const timeLeft = status === 'active' ? timeLeftOf(download) : ''
@@ -96,6 +98,7 @@ export const Row = memo(function Row(props: Props) {
               {amount}
             </span>
             <span className="row-site">{siteOf(download.url).name}</span>
+            {quality && quality !== 'best' && <span className="row-quality">{qualityName(quality)}</span>}
             {speedLimit !== null && !finished && (
               <span title="This download has its own speed limit">
                 <Gauge size={13} aria-hidden />

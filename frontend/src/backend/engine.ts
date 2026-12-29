@@ -77,6 +77,19 @@ export class GoEngine implements Backend {
 
   pickFolder = pickFolder
 
+  async pickCookies(): Promise<string | undefined> {
+    const picked = await Dialogs.OpenFile({
+      Title: 'Choose your cookies.txt file',
+      CanChooseFiles: true,
+      Filters: [{ DisplayName: 'Text files', Pattern: '*.txt' }],
+    })
+    return picked || undefined
+  }
+
+  installTools(): Promise<void> {
+    return this.act('InstallTools')
+  }
+
   updateSettings(changes: Partial<Settings>): Promise<void> {
     return this.act('UpdateSettings', changes)
   }

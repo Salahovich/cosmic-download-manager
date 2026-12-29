@@ -6,6 +6,7 @@ import { ConnectionsSelect } from './ConnectionsSelect'
 import { Dialog } from './Dialog'
 import { LimitField } from './LimitField'
 import { findLinks } from './links'
+import { QualitySelect } from './QualitySelect'
 
 interface Props {
   downloads: Download[]
@@ -27,17 +28,19 @@ export function EditDialog({ downloads, globalLimit, run, onClose }: Props) {
   const only = downloads.length === 1 ? downloads[0] : undefined
   const unfinished = downloads.filter((download) => download.status !== 'finished')
   const folder = changes.folder ?? shared(downloads, 'folder')
+  const videos = unfinished.length > 0 && unfinished.every((download) => download.quality)
   const badName = changes.name !== undefined && !changes.name.trim()
   const badLink = changes.url !== undefined && findLinks(changes.url).length !== 1
 
   const save = async (): Promise<void> => {
     if (badName || badLink) return
-    const { name, folder, url, connections, speedLimit } = changes
+    const { name, folder, url, connections, speedLimit, quality } = changes
     const everywhere = { ...(name && { name: name.trim() }), ...(folder && { folder }) }
     const unfinishedOnly = {
       ...(url && { url: findLinks(url)[0]! }),
       ...(connections !== undefined && { connections }),
       ...(speedLimit !== undefined && { speedLimit }),
+      ...(quality && { quality }),
     }
     const saved = await run(async () => {
       if (Object.keys(everywhere).length) await backend.edit(downloads.map(({ id }) => id), everywhere)
@@ -101,6 +104,16 @@ export function EditDialog({ downloads, globalLimit, run, onClose }: Props) {
             </button>
           </div>
         </div>
+        {videos && (
+          <div className="field">
+            Quality
+            <QualitySelect
+              value={changes.quality ?? shared(unfinished, 'quality')}
+              onChange={(quality) => change({ quality })}
+            />
+            <span className="note">Another quality starts the download again.</span>
+          </div>
+        )}
         {unfinished.length > 0 && (
           <>
             <div className="field">

@@ -94,3 +94,14 @@ test('a finished download enters the statistics and stays there after it leaves 
   expect(stats.largest?.size).toBe(size)
   expect(stats.bytes).toBeCloseTo(size!, -2)
 })
+
+test('reads video pages once the tools are there', async () => {
+  const simulator = new Simulator([])
+  const url = 'https://www.youtube.com/watch?v=x'
+  expect(await simulator.inspect(url)).toMatchObject({ video: true, needsTools: true })
+  await simulator.installTools()
+  const info = await simulator.inspect(url)
+  expect(info.qualities?.map(({ id }) => id)).toContain('1080')
+  await simulator.add([{ ...link('x'), url, name: 'Film', quality: 'audio' }])
+  expect(await only(simulator)).toMatchObject({ name: 'Film.m4a', kind: 'audio', quality: 'audio' })
+})

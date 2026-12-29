@@ -1,18 +1,29 @@
 import { expect, test } from 'vitest'
 import { merge, type Numbered } from './changes'
-import type { Download, Settings } from './types'
+import type { Download, Settings, ToolsStatus } from './types'
 
 const download = (id: string, received = 0): Download => ({ id, received }) as Download
-const state: Numbered = { number: 4, downloads: [download('a'), download('b')], settings: { tries: 5 } as Settings }
+const tools: ToolsStatus = { ready: false, installing: false, received: 0, size: 9 }
+const state: Numbered = {
+  number: 4,
+  downloads: [download('a'), download('b')],
+  settings: { tries: 5 } as Settings,
+  tools,
+}
 
 test('replaces, removes and appends', () => {
   const next = merge(state, { number: 5, downloads: [download('c'), download('b', 9)], removed: ['a'] })
-  expect(next).toEqual({ number: 5, downloads: [download('b', 9), download('c')], settings: state.settings })
+  expect(next).toEqual({ number: 5, downloads: [download('b', 9), download('c')], settings: state.settings, tools })
 })
 
 test('takes over new settings', () => {
   const settings = { tries: 1 } as Settings
   expect(merge(state, { number: 5, downloads: [], removed: [], settings })).toMatchObject({ settings })
+})
+
+test('takes over the status of the video tools', () => {
+  const ready = { ...tools, ready: true }
+  expect(merge(state, { number: 5, downloads: [], removed: [], tools: ready })).toMatchObject({ tools: ready })
 })
 
 test('leaves out changes it already has, and notices missing ones', () => {

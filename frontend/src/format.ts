@@ -32,6 +32,14 @@ export function formatDuration(seconds: number): string {
   return `${Math.round(hours / 24)} days`
 }
 
+/** For the length of a video: 3:07 or 1:02:45. */
+export function formatClock(seconds: number): string {
+  const whole = Math.round(seconds)
+  const [hours, minutes, rest] = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60]
+  const two = (value: number): string => String(value).padStart(2, '0')
+  return hours ? `${hours}:${two(minutes)}:${two(rest)}` : `${minutes}:${two(rest)}`
+}
+
 export function formatWhen(time: number, now = Date.now()): string {
   const then = new Date(time)
   const clock = then.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
