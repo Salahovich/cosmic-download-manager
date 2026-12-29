@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	"github.com/Salahovich/cosmic-download-manager/internal/secret"
 	_ "modernc.org/sqlite"
 )
 
@@ -80,6 +81,8 @@ CREATE TABLE groups (
 `, `
 ALTER TABLE downloads ADD COLUMN start_at INTEGER;
 ALTER TABLE downloads ADD COLUMN one_by_one INTEGER NOT NULL DEFAULT 0;
+`, `
+ALTER TABLE downloads ADD COLUMN access BLOB;
 `}
 
 type Store struct{ db *sql.DB }
@@ -140,7 +143,7 @@ func (s *Store) change(work func(*sql.Tx) error) error {
 func (s *Store) Downloads() ([]*model.Download, error) {
 	rows, err := s.db.Query(`SELECT id, url, name, folder, path, status, size, received, resumable, etag,
 		last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, finished_at, quality, group_id,
-		start_at, one_by_one FROM downloads ORDER BY added_at, id`)
+		start_at, one_by_one, access FROM downloads ORDER BY added_at, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -150,14 +153,16 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 	for rows.Next() {
 		d := &model.Download{Parts: []model.Part{}}
 		var failure model.Failure
+		var access []byte
 		if err := rows.Scan(&d.ID, &d.URL, &d.Name, &d.Folder, &d.Path, &d.Status, &d.Size, &d.Received, &d.Resumable, &d.ETag,
 			&d.LastModified, &d.Connections, &d.SpeedLimit, &d.Seconds, &d.PeakSpeed, &failure.Message, &failure.Advice,
-			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group, &d.StartAt, &d.OneByOne); err != nil {
+			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group, &d.StartAt, &d.OneByOne, &access); err != nil {
 			return nil, err
 		}
 		if failure.Message != "" {
 			d.Failure = &failure
 		}
+		d.Access = unseal(access)
 		d.Kind = model.KindOf(d.Name)
 		list = append(list, d)
 		byID[d.ID] = d
@@ -193,10 +198,10 @@ func (s *Store) Add(downloads []*model.Download) error {
 		for _, d := range downloads {
 			result, err := tx.Exec(`INSERT INTO downloads (url, name, folder, path, status, received, resumable, etag,
 				last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, quality, group_id,
-				start_at, one_by_one)
-				VALUES (?, ?, ?, '', ?, 0, ?, '', '', ?, ?, 0, 0, '', '', ?, ?, ?, ?, ?)`,
+				start_at, one_by_one, access)
+				VALUES (?, ?, ?, '', ?, 0, ?, '', '', ?, ?, 0, 0, '', '', ?, ?, ?, ?, ?, ?)`,
 				d.URL, d.Name, d.Folder, d.Status, d.Resumable, d.Connections, d.SpeedLimit, d.AddedAt, d.Quality, d.Group,
-				d.StartAt, d.OneByOne)
+				d.StartAt, d.OneByOne, seal(d.Access))
 			if err != nil {
 				return err
 			}
@@ -222,10 +227,10 @@ func (s *Store) Save(downloads ...model.Download) error {
 			result, err := tx.Exec(`UPDATE downloads SET url = ?, name = ?, folder = ?, path = ?, status = ?, size = ?,
 				received = ?, resumable = ?, etag = ?, last_modified = ?, connections = ?, speed_limit = ?, seconds = ?,
 				peak_speed = ?, failure = ?, advice = ?, finished_at = ?, quality = ?, group_id = ?,
-				start_at = ?, one_by_one = ? WHERE id = ?`,
+				start_at = ?, one_by_one = ?, access = ? WHERE id = ?`,
 				d.URL, d.Name, d.Folder, d.Path, d.Status, d.Size, d.Received, d.Resumable, d.ETag, d.LastModified,
 				d.Connections, d.SpeedLimit, d.Seconds, d.PeakSpeed, failure.Message, failure.Advice, d.FinishedAt, d.Quality, d.Group,
-				d.StartAt, d.OneByOne, d.ID)
+				d.StartAt, d.OneByOne, seal(d.Access), d.ID)
 			if err != nil {
 				return err
 			}
@@ -240,6 +245,34 @@ func (s *Store) Save(downloads ...model.Download) error {
 		}
 		return nil
 	})
+}
+
+// seal locks the cookies of a download, because they can hold a login. Without a
+// lock they are not written at all, and only a restart of Cosmic loses them.
+func seal(access *model.Access) []byte {
+	if access == nil {
+		return nil
+	}
+	text, err := json.Marshal(access)
+	if err != nil {
+		return nil
+	}
+	sealed, err := secret.Seal(text)
+	if err != nil {
+		return nil
+	}
+	return sealed
+}
+
+func unseal(sealed []byte) *model.Access {
+	if len(sealed) == 0 {
+		return nil
+	}
+	access := &model.Access{}
+	if text, err := secret.Open(sealed); err != nil || json.Unmarshal(text, access) != nil {
+		return nil
+	}
+	return access
 }
 
 func saveParts(tx *sql.Tx, d model.Download) error {

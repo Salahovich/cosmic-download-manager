@@ -81,6 +81,28 @@ type Download struct {
 	// ETag and LastModified prove that the file on the server is still the same.
 	ETag         string `json:"-"`
 	LastModified string `json:"-"`
+	// Access is how the browser would have asked, for a download that came from one.
+	Access *Access `json:"-"`
+}
+
+// Access is what a browser tells a server so that it sends the file. Cookies can
+// hold a login, so they are never shown, logged or sent to any other website.
+type Access struct {
+	Referrer string   `json:"referrer,omitempty"`
+	Agent    string   `json:"agent,omitempty"`
+	Cookies  []Cookie `json:"cookies,omitempty"`
+}
+
+func (a *Access) Empty() bool { return a.Referrer == "" && a.Agent == "" && len(a.Cookies) == 0 }
+
+type Cookie struct {
+	Name   string `json:"name"`
+	Value  string `json:"value"`
+	Domain string `json:"domain"`
+	Path   string `json:"path"`
+	Secure bool   `json:"secure"`
+	// HostOnly cookies are not for subdomains.
+	HostOnly bool `json:"hostOnly"`
 }
 
 // Group keeps unfinished downloads together in the list.
@@ -154,6 +176,8 @@ type Settings struct {
 	// SignIn is where the person is signed in to video sites: empty for nowhere,
 	// "firefox", or the path of a cookies.txt file.
 	SignIn string `json:"signIn"`
+	// AskBrowserLinks opens the window for each link from a browser. Otherwise files start at once.
+	AskBrowserLinks bool `json:"askBrowserLinks"`
 }
 
 func DefaultSettings(folder string) Settings {
@@ -169,6 +193,7 @@ func DefaultSettings(folder string) Settings {
 		NotifyWhenFinished: true,
 		NotifyWhenFailed:   true,
 		VideoQuality:       "1080",
+		AskBrowserLinks:    true,
 	}
 }
 

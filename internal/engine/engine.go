@@ -89,6 +89,8 @@ type Engine struct {
 	closing bool
 	// watching is true while something looks at the clock for snoozed downloads.
 	watching bool
+	// access is how a browser would ask for links it has sent.
+	access map[string]*model.Access
 
 	number          int64
 	changed         map[string]bool
@@ -121,7 +123,7 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 	e := &Engine{
 		client: fetch.NewClient(), store: db, events: events,
 		asking: make(chan struct{}, inspections), wake: make(chan struct{}, 1), quit: make(chan struct{}), ended: make(chan struct{}),
-		jobs: map[string]*job{}, changed: map[string]bool{},
+		jobs: map[string]*job{}, changed: map[string]bool{}, access: map[string]*model.Access{},
 		settings: model.DefaultSettings(downloadsFolder),
 	}
 	e.list, err = db.Downloads()
@@ -350,7 +352,7 @@ func (e *Engine) Add(entries []model.NewDownload, group string) error {
 			URL: entry.URL, Name: name, Kind: model.KindOf(name), Folder: cmp.Or(entry.Folder, settings.Folder),
 			Status: model.Queued, Parts: []model.Part{}, Connections: clampConnections(entry.Connections),
 			SpeedLimit: entry.SpeedLimit, Quality: quality, Resumable: true, AddedAt: now + int64(index),
-			StartAt: entry.StartAt, OneByOne: entry.OneByOne,
+			StartAt: entry.StartAt, OneByOne: entry.OneByOne, Access: e.accessTo(entry.URL),
 		}
 		if settings.SortByKind {
 			d.Folder = filepath.Join(d.Folder, d.Kind.Folder())
@@ -583,7 +585,7 @@ func (e *Engine) Edit(ids []string, changes Changes) error {
 // relink gives a download a new link and continues, if the server can prove
 // that it is the same file. Call it with the lock.
 func (e *Engine) relink(d *model.Download, link string) {
-	d.URL = link
+	d.URL, d.Access = link, e.access[link]
 	if d.ETag == "" && d.LastModified == "" {
 		e.restart(d)
 		return

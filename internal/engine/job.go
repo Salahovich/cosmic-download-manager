@@ -110,7 +110,7 @@ func (e *Engine) download(ctx context.Context, j *job, d model.Download) (string
 	}
 	options.Known, options.Tries = known, e.settings.Tries
 	options.Connections, options.Limiter = e.connections(now), e.limiter(now)
-	run := fetch.NewTransfer(e.client, options)
+	run := fetch.NewTransfer(e.client.As(d.Access), options)
 	j.transfer = run
 	e.mu.Unlock()
 
@@ -321,7 +321,7 @@ func (e *Engine) finish(j *job, id, path string, err error) {
 			// Joining changes the size a little.
 			d.Received = info.Size()
 		}
-		d.Status, d.Failure = model.Finished, nil
+		d.Status, d.Failure, d.Access = model.Finished, nil, nil
 		d.Size, d.Parts = new(d.Received), []model.Part{}
 		d.FinishedAt = new(time.Now().UnixMilli())
 		// A small file can be done before its speed was ever measured.

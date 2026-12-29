@@ -3,6 +3,7 @@
 package fetch
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Salahovich/cosmic-download-manager/internal/model"
 )
 
 const (
@@ -77,6 +80,8 @@ type Client struct {
 	http *http.Client
 	// stall is how long a connection may send nothing.
 	stall time.Duration
+	// header goes with every request.
+	header http.Header
 }
 
 func NewClient() *Client {
@@ -108,6 +113,34 @@ func NewClient() *Client {
 			return nil
 		},
 	}}
+}
+
+// As returns a client that asks like a browser would. It has cookies of its own,
+// and each goes only to the website it belongs to, also after a redirect.
+func (c *Client) As(access *model.Access) *Client {
+	if access == nil {
+		return c
+	}
+	jar, _ := cookiejar.New(nil)
+	for _, cookie := range access.Cookies {
+		domain := strings.TrimPrefix(cookie.Domain, ".")
+		from := &url.URL{Scheme: "https", Host: domain, Path: cmp.Or(cookie.Path, "/")}
+		set := &http.Cookie{Name: cookie.Name, Value: cookie.Value, Path: from.Path, Secure: cookie.Secure}
+		if !cookie.HostOnly {
+			set.Domain = domain
+		}
+		jar.SetCookies(from, []*http.Cookie{set})
+	}
+	own := *c.http
+	own.Jar = jar
+	header := http.Header{}
+	if access.Referrer != "" {
+		header.Set("Referer", access.Referrer)
+	}
+	if access.Agent != "" {
+		header.Set("User-Agent", access.Agent)
+	}
+	return &Client{http: &own, stall: c.stall, header: header}
 }
 
 // source is where a file comes from.
@@ -217,8 +250,10 @@ func (c *Client) get(ctx context.Context, from source, bytes, ifRange string) (*
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "*/*")
-	for key, values := range from.header {
-		req.Header[http.CanonicalHeaderKey(key)] = values
+	for _, header := range []http.Header{c.header, from.header} {
+		for key, values := range header {
+			req.Header[http.CanonicalHeaderKey(key)] = values
+		}
 	}
 	req.Header.Set("Accept-Encoding", "identity")
 	if bytes != "" {

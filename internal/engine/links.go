@@ -43,7 +43,7 @@ func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, erro
 	asked := ctx
 	ctx, cancel := context.WithTimeout(ctx, inspectTime)
 	defer cancel()
-	info, err := e.client.Inspect(ctx, link)
+	info, err := e.client.As(e.accessTo(link)).Inspect(ctx, link)
 	if err != nil {
 		return model.LinkInfo{}, explain(err, link, 1)
 	}
