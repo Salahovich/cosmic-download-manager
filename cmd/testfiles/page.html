@@ -27,7 +27,7 @@
     }
     li {
       display: grid;
-      grid-template-columns: 1fr 80px 70px;
+      grid-template-columns: 1fr 80px 100px 70px;
       gap: 14px;
       align-items: center;
       padding: 12px 0;
@@ -40,6 +40,7 @@
     span {
       text-align: end;
     }
+    a,
     button {
       padding: 7px 14px;
       border: 0;
@@ -47,21 +48,30 @@
       background: light-dark(#1b4ed8, #346bf1);
       color: #fff;
       font: inherit;
+      text-align: center;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    li :is(a, button) {
+      padding: 5px 0;
     }
     li button {
-      padding: 5px 0;
       background: light-dark(#e4e4e7, #242424);
       color: inherit;
     }
   </style>
   <h1>Test files for Cosmic</h1>
-  <p>These files come from this computer, not from the internet. Copy a link and paste it into Cosmic.</p>
+  <p>
+    These files come from this computer, not from the internet. Download hands a file to Cosmic, as on any website.
+    That needs the browser extension: Settings, Browsers. Or copy a link and paste it into Cosmic.
+  </p>
   <button data-all>Copy all links</button>
   <ul>
     {{range .}}
     <li>
       <div>{{.Name}}<small>{{.Note}}</small></div>
       <span>{{.Text}}</span>
+      <a href="{{.Link}}" download>Download</a>
       <button data-link="{{.Link}}">Copy</button>
     </li>
     {{end}}

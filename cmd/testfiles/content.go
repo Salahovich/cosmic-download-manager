@@ -49,6 +49,8 @@ func makeEntries() []entry {
 		{Name: "holiday-video.mp4", Note: "Only noise inside, so it does not play.", Size: 300 * megabyte, body: noise},
 		{Name: "report-without-size.pdf", Note: "Comes as one stream, and the server does not say its size.", Size: 20 * megabyte, body: noise, trouble: oneStream},
 		{Name: "bad-line.7z", Note: "Every connection breaks after 3 MB. Cosmic still finishes it.", Size: 60 * megabyte, body: noise, trouble: drops},
+		{Name: "members-only.zip", Note: "Needs the cookie of this page. Works with Download, but not with a copied link.", Size: 40 * megabyte, body: noise, trouble: members},
+		{Name: "small-note.txt", Note: "Too small for Cosmic, so it stays in the browser.", Size: 40 * 1024, body: repeated{loop: []byte("A small note.\r\n")}},
 		{Name: "expires.rar", Note: "Fails after a few megabytes, like a link that expired.", Size: 80 * megabyte, body: noise, trouble: breaks},
 	}
 }

@@ -85,10 +85,10 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 
 ### Test files
 
-`go run ./cmd/testfiles` opens a page with ten links. The files are made on this computer and never use the
+`go run ./cmd/testfiles` opens a page with twelve files. They are made on this computer and never use the
 internet, but they behave like real downloads: their speed goes up and down, one is 1 GB, one does not tell
-its size, one loses its connection again and again, and one is refused. Choose Copy all links and paste them
-in Cosmic. `-speed 50` makes them faster.
+its size, one loses its connection again and again, one needs a cookie, and one is refused. Download tries the
+browser extension and the small window. Copy all links is for pasting them in Cosmic. `-speed 50` makes them faster.
 
 For a very long list, open the interface in a browser with `?downloads=5000` at the end of the address.
 

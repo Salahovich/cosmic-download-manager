@@ -49,10 +49,19 @@ const (
 	drops
 	// breaks refuses everything after the first megabytes, like a link that expired.
 	breaks
+	// members refuses everybody who has not opened the page first, like a website with a sign-in.
+	members
 )
 
+const memberCookie = "member"
+
 func (e entry) Link() string { return "/files/" + url.PathEscape(e.Name) }
-func (e entry) Text() string { return fmt.Sprintf("%.0f MB", max(1, float64(e.Size)/megabyte)) }
+func (e entry) Text() string {
+	if e.Size < megabyte {
+		return fmt.Sprintf("%d KB", e.Size/1024)
+	}
+	return fmt.Sprintf("%.0f MB", float64(e.Size)/megabyte)
+}
 
 func main() {
 	address := flag.String("address", "127.0.0.1:8099", "where to listen")
@@ -67,6 +76,7 @@ func main() {
 	}
 	list := template.Must(template.New("page").Parse(page))
 	http.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: memberCookie, Value: "yes", Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
 		if err := list.Execute(w, entries); err != nil {
 			log.Println(err)
 		}
@@ -105,6 +115,11 @@ func (e *entry) serve(w http.ResponseWriter, r *http.Request, speed float64) {
 			return
 		}
 		return
+	case members:
+		if _, err := r.Cookie(memberCookie); err != nil {
+			http.Error(w, "Sign in first.", http.StatusForbidden)
+			return
+		}
 	case drops:
 		slow.left = 3 * megabyte
 	case breaks:
