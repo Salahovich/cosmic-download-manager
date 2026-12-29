@@ -33,19 +33,35 @@ func Create(folder, name string) (*os.File, error) {
 	return file, nil
 }
 
+// CreateFolder makes a folder for the parts of an unfinished file, under a name
+// nobody uses.
+func CreateFolder(folder, name string) (string, error) {
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		return "", err
+	}
+	return free(folder, CleanName(name)+Suffix, func(path string) error { return os.Mkdir(path, 0o755) })
+}
+
 // Open continues an unfinished file.
 func Open(path string) (*os.File, error) { return os.OpenFile(path, os.O_RDWR, 0) }
 
 // Fit sets the size of the file, after checking that the drive has room for it.
 func Fit(file *os.File, size int64) error {
-	free, err := freeSpace(filepath.Dir(file.Name()))
-	if err == nil && free < size {
-		return &NoSpaceError{Need: size, Free: free}
+	if err := Room(filepath.Dir(file.Name()), size); err != nil {
+		return err
 	}
 	if err := file.Truncate(0); err != nil {
 		return err
 	}
 	return file.Truncate(size)
+}
+
+// Room checks that a drive has space for so many bytes.
+func Room(folder string, size int64) error {
+	if free, err := freeSpace(folder); err == nil && free < size {
+		return &NoSpaceError{Need: size, Free: free}
+	}
+	return nil
 }
 
 // Place moves a file to a folder and a name. It never replaces another file:
@@ -85,16 +101,24 @@ func Place(from, folder, name string) (string, error) {
 	return target, nil
 }
 
-func reserve(folder, name string) (*os.File, error) {
+func reserve(folder, name string) (file *os.File, err error) {
+	_, err = free(folder, name, func(path string) (err error) {
+		file, err = os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
+		return err
+	})
+	return file, err
+}
+
+// free adds a number to the name until nothing with this name exists.
+func free(folder, name string, create func(path string) error) (string, error) {
 	stem, extension := split(name)
 	for number := 0; ; number++ {
 		path := filepath.Join(folder, name)
 		if number > 0 {
 			path = filepath.Join(folder, fmt.Sprintf("%s (%d)%s", stem, number, extension))
 		}
-		file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
-		if !errors.Is(err, os.ErrExist) {
-			return file, err
+		if err := create(path); !errors.Is(err, os.ErrExist) {
+			return path, err
 		}
 	}
 }
