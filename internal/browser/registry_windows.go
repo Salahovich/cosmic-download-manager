@@ -5,7 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unsafe"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -42,29 +44,78 @@ func defaultValue(root registry.Key, path string) string {
 	return value
 }
 
-// installed tells whether a program is on this computer, and returns its icon.
-func installed(program string) (icon string, found bool) {
+// installed returns where a browser is on this computer, or an empty text.
+func installed(k known) string {
 	for _, root := range []registry.Key{registry.CURRENT_USER, registry.LOCAL_MACHINE} {
-		path := strings.Trim(defaultValue(root, `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\`+program), `"`)
-		if path == "" {
-			continue
+		found := []string{defaultValue(root, `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\`+k.program)}
+		// Browsers also tell Windows about themselves here, to become the default one.
+		const clients = `SOFTWARE\Clients\StartMenuInternet`
+		if key, err := registry.OpenKey(root, clients, registry.ENUMERATE_SUB_KEYS); err == nil {
+			names, _ := key.ReadSubKeyNames(-1)
+			_ = key.Close()
+			for _, name := range names {
+				found = append(found, defaultValue(root, clients+`\`+name+`\shell\open\command`))
+			}
 		}
-		if _, err := os.Stat(path); err == nil {
-			return logoIn(filepath.Dir(path)), true
-		}
-	}
-	return "", false
-}
-
-// logoIn finds the picture that a browser brings for the Start menu.
-func logoIn(folder string) string {
-	for _, pattern := range []string{`*\VisualElements\Logo.png`, `browser\VisualElements\VisualElements_150.png`} {
-		paths, _ := filepath.Glob(filepath.Join(folder, pattern))
-		for _, path := range paths {
-			if image, err := os.ReadFile(path); err == nil && len(image) < 1<<18 {
-				return crop(image)
+		for _, command := range found {
+			// Some name a small program next to the browser, which starts it.
+			path := filepath.Join(filepath.Dir(programIn(command)), k.program)
+			if !k.is(path) {
+				continue
+			}
+			if _, err := os.Stat(path); err == nil {
+				return path
 			}
 		}
 	}
 	return ""
+}
+
+// programIn returns the path at the start of a command, which can be in quotes.
+func programIn(command string) string {
+	if rest, quoted := strings.CutPrefix(command, `"`); quoted {
+		path, _, _ := strings.Cut(rest, `"`)
+		return path
+	}
+	return command
+}
+
+// ancestors returns the programs that this one was started by, the nearest first.
+// Some browsers have a command window in between.
+func ancestors() []string {
+	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return nil
+	}
+	defer windows.CloseHandle(snapshot)
+	parents := map[uint32]uint32{}
+	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
+	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
+		parents[entry.ProcessID] = entry.ParentProcessID
+	}
+	var paths []string
+	id := windows.GetCurrentProcessId()
+	for range 4 {
+		if id = parents[id]; id == 0 {
+			break
+		}
+		if path := pathOf(id); path != "" {
+			paths = append(paths, path)
+		}
+	}
+	return paths
+}
+
+func pathOf(process uint32) string {
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, process)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(handle)
+	text := make([]uint16, windows.MAX_LONG_PATH)
+	length := uint32(len(text))
+	if windows.QueryFullProcessImageName(handle, 0, &text[0], &length) != nil {
+		return ""
+	}
+	return windows.UTF16ToString(text[:length])
 }

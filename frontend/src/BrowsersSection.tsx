@@ -70,7 +70,8 @@ export function BrowsersSection({ settings, save, run }: SectionProps) {
       ))}
       {browsers?.length === 0 && (
         <p className="settings-none">
-          Cosmic found no browser it can work with. It knows Chrome, Edge, Brave and Firefox.
+          Cosmic found no browser it can work with. It knows Chrome, Edge, Firefox, Opera, Opera GX, Brave,
+          Vivaldi, Chromium, LibreWolf, Waterfox, Zen and Floorp.
         </p>
       )}
       <Setting
@@ -103,10 +104,18 @@ export function BrowsersSection({ settings, save, run }: SectionProps) {
   )
 }
 
+/**
+ * These ask where to save a file before they tell the extension about it, so
+ * that comes before Cosmic unless the person turns it off.
+ */
+const ASKS_FIRST: Record<string, string> = {
+  vivaldi: 'At the next download, tick “Always Save Files to Default Download Location” and press Save.',
+  librewolf: 'In its settings, under Downloads, turn off “Ask where to save files before downloading”.',
+}
+
 /** What the person has to do in the browser, because no program may do it for them. */
 function BrowserSteps({ browser, run, onClose }: { browser: Browser; run: Run; onClose: () => void }) {
-  const { id, name, page, extension, seen } = browser
-  const firefox = id === 'firefox'
+  const { id, name, page, extension, seen, firefox } = browser
   return (
     <Dialog title={`Connect ${name}`} onClose={onClose}>
       {(close) => (
@@ -148,11 +157,17 @@ function BrowserSteps({ browser, run, onClose }: { browser: Browser; run: Run; o
               )}
               {firefox && (
                 <p className="note">
-                  Firefox forgets the extension when you close it. That changes once the extension is in the
-                  add-on store.
+                  {name} forgets the extension when you close it. That changes once the extension is in the
+                  add-on store of Firefox.
                 </p>
               )}
             </li>
+            {ASKS_FIRST[id] && (
+              <li>
+                <p>{ASKS_FIRST[id]}</p>
+                <p className="note">Otherwise {name} asks where to save each file before Cosmic gets it.</p>
+              </li>
+            )}
           </ol>
           <div className="dialog-actions">
             <p className="connected" role="status" data-done={seen > 0 || undefined}>

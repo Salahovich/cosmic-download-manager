@@ -31,10 +31,10 @@ after another when nothing else does. Cosmic has to be running then, in the tray
 
 ![The settings page that connects browsers](docs/browsers.png)
 
-Settings, Browsers connects Chrome, Edge, Brave and Firefox with a small extension. From then on, Cosmic takes over
-what the browser is about to download, also files behind a sign-in. A right click on a link, a selection or a page with
-a video sends it to Cosmic, and the button in the toolbar lists all files on a page. If Cosmic cannot get a file, the
-browser downloads it as always.
+Settings, Browsers connects Chrome, Edge, Firefox, Opera, Opera GX, Brave, Vivaldi, Chromium, LibreWolf,
+Waterfox, Zen and Floorp with a small extension. From then on, Cosmic takes over what the browser is about to download,
+also files behind a sign-in. A right click on a link, a selection or a page with a video sends it to Cosmic, and the
+button in the toolbar lists all files on a page. If Cosmic cannot get a file, the browser downloads it as always.
 
 ![The small window: a new download, its progress, and the finished file](docs/small-window.png)
 
@@ -76,7 +76,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | --- | --- |
 | `main.go` | Window and tray icon |
 | `internal` | Download engine |
-| `extension` | Browser extension |
+| `extension` | Browser extension. `go run ./cmd/extension` packs it for the stores |
 | `cmd/testfiles` | Server with test files |
 | `frontend/src` | Interface |
 | `frontend/src/backend` | Connection to the engine, and the simulator |

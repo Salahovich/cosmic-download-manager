@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Salahovich/cosmic-download-manager/extension"
@@ -25,11 +26,26 @@ type Bridge struct {
 	host   string
 	// start runs Cosmic in the tray.
 	start func() error
+
+	mu sync.Mutex
+	// icons has those of the programs that were read already.
+	icons map[string]string
+}
+
+func (b *Bridge) icon(program string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	icon, known := b.icons[program]
+	if !known {
+		icon = iconOf(program)
+		b.icons[program] = icon
+	}
+	return icon
 }
 
 // New keeps its files in a folder of its own. Host is the name that browsers know Cosmic by.
 func New(folder, host string) *Bridge {
-	return &Bridge{folder: folder, host: host, start: startHidden}
+	return &Bridge{folder: folder, host: host, start: startHidden, icons: map[string]string{}}
 }
 
 // StartedByBrowser tells from the arguments of the program whether a browser has a question.

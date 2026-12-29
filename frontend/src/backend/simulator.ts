@@ -67,6 +67,7 @@ const browser = (id: string, name: string, page: string, folder: string): Browse
   setUp: false,
   seen: 0,
   page,
+  firefox: folder.startsWith('firefox'),
   extension: EXTENSION + folder,
 })
 
@@ -74,7 +75,7 @@ const TOOLS: ToolsStatus = { ready: false, installing: false, received: 0, size:
 const VIDEO_SITES = new Set(
   'youtube x instagram facebook tiktok vimeo dailymotion twitch reddit pinterest'.split(' '),
 )
-const ROWS = [2160, 1440, 1080, 720, 480, 360]
+const ROWS = [4320, 2160, 1440, 1080, 720, 480, 360, 240, 144]
 const isFile = (name: string): boolean => kindOf(name) !== 'other'
 
 function videoInfo(url: string, name: string): LinkInfo {
@@ -239,6 +240,8 @@ export class Simulator implements Backend {
     browser('chrome', 'Google Chrome', 'chrome://extensions', 'chromium'),
     browser('edge', 'Microsoft Edge', 'edge://extensions', 'chromium'),
     browser('firefox', 'Firefox', 'about:debugging#/runtime/this-firefox', 'firefox\\manifest.json'),
+    browser('opera', 'Opera', 'opera://extensions', 'chromium'),
+    browser('brave', 'Brave', 'brave://extensions', 'chromium'),
   ]
   private browserListeners = new Set<() => void>()
   private files: FileRecord[]

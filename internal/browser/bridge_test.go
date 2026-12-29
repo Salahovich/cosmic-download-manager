@@ -126,7 +126,7 @@ func TestKnowsBrowsersByTheirArguments(t *testing.T) {
 
 func TestSetsUpAndDisconnects(t *testing.T) {
 	b := bridge(t)
-	if err := b.SetUp("opera"); err == nil {
+	if err := b.SetUp("netscape"); err == nil {
 		t.Error("an unknown browser was set up")
 	}
 	for _, id := range []string{"chromium", "firefox"} {
@@ -159,5 +159,66 @@ func TestSetsUpAndDisconnects(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(b.folder, "chromium", "rules.test.js")); err == nil {
 		t.Error("the tests were installed too")
+	}
+}
+
+func TestTellsBrowsersApart(t *testing.T) {
+	for path, want := range map[string]string{
+		`C:\Program Files\Google\Chrome\Application\chrome.exe`:              "chrome",
+		`C:\Users\a\AppData\Local\Chromium\Application\chrome.exe`:           "chromium",
+		`C:\Users\a\AppData\Local\Programs\Opera\opera.exe`:                  "opera",
+		`C:\Users\a\AppData\Local\Programs\Opera GX\opera.exe`:               "operagx",
+		`C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe`: "brave",
+		`C:\Program Files\Zen Browser\zen.exe`:                               "zen",
+		`C:\Windows\System32\cmd.exe`:                                        "",
+	} {
+		got := ""
+		for _, k := range browsers {
+			if k.is(path) {
+				got += k.id
+			}
+		}
+		if got != want {
+			t.Errorf("%s is %q", path, got)
+		}
+	}
+}
+
+func TestBrowsersCanShareAPlace(t *testing.T) {
+	b := bridge(t)
+	k, _ := find("librewolf")
+	setUp := func(id string) bool {
+		k, _ := find(id)
+		return b.isSetUp(k)
+	}
+	for _, id := range []string{"librewolf", "zen"} {
+		if err := b.SetUp(id); err != nil {
+			t.Skip(err)
+		}
+		t.Cleanup(func() { _ = b.Disconnect(id) })
+	}
+	if !setUp("librewolf") || !setUp("zen") || setUp("firefox") {
+		t.Error("the wrong ones are set up")
+	}
+	if err := b.Disconnect("librewolf"); err != nil || setUp("librewolf") || !setUp("zen") {
+		t.Error("one took the other with it:", err)
+	}
+	if err := b.Disconnect("zen"); err != nil || registered(k.registry, b.host) != "" {
+		t.Error("the place is still in use:", err)
+	}
+}
+
+func TestKeepsBrowsersOfOlderVersions(t *testing.T) {
+	b := bridge(t)
+	k, _ := find("chromium")
+	if err := register(k.registry, b.host, b.manifest(k.family)); err != nil {
+		t.Skip(err)
+	}
+	t.Cleanup(func() { _ = unregister(k.registry, b.host) })
+	if err := note(b.seen(k.id)); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Refresh(); err != nil || !b.isSetUp(k) {
+		t.Error("it is not connected anymore:", err)
 	}
 }

@@ -269,6 +269,8 @@ export interface Browser {
   seen: number
   /** The address where the browser lists its extensions. */
   page: string
+  /** Whether it has the engine of Firefox, as others do too. Those load an extension in another way. */
+  firefox: boolean
   /** The folder or file to load there. */
   extension: string
 }

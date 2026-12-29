@@ -6,6 +6,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/Salahovich/cosmic-download-manager/extension"
@@ -24,22 +26,60 @@ type Browser struct {
 	Seen int64 `json:"seen"`
 	// Page is the address where the browser lists its extensions.
 	Page string `json:"page"`
+	// Firefox is true for all browsers with its engine. They load an extension in another way.
+	Firefox bool `json:"firefox"`
 	// Extension is what to load there.
 	Extension string `json:"extension"`
 }
 
 type known struct {
-	id, name, page string
-	// program is its file, and registry the place where it looks for programs to talk to.
-	program, registry string
+	id, name string
+	family   family
+	page     string
+	// program is its file. Several browsers can have the same, and then a part of its path tells them apart.
+	program, folder string
+	// registry is the place where it looks for programs to talk to. Many look where Chrome does.
+	registry string
 }
 
+// family is the name of the folder with the extension. All browsers with the engine of Chrome share one.
+type family string
+
+const (
+	chromium family = "chromium"
+	firefox  family = "firefox"
+
+	ofChrome  = `Software\Google\Chrome`
+	ofMozilla = `Software\Mozilla`
+
+	firefoxPage = "about:debugging#/runtime/this-firefox"
+)
+
 var browsers = []known{
-	{"chrome", "Google Chrome", "chrome://extensions", "chrome.exe", `Software\Google\Chrome`},
-	{"edge", "Microsoft Edge", "edge://extensions", "msedge.exe", `Software\Microsoft\Edge`},
-	{"brave", "Brave", "brave://extensions", "brave.exe", `Software\BraveSoftware\Brave-Browser`},
-	{"firefox", "Firefox", "about:debugging#/runtime/this-firefox", "firefox.exe", `Software\Mozilla`},
-	{"chromium", "Chromium", "chrome://extensions", "chromium.exe", `Software\Chromium`},
+	{"chrome", "Google Chrome", chromium, "chrome://extensions", "chrome.exe", `\google\`, ofChrome},
+	{"edge", "Microsoft Edge", chromium, "edge://extensions", "msedge.exe", "", `Software\Microsoft\Edge`},
+	{"firefox", "Firefox", firefox, firefoxPage, "firefox.exe", "", ofMozilla},
+	{"opera", "Opera", chromium, "opera://extensions", "opera.exe", "", ofChrome},
+	{"operagx", "Opera GX", chromium, "opera://extensions", "opera.exe", "opera gx", ofChrome},
+	{"brave", "Brave", chromium, "brave://extensions", "brave.exe", "", ofChrome},
+	{"vivaldi", "Vivaldi", chromium, "vivaldi://extensions", "vivaldi.exe", "", ofChrome},
+	{"chromium", "Chromium", chromium, "chrome://extensions", "chrome.exe", "chromium", `Software\Chromium`},
+	{"librewolf", "LibreWolf", firefox, firefoxPage, "librewolf.exe", "", ofMozilla},
+	{"waterfox", "Waterfox", firefox, firefoxPage, "waterfox.exe", "", ofMozilla},
+	{"zen", "Zen", firefox, firefoxPage, "zen.exe", "", ofMozilla},
+	{"floorp", "Floorp", firefox, firefoxPage, "floorp.exe", "", ofMozilla},
+}
+
+// is tells whether a program is this browser.
+func (k known) is(path string) bool {
+	path = strings.ToLower(path)
+	if filepath.Base(path) != k.program || !strings.Contains(path, k.folder) {
+		return false
+	}
+	// Another one with the same program can know the folder better.
+	return !slices.ContainsFunc(browsers, func(other known) bool {
+		return other.program == k.program && len(other.folder) > len(k.folder) && strings.Contains(path, other.folder)
+	})
 }
 
 func find(id string) (known, error) {
@@ -51,37 +91,58 @@ func find(id string) (known, error) {
 	return known{}, errors.New("Cosmic does not know this browser.")
 }
 
-// family is the name of the folder with the extension. All but Firefox share one.
-func (k known) family() string {
-	if k.id == "firefox" {
-		return "firefox"
-	}
-	return "chromium"
-}
-
-func (b *Bridge) manifest(family string) string { return filepath.Join(b.folder, family+".json") }
+func (b *Bridge) manifest(f family) string { return filepath.Join(b.folder, string(f)+".json") }
 
 func (b *Bridge) seen(id string) string { return filepath.Join(b.folder, "seen", id) }
 
-// saw remembers when the extension spoke, as the time of a file.
-func (b *Bridge) saw(id string) {
-	if _, err := find(id); err != nil || os.MkdirAll(filepath.Dir(b.seen(id)), 0o700) != nil {
-		return
+// chosen is a file that is there while the person has a browser set up. The
+// registry alone cannot tell, because several browsers look at the same place.
+func (b *Bridge) chosen(id string) string { return filepath.Join(b.folder, "chosen", id) }
+
+func (b *Bridge) isSetUp(k known) bool {
+	_, err := os.Stat(b.chosen(k.id))
+	return err == nil && registered(k.registry, b.host) == b.manifest(k.family)
+}
+
+// note makes an empty file, whose time is now.
+func note(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
 	}
-	_ = os.WriteFile(b.seen(id), nil, 0o600)
-	_ = os.Chtimes(b.seen(id), time.Time{}, time.Now())
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		return err
+	}
+	return os.Chtimes(path, time.Time{}, time.Now())
+}
+
+// saw remembers that the extension of a browser spoke. Its own word for the
+// browser only counts when Windows does not know who asks, because many call
+// themselves Chrome.
+func (b *Bridge) saw(id string) {
+	for _, path := range ancestors() {
+		if at := slices.IndexFunc(browsers, func(k known) bool { return k.is(path) }); at >= 0 {
+			id = browsers[at].id
+			break
+		}
+	}
+	if _, err := find(id); err == nil {
+		_ = note(b.seen(id))
+	}
 }
 
 // Browsers returns those on this computer.
 func (b *Bridge) Browsers() []Browser {
 	found := []Browser{}
 	for _, k := range browsers {
-		browser := Browser{ID: k.id, Name: k.name, Page: k.page, Extension: filepath.Join(b.folder, k.family())}
-		if k.id == "firefox" {
+		browser := Browser{ID: k.id, Name: k.name, Page: k.page, Extension: filepath.Join(b.folder, string(k.family)), Firefox: k.family == firefox}
+		if browser.Firefox {
 			browser.Extension = filepath.Join(browser.Extension, "manifest.json")
 		}
-		browser.Icon, browser.Installed = installed(k.program)
-		browser.SetUp = registered(k.registry, b.host) == b.manifest(k.family())
+		if path := installed(k); path != "" {
+			browser.Installed = true
+			browser.Icon = b.icon(path)
+		}
+		browser.SetUp = b.isSetUp(k)
 		if info, err := os.Stat(b.seen(k.id)); err == nil && browser.SetUp {
 			browser.Seen = info.ModTime().UnixMilli()
 		}
@@ -99,10 +160,13 @@ func (b *Bridge) SetUp(id string) error {
 	if err != nil {
 		return err
 	}
-	if err := b.writeFiles(k.family()); err != nil {
+	if err := b.writeFiles(k.family); err != nil {
 		return err
 	}
-	return register(k.registry, b.host, b.manifest(k.family()))
+	if err := register(k.registry, b.host, b.manifest(k.family)); err != nil {
+		return err
+	}
+	return note(b.chosen(id))
 }
 
 // Disconnect takes back what SetUp gave.
@@ -112,31 +176,50 @@ func (b *Bridge) Disconnect(id string) error {
 		return err
 	}
 	_ = os.Remove(b.seen(id))
+	if err := os.Remove(b.chosen(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if slices.ContainsFunc(browsers, func(other known) bool { return other.registry == k.registry && b.isSetUp(other) }) {
+		return nil
+	}
 	return unregister(k.registry, b.host)
 }
 
 // Refresh brings the files up to date, because Cosmic may be newer or in another folder now.
 func (b *Bridge) Refresh() error {
-	done := map[string]bool{}
+	b.adopt()
+	done := map[family]bool{}
 	for _, k := range browsers {
-		if done[k.family()] || registered(k.registry, b.host) != b.manifest(k.family()) {
+		if done[k.family] || !b.isSetUp(k) {
 			continue
 		}
-		done[k.family()] = true
-		if err := b.writeFiles(k.family()); err != nil {
+		done[k.family] = true
+		if err := b.writeFiles(k.family); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (b *Bridge) writeFiles(family string) error {
-	files, err := extension.Files(b.host, family == "firefox")
+// adopt keeps the browsers connected that were set up before Cosmic noted which ones are.
+func (b *Bridge) adopt() {
+	if _, err := os.Stat(filepath.Join(b.folder, "chosen")); !errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	for _, k := range browsers {
+		if _, err := os.Stat(b.seen(k.id)); err == nil && registered(k.registry, b.host) == b.manifest(k.family) {
+			_ = note(b.chosen(k.id))
+		}
+	}
+}
+
+func (b *Bridge) writeFiles(f family) error {
+	files, err := extension.Files(b.host, f == firefox)
 	if err != nil {
 		return err
 	}
 	for name, content := range files {
-		if err := replace(filepath.Join(b.folder, family, filepath.FromSlash(name)), content); err != nil {
+		if err := replace(filepath.Join(b.folder, string(f), filepath.FromSlash(name)), content); err != nil {
 			return err
 		}
 	}
@@ -146,7 +229,7 @@ func (b *Bridge) writeFiles(family string) error {
 	}
 	manifest := map[string]any{"name": b.host, "description": "Cosmic Download Manager", "path": program, "type": "stdio"}
 	// No other extension may start Cosmic.
-	if family == "firefox" {
+	if f == firefox {
 		manifest["allowed_extensions"] = []string{extension.FirefoxID}
 	} else {
 		manifest["allowed_origins"] = []string{"chrome-extension://" + extension.ChromiumID + "/"}
@@ -155,7 +238,7 @@ func (b *Bridge) writeFiles(family string) error {
 	if err != nil {
 		return err
 	}
-	return replace(b.manifest(family), text)
+	return replace(b.manifest(f), text)
 }
 
 // replace leaves a file alone that is the same already.

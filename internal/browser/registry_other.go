@@ -14,4 +14,8 @@ func register(string, string, string) error {
 
 func unregister(string, string) error { return nil }
 
-func installed(string) (string, bool) { return "", false }
+func installed(known) string { return "" }
+
+func ancestors() []string { return nil }
+
+func iconOf(string) string { return "" }

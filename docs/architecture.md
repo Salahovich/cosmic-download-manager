@@ -249,8 +249,13 @@ refused the connection of the development computer, and Reddit wants a sign-in.
 ![From a click in the browser to a download in Cosmic](diagrams/engine-browser.svg)
 
 The files are in [extension](../extension). There is nothing to build: Cosmic writes them to
-`%LOCALAPPDATA%\Cosmic\browser` when the person presses Set up in Settings, Browsers. Chrome, Edge and Brave
-share one copy, and Firefox gets its own `manifest.json`.
+`%LOCALAPPDATA%\Cosmic\browser` when the person presses Set up in Settings, Browsers. There is one
+extension for all browsers. Those with the engine of Chrome share one copy, and those with the engine of Firefox share
+another, which only has a few other lines in its `manifest.json`. `go run ./cmd/extension` packs both for the stores.
+
+**Which browser.** The list is in [setup.go](../internal/browser/setup.go). Many browsers look for programs to talk to
+where Chrome or Firefox does, so the registry cannot tell which of them the person has set up. Cosmic notes that in the
+folder `chosen`. Many also call themselves Chrome, so Cosmic looks which program has started it.
 
 **How they talk.** A browser cannot talk to a running program. It can only start one that is registered for it, send
 one question, and read one answer (native messaging). That program is Cosmic itself. `main` sees from its arguments
@@ -303,8 +308,9 @@ the person uses its menu or opens its panel.
 
 | Checked with the real extension (December 2026) | |
 | --- | --- |
-| Edge 159, Chromium, Firefox 162 | Work |
-| Chrome, Brave | Same extension as Edge, not tried |
+| Edge 159, Chromium, Brave 1.102, Opera 142, Firefox 162, Zen 1.28, Floorp 12.21 | Work |
+| Vivaldi 8.3, LibreWolf 162 | Work, once they no longer ask where to save each file. They ask before the extension hears of it |
+| Chrome, Opera GX, Waterfox | Same engines and same places in the registry, not tried |
 
 Browsers want the person to load the extension by hand while it is not in their stores. Firefox also forgets it when it
 closes, until Mozilla has signed it.
