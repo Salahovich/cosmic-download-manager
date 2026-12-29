@@ -6,7 +6,10 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const otherDrive = windows.ERROR_NOT_SAME_DEVICE
+const (
+	otherDrive = windows.ERROR_NOT_SAME_DEVICE
+	inUse      = windows.ERROR_SHARING_VIOLATION
+)
 
 // makeSparse stops Windows from filling everything before a far write with zeros.
 func makeSparse(file *os.File) error {

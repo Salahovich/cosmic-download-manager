@@ -9,7 +9,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const otherDrive = unix.EXDEV
+const (
+	otherDrive = unix.EXDEV
+	inUse      = unix.EBUSY
+)
 
 // Files are sparse by themselves here.
 func makeSparse(*os.File) error { return nil }

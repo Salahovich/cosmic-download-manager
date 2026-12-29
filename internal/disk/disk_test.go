@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCleanName(t *testing.T) {
@@ -116,5 +117,26 @@ func TestPlaceChangesCapitals(t *testing.T) {
 	path, err := Place(filepath.Join(folder, "a.txt"), folder, "A.txt")
 	if err != nil || filepath.Base(path) != "A.txt" || read(t, path) != "bytes" {
 		t.Errorf("got %s, %v", path, err)
+	}
+}
+
+func TestPlaceWaitsForOtherPrograms(t *testing.T) {
+	folder := t.TempDir()
+	from := filepath.Join(folder, "new.bin")
+	if err := os.WriteFile(from, []byte("data"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A virus scanner looks into a new file like this.
+	scanner, err := os.Open(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(200*time.Millisecond, func() { scanner.Close() })
+	path, err := Place(from, folder, "final.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); string(data) != "data" {
+		t.Errorf("%s holds %q", path, data)
 	}
 }

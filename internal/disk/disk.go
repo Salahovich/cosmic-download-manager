@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Suffix marks a file that is not complete yet.
@@ -78,7 +79,7 @@ func Place(from, folder, name string) (string, error) {
 	}
 	// Only capital letters change, and the drive sees both names as one file.
 	if same, err := os.Stat(target); err == nil && os.SameFile(source, same) {
-		return target, os.Rename(from, target)
+		return target, rename(from, target)
 	}
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return "", err
@@ -90,7 +91,7 @@ func Place(from, folder, name string) (string, error) {
 	}
 	target = holder.Name()
 	holder.Close()
-	err = os.Rename(from, target)
+	err = rename(from, target)
 	if errors.Is(err, otherDrive) {
 		err = copyAcross(from, target)
 	}
@@ -99,6 +100,17 @@ func Place(from, folder, name string) (string, error) {
 		return "", err
 	}
 	return target, nil
+}
+
+// rename waits a moment for programs that look into the file, such as a virus
+// scanner, which often does so just after the last byte is written.
+func rename(from, to string) error {
+	err := os.Rename(from, to)
+	for wait := 25 * time.Millisecond; errors.Is(err, inUse) && wait < time.Second; wait *= 2 {
+		time.Sleep(wait)
+		err = os.Rename(from, to)
+	}
+	return err
 }
 
 func reserve(folder, name string) (file *os.File, err error) {
