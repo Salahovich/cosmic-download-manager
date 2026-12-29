@@ -29,6 +29,9 @@ func (l *Limiter) Set(bytesPerSecond int64) {
 	l.bucket.SetLimit(rate.Limit(bytesPerSecond))
 }
 
+// Bucket is for a library that asks for its share by itself.
+func (l *Limiter) Bucket() *rate.Limiter { return l.bucket }
+
 func (l *Limiter) unlimited() bool { return l.bucket.Limit() == rate.Inf }
 
 // chunk is how much to read at once.

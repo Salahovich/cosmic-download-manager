@@ -100,7 +100,13 @@ func (e *Engine) wantsAwake() bool {
 	if !e.outage.began.IsZero() {
 		return time.Since(e.outage.began) < awakeOffline
 	}
-	return len(e.jobs) > 0
+	for _, j := range e.jobs {
+		// A torrent can wait for days until somebody has it.
+		if j.torrent == nil || time.Since(j.moved) < awakeOffline {
+			return true
+		}
+	}
+	return false
 }
 
 // stayAwake tells the computer when that changes. Only the loop calls it.

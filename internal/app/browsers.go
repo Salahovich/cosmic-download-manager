@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 
+	"github.com/Salahovich/cosmic-download-manager/internal/assoc"
 	"github.com/Salahovich/cosmic-download-manager/internal/browser"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -22,6 +23,9 @@ type BrowserLink struct {
 func ListenToBrowsers(s *Service, show func()) {
 	if err := s.bridge.Refresh(); err != nil {
 		log.Println("could not renew the browser extension:", err)
+	}
+	if err := assoc.Refresh(HiddenFlag); err != nil {
+		log.Println("could not renew the link to torrents:", err)
 	}
 	s.show = show
 	listener, err := s.bridge.Listen(func(request browser.Request) browser.Reply { return s.answer(request, show) })
@@ -89,6 +93,7 @@ func (s *Service) answer(request browser.Request, show func()) browser.Reply {
 // take downloads a file at once, or asks in the window, whatever the person has chosen.
 func (s *Service) take(link browser.Link, info *model.LinkInfo, show func()) error {
 	settings := s.engine.Settings()
+	link = settle(link, info)
 	if settings.AskBrowserLinks {
 		s.ask(link, info, show)
 		return nil
@@ -110,8 +115,17 @@ func (s *Service) take(link browser.Link, info *model.LinkInfo, show func()) err
 	return nil
 }
 
+// settle goes on with the magnet link when the file from the browser was a torrent.
+func settle(link browser.Link, info *model.LinkInfo) browser.Link {
+	if info != nil && info.Torrent {
+		link.URL, link.Name = info.URL, info.Name
+	}
+	return link
+}
+
 // ask shows one link before it is downloaded. Info is what is known of it, or nil.
 func (s *Service) ask(link browser.Link, info *model.LinkInfo, show func()) {
+	link = settle(link, info)
 	asked := BrowserLink{URL: link.URL, Name: link.Name, Info: info}
 	if !s.engine.Settings().SmallWindow || !s.openSmall(asked, "") {
 		s.stage([]BrowserLink{asked}, show)

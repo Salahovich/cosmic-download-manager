@@ -18,10 +18,12 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
 	"github.com/Salahovich/cosmic-download-manager/internal/tools"
+	"github.com/Salahovich/cosmic-download-manager/internal/torrent"
 )
 
 func TestMain(m *testing.M) {
 	fake.Main()
+	prepareTorrents = func(c *torrent.Client) { c.Local = true }
 	os.Exit(m.Run())
 }
 

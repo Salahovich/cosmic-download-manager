@@ -22,6 +22,7 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/network"
 	"github.com/Salahovich/cosmic-download-manager/internal/store"
 	"github.com/Salahovich/cosmic-download-manager/internal/tools"
+	"github.com/Salahovich/cosmic-download-manager/internal/torrent"
 	"github.com/Salahovich/cosmic-download-manager/internal/video"
 )
 
@@ -29,6 +30,8 @@ const (
 	reportEvery = 250 * time.Millisecond
 	// Asking about more links at once would look like an attack to a server.
 	inspections = 8
+	// noteShares is how often it is written down how much was shared.
+	noteShares = time.Minute
 )
 
 // saveEvery is how much progress a crash can cost. Only tests change it.
@@ -68,15 +71,16 @@ type Events struct {
 }
 
 type Engine struct {
-	client *fetch.Client
-	tools  *tools.Tools
-	videos *video.Reader
-	store  *store.Store
-	events Events
-	asking chan struct{}
-	wake   chan struct{}
-	quit   chan struct{}
-	ended  chan struct{}
+	client   *fetch.Client
+	tools    *tools.Tools
+	videos   *video.Reader
+	torrents *torrent.Client
+	store    *store.Store
+	events   Events
+	asking   chan struct{}
+	wake     chan struct{}
+	quit     chan struct{}
+	ended    chan struct{}
 
 	// saving keeps writes to the database in the same order as the changes.
 	saving sync.Mutex
@@ -87,10 +91,12 @@ type Engine struct {
 	// running counts jobs until their very last step, longer than jobs does.
 	running sync.WaitGroup
 
-	mu       sync.Mutex
-	list     []*model.Download
-	groups   []*model.Group
-	jobs     map[string]*job
+	mu     sync.Mutex
+	list   []*model.Download
+	groups []*model.Group
+	jobs   map[string]*job
+	// shares are the finished torrents that others get from here.
+	shares   map[string]*share
 	settings model.Settings
 	// global is the limit shared by all downloads without their own.
 	global  *fetch.Limiter
@@ -128,6 +134,9 @@ func Open(database, downloadsFolder, toolsFolder string, events Events) (*Engine
 	})
 }
 
+// prepareTorrents is for tests, which stay on this computer.
+var prepareTorrents = func(*torrent.Client) {}
+
 type toolbox func(client *fetch.Client, changed func()) *tools.Tools
 
 func open(database, downloadsFolder string, events Events, box toolbox) (*Engine, error) {
@@ -141,7 +150,7 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 	e := &Engine{
 		client: fetch.NewClient(), store: db, events: events,
 		asking: make(chan struct{}, inspections), wake: make(chan struct{}, 1), quit: make(chan struct{}), ended: make(chan struct{}),
-		jobs: map[string]*job{}, changed: map[string]bool{}, access: map[string]*model.Access{},
+		jobs: map[string]*job{}, shares: map[string]*share{}, changed: map[string]bool{}, access: map[string]*model.Access{},
 		settings: model.DefaultSettings(downloadsFolder), outage: outage{known: network.Offline, local: network.IsLocal},
 	}
 	e.life, e.end = context.WithCancel(context.Background())
@@ -158,6 +167,9 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 	e.tools = box(e.client, e.noteTools)
 	e.videos = video.NewReader(e.client, e.tools, func() string { return e.Settings().SignIn })
 	e.videos.Environment = func() []string { return proxyOf(e.Settings()).Environment() }
+	e.torrents = torrent.NewClient(filepath.Join(filepath.Dir(database), "torrents"), e.Proxy)
+	e.torrents.LimitUpload(e.settings.UploadLimit)
+	prepareTorrents(e.torrents)
 	go e.loop()
 	e.mu.Lock()
 	for _, d := range e.list {
@@ -166,6 +178,8 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 			d.Status = model.Queued
 		case d.Status == model.Finished && d.Checksum != "" && d.Verdict == "":
 			e.verify(d)
+		case d.Status == model.Finished && d.Torrent != nil && d.Torrent.Sharing:
+			e.share(d)
 		}
 	}
 	e.tidyGroups()
@@ -186,8 +200,12 @@ func (e *Engine) Close() error {
 	for _, j := range e.jobs {
 		j.cancel(errStopped)
 	}
+	for _, s := range e.shares {
+		s.cancel()
+	}
 	e.mu.Unlock()
 	e.running.Wait()
+	e.torrents.Close()
 	e.tools.Close()
 	close(e.quit)
 	<-e.ended
@@ -203,7 +221,7 @@ func (e *Engine) loop() {
 	defer close(e.ended)
 	ticker := time.NewTicker(reportEvery)
 	defer ticker.Stop()
-	ticking, saved := true, time.Now()
+	ticking, saved, noted := true, time.Now(), time.Now()
 	for {
 		select {
 		case <-e.quit:
@@ -217,6 +235,10 @@ func (e *Engine) loop() {
 				saved = now
 				e.saveHour()
 			}
+			if now.Sub(noted) >= noteShares {
+				noted = now
+				e.saveShares()
+			}
 		}
 		e.mu.Lock()
 		e.checkDone()
@@ -226,7 +248,7 @@ func (e *Engine) loop() {
 
 		// Nothing runs most of the time, and then nothing should wake the computer.
 		e.mu.Lock()
-		busy := len(e.jobs) > 0
+		busy := len(e.jobs) > 0 || len(e.shares) > 0
 		e.mu.Unlock()
 		if busy && !ticking {
 			ticker.Reset(reportEvery)
@@ -395,6 +417,18 @@ func (e *Engine) add(entries []model.NewDownload, group string) ([]*model.Downlo
 	now := time.Now().UnixMilli()
 	added := []*model.Download{}
 	for index, entry := range entries {
+		if torrent.IsLink(entry.URL) {
+			d, err := e.addTorrent(entry)
+			if err != nil {
+				return nil, err
+			}
+			if name := strings.TrimSpace(entry.Name); name != "" {
+				d.Name = disk.CleanName(name)
+			}
+			d.Kind = d.FindKind()
+			added = append(added, e.fill(d, entry, settings, now+int64(index)))
+			continue
+		}
 		if err := checkLink(entry.URL); err != nil {
 			return nil, err
 		}
@@ -412,16 +446,8 @@ func (e *Engine) add(entries []model.NewDownload, group string) ([]*model.Downlo
 			name = videoName(name, quality)
 		}
 		name = disk.CleanName(name)
-		d := &model.Download{
-			URL: entry.URL, Name: name, Kind: model.KindOf(name), Folder: cmp.Or(entry.Folder, settings.Folder),
-			Status: model.Queued, Parts: []model.Part{}, Connections: clampConnections(entry.Connections),
-			SpeedLimit: entry.SpeedLimit, Quality: quality, Resumable: true, AddedAt: now + int64(index),
-			StartAt: entry.StartAt, OneByOne: entry.OneByOne, Access: e.accessTo(entry.URL), Checksum: checksum,
-		}
-		if settings.SortByKind {
-			d.Folder = filepath.Join(d.Folder, d.Kind.Folder())
-		}
-		added = append(added, d)
+		d := &model.Download{Name: name, Kind: model.KindOf(name), Quality: quality, Access: e.accessTo(entry.URL), Checksum: checksum}
+		added = append(added, e.fill(d, entry, settings, now+int64(index)))
 	}
 	var together *model.Group
 	if group = strings.TrimSpace(group); group != "" && len(added) > 1 {
@@ -447,6 +473,17 @@ func (e *Engine) add(entries []model.NewDownload, group string) ([]*model.Downlo
 		return added, nil
 	}
 	return added, e.saveGroups()
+}
+
+// fill adds what the person chose, and what is the same for every new download.
+func (e *Engine) fill(d *model.Download, entry model.NewDownload, settings model.Settings, addedAt int64) *model.Download {
+	d.URL, d.Folder, d.Status, d.Parts = entry.URL, cmp.Or(entry.Folder, settings.Folder), model.Queued, []model.Part{}
+	d.Connections, d.SpeedLimit = clampConnections(entry.Connections), entry.SpeedLimit
+	d.StartAt, d.OneByOne, d.Resumable, d.AddedAt = entry.StartAt, entry.OneByOne, true, addedAt
+	if settings.SortByKind {
+		d.Folder = filepath.Join(d.Folder, d.Kind.Folder())
+	}
+	return d
 }
 
 func checkLink(link string) error {
@@ -512,7 +549,12 @@ func (e *Engine) Remove(ids []string, deleteFiles bool) error {
 		if !deleteFiles {
 			break
 		}
-		if err := os.Remove(d.Path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		remove := func() error { return os.Remove(d.Path) }
+		if d.Torrent != nil {
+			e.holdShare(d.ID)
+			remove = func() error { return e.removeFinished(d) }
+		}
+		if err := remove(); err != nil && !errors.Is(err, os.ErrNotExist) {
 			kept[d.ID] = true
 			problem = errors.New("Could not delete " + d.Name + ". It may be open in another program.")
 		}
@@ -520,16 +562,22 @@ func (e *Engine) Remove(ids []string, deleteFiles bool) error {
 
 	e.mu.Lock()
 	gone := map[string]bool{}
-	jobs, leftovers := []*job{}, []string{}
+	ends, leftovers := []chan struct{}{}, []string{}
+	copies := []model.Download{}
 	for _, d := range picked {
 		if kept[d.ID] || e.find(d.ID) == nil {
 			continue
 		}
 		gone[d.ID] = true
 		e.removed = append(e.removed, d.ID)
+		copies = append(copies, *d)
+		if s := e.shares[d.ID]; s != nil {
+			s.cancel()
+			ends = append(ends, s.done)
+		}
 		if j := e.jobs[d.ID]; j != nil {
 			j.cancel(errStopped)
-			jobs = append(jobs, j)
+			ends = append(ends, j.done)
 		} else if d.Status != model.Finished {
 			leftovers = append(leftovers, d.Path)
 		}
@@ -545,9 +593,10 @@ func (e *Engine) Remove(ids []string, deleteFiles bool) error {
 		removed = append(removed, id)
 	}
 	err := errors.Join(e.store.Remove(removed), e.saveLoose(loose))
-	for _, j := range jobs {
-		<-j.done
+	for _, done := range ends {
+		<-done
 	}
+	e.forgetTorrents(copies)
 	for _, path := range leftovers {
 		removeUnfinished(path)
 	}
@@ -562,6 +611,9 @@ func removeUnfinished(path string) {
 	remove := os.Remove
 	if info, err := os.Stat(path); err == nil && info.IsDir() {
 		remove = video.Clean
+		if torrent.IsFolder(path) {
+			remove = torrent.Clean
+		}
 	}
 	if err := remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Println("could not remove an unfinished file:", err)
@@ -579,6 +631,8 @@ type Changes struct {
 	Quality *string `json:"quality"`
 	// Checksum can be any text with a checksum in it. An empty one takes it away.
 	Checksum *string `json:"checksum"`
+	// Skip are the numbers of the files in a torrent that are not wanted.
+	Skip *[]int `json:"skip"`
 }
 
 // OwnLimit tells apart "not mentioned" and null, which means the global limit.
@@ -607,22 +661,26 @@ func (e *Engine) Edit(ids []string, changes Changes) error {
 	}
 	e.mu.Lock()
 	finished := []model.Download{}
+	var problem error
 	for _, d := range e.pick(ids) {
 		if d.Status == model.Finished {
 			finished = append(finished, *d)
 			continue
 		}
-		if changes.Checksum != nil {
+		if changes.Skip != nil && d.Torrent != nil {
+			problem = errors.Join(problem, e.skip(d, *changes.Skip))
+		}
+		if changes.Checksum != nil && d.Torrent == nil {
 			d.Checksum = checksum
 		}
 		if changes.Name != nil {
 			d.Name = disk.CleanName(*changes.Name)
-			d.Kind = model.KindOf(d.Name)
+			d.Kind = d.FindKind()
 		}
 		if changes.Quality != nil && d.Quality != "" {
 			if quality := video.CleanQuality(*changes.Quality); quality != d.Quality {
 				d.Quality, d.Name = quality, disk.CleanName(videoName(d.Name, quality))
-				d.Kind = model.KindOf(d.Name)
+				d.Kind = d.FindKind()
 				e.restart(d)
 			}
 		}
@@ -642,7 +700,7 @@ func (e *Engine) Edit(ids []string, changes Changes) error {
 				j.transfer.SetLimiter(e.limiter(d))
 			}
 		}
-		if changes.URL != nil && *changes.URL != d.URL {
+		if changes.URL != nil && *changes.URL != d.URL && d.Torrent == nil {
 			e.relink(d, *changes.URL)
 		}
 		e.touch(d)
@@ -650,7 +708,6 @@ func (e *Engine) Edit(ids []string, changes Changes) error {
 	e.schedule()
 	e.mu.Unlock()
 
-	var problem error
 	for _, d := range finished {
 		if err := e.moveFinished(d, changes); err != nil {
 			problem = errors.Join(problem, err)
@@ -699,7 +756,14 @@ func (e *Engine) moveFinished(d model.Download, changes Changes) error {
 	if changes.Folder != nil {
 		folder = *changes.Folder
 	}
-	path, err := disk.Place(d.Path, folder, name)
+	place := disk.Place
+	if d.Torrent != nil {
+		defer e.holdShare(d.ID)()
+		if d.Torrent.Many {
+			place = disk.PlaceFolder
+		}
+	}
+	path, err := place(d.Path, folder, name)
 	if errors.Is(err, os.ErrNotExist) {
 		return errors.New(d.Name + " is no longer in its folder.")
 	}
@@ -710,7 +774,7 @@ func (e *Engine) moveFinished(d model.Download, changes Changes) error {
 	defer e.mu.Unlock()
 	if now := e.find(d.ID); now != nil {
 		now.Path, now.Folder, now.Name = path, folder, filepath.Base(path)
-		now.Kind = model.KindOf(now.Name)
+		now.Kind = now.FindKind()
 		e.touch(now)
 	}
 	return nil
@@ -733,15 +797,20 @@ func (e *Engine) UpdateSettings(changes map[string]json.RawMessage) error {
 	next.Simultaneous = min(max(next.Simultaneous, 1), 50)
 	next.Connections = clampConnections(next.Connections)
 	next.Tries = min(max(next.Tries, 1), 100)
-	next.SpeedLimit = max(next.SpeedLimit, 0)
+	next.SpeedLimit, next.UploadLimit = max(next.SpeedLimit, 0), max(next.UploadLimit, 0)
 	if err := proxyOf(next).Check(); err != nil {
 		e.mu.Unlock()
 		return err
 	}
 	otherProxy := proxyOf(next) != proxyOf(e.settings)
 	connections := next.Connections != e.settings.Connections
+	otherShare := next.Share != e.settings.Share
 	e.settings, e.settingsChanged = next, true
 	e.global.Set(next.SpeedLimit)
+	e.torrents.LimitUpload(next.UploadLimit)
+	if otherShare {
+		e.reshare()
+	}
 	for id, j := range e.jobs {
 		if d := e.find(id); connections && d != nil && j.transfer != nil {
 			j.transfer.SetConnections(e.connections(d))

@@ -70,6 +70,7 @@ func main() {
 				if !slices.Contains(second.Args, app.HiddenFlag) {
 					show()
 				}
+				app.OpenTorrents(service, second.Args, show)
 			},
 		},
 	})
@@ -91,6 +92,7 @@ func main() {
 	})
 	cosmic.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		app.ListenToBrowsers(service, show)
+		app.OpenTorrents(service, os.Args[1:], show)
 	})
 	notifier.OnNotificationResponse(func(notifications.NotificationResult) { show() })
 

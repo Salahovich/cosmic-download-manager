@@ -18,6 +18,7 @@ type meter struct {
 
 // measure takes over the progress of all running downloads. Call it with the lock.
 func (e *Engine) measure(now time.Time) {
+	e.countShares()
 	passed := min(now.Sub(e.meter.last).Seconds(), 1)
 	e.meter.last = now
 	var bytes int64
@@ -56,8 +57,17 @@ func (e *Engine) count(d *model.Download, j *job, passed float64) int64 {
 			return 0
 		}
 	}
+	if j.torrent != nil {
+		d.Step = j.torrent.Step()
+		e.countTorrent(d, j.uploaded, j.torrent.Swarm())
+		if d.Step == model.Looking {
+			d.Seconds += passed
+			return 0
+		}
+	}
 	fresh := max(progress.Received-j.counted, 0)
 	if fresh > 0 {
+		j.moved = time.Now()
 		e.outage.began = time.Time{}
 	}
 	j.counted = progress.Received

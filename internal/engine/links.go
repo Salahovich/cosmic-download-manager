@@ -15,6 +15,7 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/disk"
 	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	"github.com/Salahovich/cosmic-download-manager/internal/torrent"
 	"github.com/Salahovich/cosmic-download-manager/internal/video"
 )
 
@@ -25,6 +26,9 @@ const windowsRefused = syscall.Errno(10061)
 
 // Inspect asks the server about a link before anything is downloaded.
 func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, error) {
+	if torrent.IsLink(link) {
+		return e.inspectTorrent(ctx, link)
+	}
 	if err := checkLink(link); err != nil {
 		return model.LinkInfo{}, err
 	}
@@ -46,6 +50,11 @@ func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, erro
 	info, err := e.client.As(e.accessTo(link)).Inspect(ctx, link)
 	if err != nil {
 		return model.LinkInfo{}, explain(err, link, 1)
+	}
+	if isTorrentFile(info) {
+		if found, ok := e.fetchTorrent(ctx, link); ok {
+			return found, nil
+		}
 	}
 	// yt-dlp knows many more sites than the list of video.IsPage.
 	if info.ContentType == "text/html" && model.KindOf(model.NameFromLink(link)) == model.Other && e.videos.Ready() {

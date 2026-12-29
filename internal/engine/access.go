@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	"github.com/Salahovich/cosmic-download-manager/internal/torrent"
 	"github.com/Salahovich/cosmic-download-manager/internal/video"
 )
 
@@ -30,8 +31,13 @@ func (e *Engine) Remember(link string, access *model.Access) {
 	e.access[link] = access
 }
 
-// CheckLink returns an error for what is no web link.
-func (e *Engine) CheckLink(link string) error { return checkLink(link) }
+// CheckLink returns an error for what is no web link and no magnet link.
+func (e *Engine) CheckLink(link string) error {
+	if torrent.IsLink(link) {
+		return nil
+	}
+	return checkLink(link)
+}
 
 func (e *Engine) accessTo(link string) *model.Access {
 	e.mu.Lock()
@@ -45,6 +51,9 @@ func (e *Engine) accessTo(link string) *model.Access {
 //
 // It also returns what is known of the file, or nil when the link is a page after all.
 func (e *Engine) Fits(ctx context.Context, link, contentType string, size, least int64) (*model.LinkInfo, error) {
+	if torrent.IsLink(link) {
+		return nil, errors.New("the files of a torrent have to be chosen")
+	}
 	if err := checkLink(link); err != nil {
 		return nil, err
 	}
@@ -61,6 +70,11 @@ func (e *Engine) Fits(ctx context.Context, link, contentType string, size, least
 		return nil, errors.New("the server sends a page instead of the file")
 	case size > 0 && info.Size > 0 && size != info.Size:
 		return nil, errors.New("the server sends another file")
+	case isTorrentFile(info):
+		if found, ok := e.fetchTorrent(ctx, link); ok {
+			return &found, nil
+		}
+		return nil, errors.New("the server sends no torrent")
 	case info.Size > 0 && info.Size < least:
 		return nil, errors.New("the file is small")
 	case info.ContentType == "text/html":

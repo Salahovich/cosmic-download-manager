@@ -14,6 +14,7 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/disk"
 	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	"github.com/Salahovich/cosmic-download-manager/internal/torrent"
 	"github.com/Salahovich/cosmic-download-manager/internal/video"
 )
 
@@ -39,6 +40,12 @@ type job struct {
 	transfer transfer
 	// video is the same as transfer when a video from a page is downloaded.
 	video *video.Download
+	// torrent is the same as transfer when the files come from other people.
+	torrent *torrent.Download
+	// uploaded is what the torrent had given to others before this job.
+	uploaded int64
+	// moved is when the last bytes came.
+	moved time.Time
 	// safe is the progress that is surely on the disk.
 	safe fetch.Progress
 	// counted is how many bytes the statistics know about.
@@ -49,14 +56,14 @@ type job struct {
 
 func (e *Engine) start(d *model.Download) {
 	ctx, cancel := context.WithCancelCause(context.Background())
-	j := &job{cancel: cancel, done: make(chan struct{}), counted: d.Received}
+	j := &job{cancel: cancel, done: make(chan struct{}), counted: d.Received, moved: time.Now()}
 	j.safe = fetch.Progress{Received: d.Received, Parts: d.Parts}
 	d.Status, d.Failure, d.StartAt, d.Step = model.Active, nil, nil, ""
-	if d.Quality == "" && d.Path == "" && video.IsPage(d.URL) {
+	if d.Quality == "" && d.Path == "" && d.Torrent == nil && video.IsPage(d.URL) {
 		// It was added by a Cosmic that did not know video sites, or got a new link.
 		d.Quality = video.CleanQuality(e.settings.VideoQuality)
 		d.Name = disk.CleanName(videoName(d.Name, d.Quality))
-		d.Kind = model.KindOf(d.Name)
+		d.Kind = d.FindKind()
 	}
 	if len(e.jobs) == 0 {
 		e.meter.last = time.Now()
@@ -85,6 +92,9 @@ func (e *Engine) stop(d *model.Download, status model.Status) {
 func (e *Engine) download(ctx context.Context, j *job, d model.Download) (string, error) {
 	if d.Quality != "" {
 		return e.downloadVideo(ctx, j, d)
+	}
+	if d.Torrent != nil {
+		return e.downloadTorrent(ctx, j, d)
 	}
 	options := fetch.Options{URL: d.URL, Open: func(info fetch.Info) (io.WriterAt, error) { return e.open(j, d.ID, info) }}
 	if file := reopen(d); file != nil {
@@ -196,7 +206,7 @@ func (e *Engine) open(j *job, id string, info fetch.Info) (io.WriterAt, error) {
 func (e *Engine) rename(d *model.Download, name string) {
 	before := d.Kind.Folder()
 	d.Name = disk.CleanName(name)
-	d.Kind = model.KindOf(d.Name)
+	d.Kind = d.FindKind()
 	if e.settings.SortByKind && d.Kind.Folder() != before {
 		if before != "" && filepath.Base(d.Folder) == before {
 			d.Folder = filepath.Dir(d.Folder)
@@ -230,8 +240,13 @@ func (e *Engine) checkpoint(j *job) bool {
 	if progress.Received == 0 {
 		return false
 	}
-	flush := j.video.Save
-	if j.video == nil {
+	var flush func() error
+	switch {
+	case j.video != nil:
+		flush = j.video.Save
+	case j.torrent != nil:
+		flush = j.torrent.Save
+	default:
 		flush = j.file.Sync
 	}
 	if err := flush(); err != nil {
@@ -273,17 +288,16 @@ func (e *Engine) place(id, path string) (string, error) {
 		folder, name := d.Folder, d.Name
 		e.mu.Unlock()
 
-		placed, err := disk.Place(path, folder, name)
+		placed, err := placeAny(path, folder, name)
 		if err != nil {
 			return "", &fetch.WriteError{Err: err}
 		}
-		disk.MarkFromInternet(placed)
 
 		e.mu.Lock()
 		same := d.Folder == folder && d.Name == name
 		if same {
 			d.Path, d.Name = placed, filepath.Base(placed)
-			d.Kind = model.KindOf(d.Name)
+			d.Kind = d.FindKind()
 		}
 		e.mu.Unlock()
 		if same {
@@ -292,6 +306,19 @@ func (e *Engine) place(id, path string) (string, error) {
 		// The person renamed it in this very moment.
 		path = placed
 	}
+}
+
+// placeAny moves a file or a folder, and marks what is in it.
+func placeAny(path, folder, name string) (string, error) {
+	place, mark := disk.Place, disk.MarkFromInternet
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		place, mark = disk.PlaceFolder, disk.MarkFolder
+	}
+	placed, err := place(path, folder, name)
+	if err == nil {
+		mark(placed)
+	}
+	return placed, err
 }
 
 // finish gives the download its next state after the job ended.
@@ -315,6 +342,7 @@ func (e *Engine) finish(j *job, id, path string, err error) {
 	}
 
 	d.Speed, d.Step = 0, ""
+	alone(d)
 	switch {
 	case err == nil:
 		if info, err := os.Stat(path); err == nil && j.video != nil {
@@ -327,6 +355,10 @@ func (e *Engine) finish(j *job, id, path string, err error) {
 		// A small file can be done before its speed was ever measured.
 		d.Seconds = max(d.Seconds, 0.001)
 		d.PeakSpeed = max(d.PeakSpeed, float64(d.Received)/d.Seconds)
+		if d.Torrent != nil {
+			d.Path = path
+			e.shareFinished(d)
+		}
 	case d.Status == model.Active && !e.closing && e.cutOff(err, d.URL):
 		d.Status = model.Queued
 	case d.Status == model.Active && !e.closing:
@@ -374,7 +406,7 @@ func (e *Engine) remember(d model.Download, j *job) {
 	err := e.store.AddFile(model.FileRecord{
 		Name: d.Name, URL: d.URL, Kind: d.Kind, Size: d.Received, Seconds: d.Seconds, PeakSpeed: d.PeakSpeed, FinishedAt: *d.FinishedAt,
 	})
-	if progress := j.transfer.Progress(); j.video == nil && d.Connections == 0 && progress.Info.Resumable && d.Seconds > 5 {
+	if progress := j.transfer.Progress(); j.video == nil && j.torrent == nil && d.Connections == 0 && progress.Info.Resumable && d.Seconds > 5 {
 		err = errors.Join(err, e.store.SaveConnections(hostOf(d.URL), progress.Connections))
 	}
 	if err != nil {

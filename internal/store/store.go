@@ -87,6 +87,8 @@ ALTER TABLE downloads ADD COLUMN access BLOB;
 `, `
 ALTER TABLE downloads ADD COLUMN checksum TEXT NOT NULL DEFAULT '';
 ALTER TABLE downloads ADD COLUMN verdict TEXT NOT NULL DEFAULT '';
+`, `
+ALTER TABLE downloads ADD COLUMN torrent TEXT NOT NULL DEFAULT '';
 `}
 
 type Store struct{ db *sql.DB }
@@ -147,7 +149,7 @@ func (s *Store) change(work func(*sql.Tx) error) error {
 func (s *Store) Downloads() ([]*model.Download, error) {
 	rows, err := s.db.Query(`SELECT id, url, name, folder, path, status, size, received, resumable, etag,
 		last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, finished_at, quality, group_id,
-		start_at, one_by_one, access, checksum, verdict FROM downloads ORDER BY added_at, id`)
+		start_at, one_by_one, access, checksum, verdict, torrent FROM downloads ORDER BY added_at, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -158,16 +160,22 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 		d := &model.Download{Parts: []model.Part{}}
 		var failure model.Failure
 		var access []byte
+		var torrent string
 		if err := rows.Scan(&d.ID, &d.URL, &d.Name, &d.Folder, &d.Path, &d.Status, &d.Size, &d.Received, &d.Resumable, &d.ETag,
 			&d.LastModified, &d.Connections, &d.SpeedLimit, &d.Seconds, &d.PeakSpeed, &failure.Message, &failure.Advice,
-			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group, &d.StartAt, &d.OneByOne, &access, &d.Checksum, &d.Verdict); err != nil {
+			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group, &d.StartAt, &d.OneByOne, &access, &d.Checksum, &d.Verdict, &torrent); err != nil {
 			return nil, err
 		}
 		if failure.Message != "" {
 			d.Failure = &failure
 		}
 		d.Access = unseal(access)
-		d.Kind = model.KindOf(d.Name)
+		if torrent != "" {
+			if err := json.Unmarshal([]byte(torrent), &d.Torrent); err != nil {
+				return nil, err
+			}
+		}
+		d.Kind = d.FindKind()
 		list = append(list, d)
 		byID[d.ID] = d
 	}
@@ -200,12 +208,12 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 func (s *Store) Add(downloads []*model.Download) error {
 	return s.change(func(tx *sql.Tx) error {
 		for _, d := range downloads {
-			result, err := tx.Exec(`INSERT INTO downloads (url, name, folder, path, status, received, resumable, etag,
+			result, err := tx.Exec(`INSERT INTO downloads (url, name, folder, path, status, size, received, resumable, etag,
 				last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, quality, group_id,
-				start_at, one_by_one, access, checksum)
-				VALUES (?, ?, ?, '', ?, 0, ?, '', '', ?, ?, 0, 0, '', '', ?, ?, ?, ?, ?, ?, ?)`,
-				d.URL, d.Name, d.Folder, d.Status, d.Resumable, d.Connections, d.SpeedLimit, d.AddedAt, d.Quality, d.Group,
-				d.StartAt, d.OneByOne, seal(d.Access), d.Checksum)
+				start_at, one_by_one, access, checksum, torrent)
+				VALUES (?, ?, ?, '', ?, ?, 0, ?, '', '', ?, ?, 0, 0, '', '', ?, ?, ?, ?, ?, ?, ?, ?)`,
+				d.URL, d.Name, d.Folder, d.Status, d.Size, d.Resumable, d.Connections, d.SpeedLimit, d.AddedAt, d.Quality, d.Group,
+				d.StartAt, d.OneByOne, seal(d.Access), d.Checksum, noteOf(d.Torrent))
 			if err != nil {
 				return err
 			}
@@ -231,10 +239,10 @@ func (s *Store) Save(downloads ...model.Download) error {
 			result, err := tx.Exec(`UPDATE downloads SET url = ?, name = ?, folder = ?, path = ?, status = ?, size = ?,
 				received = ?, resumable = ?, etag = ?, last_modified = ?, connections = ?, speed_limit = ?, seconds = ?,
 				peak_speed = ?, failure = ?, advice = ?, finished_at = ?, quality = ?, group_id = ?,
-				start_at = ?, one_by_one = ?, access = ?, checksum = ?, verdict = ? WHERE id = ?`,
+				start_at = ?, one_by_one = ?, access = ?, checksum = ?, verdict = ?, torrent = ? WHERE id = ?`,
 				d.URL, d.Name, d.Folder, d.Path, d.Status, d.Size, d.Received, d.Resumable, d.ETag, d.LastModified,
 				d.Connections, d.SpeedLimit, d.Seconds, d.PeakSpeed, failure.Message, failure.Advice, d.FinishedAt, d.Quality, d.Group,
-				d.StartAt, d.OneByOne, seal(d.Access), d.Checksum, d.Verdict, d.ID)
+				d.StartAt, d.OneByOne, seal(d.Access), d.Checksum, d.Verdict, noteOf(d.Torrent), d.ID)
 			if err != nil {
 				return err
 			}
@@ -249,6 +257,20 @@ func (s *Store) Save(downloads ...model.Download) error {
 		}
 		return nil
 	})
+}
+
+// noteOf leaves out what is only true while others are connected.
+func noteOf(torrent *model.Torrent) string {
+	if torrent == nil {
+		return ""
+	}
+	lasting := *torrent
+	lasting.Peers, lasting.Seeds, lasting.UploadSpeed = 0, 0, 0
+	text, err := json.Marshal(lasting)
+	if err != nil {
+		return ""
+	}
+	return string(text)
 }
 
 // seal locks the cookies of a download, because they can hold a login. Without a

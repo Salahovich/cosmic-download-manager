@@ -151,6 +151,17 @@ func (s *Service) Remove(ids []string, deleteFiles bool) error {
 	return s.engine.Remove(ids, deleteFiles)
 }
 
+// Swarm returns the files of a torrent and the people it is exchanged with.
+func (s *Service) Swarm(id string) (model.Swarm, error) { return s.engine.Swarm(id) }
+
+// Share begins or ends giving finished torrents to others.
+func (s *Service) Share(ids []string, on bool) error { return s.engine.Share(ids, on) }
+
+// ReadTorrent takes the content of a .torrent file.
+func (s *Service) ReadTorrent(content []byte) (model.LinkInfo, error) {
+	return s.engine.ReadTorrent(content)
+}
+
 // Open and ShowInFolder take an id and never a path, so a page can only reach
 // files that Cosmic downloaded.
 func (s *Service) Open(id string) error {

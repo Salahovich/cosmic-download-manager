@@ -17,6 +17,8 @@ type Step string
 const (
 	Preparing Step = "preparing"
 	Joining   Step = "joining"
+	// Looking is for a torrent whose files nobody has told yet.
+	Looking Step = "looking"
 	// Offline is for a queued download that waits for the internet.
 	Offline Step = "offline"
 	// Checking is for a finished one that is compared with its checksum.
@@ -83,6 +85,8 @@ type Download struct {
 	Checksum string `json:"checksum,omitempty"`
 	// Verdict is Matches or Differs once the file was compared with it.
 	Verdict string `json:"verdict,omitempty"`
+	// Torrent is set for a download that comes from other people.
+	Torrent *Torrent `json:"torrent,omitempty"`
 
 	// Path is where the bytes are now: the .cosmic file, later the finished one.
 	Path string `json:"-"`
@@ -91,6 +95,66 @@ type Download struct {
 	LastModified string `json:"-"`
 	// Access is how the browser would have asked, for a download that came from one.
 	Access *Access `json:"-"`
+}
+
+// FindKind goes by the name, except for a folder of files.
+func (d *Download) FindKind() Kind {
+	if d.Torrent != nil && (d.Torrent.Many || d.Torrent.Files == 0) {
+		return d.Torrent.Kind
+	}
+	return KindOf(d.Name)
+}
+
+// Torrent is what a download has on top when it comes from other people. It is
+// never changed in place, because copies of a download share it.
+type Torrent struct {
+	Hash string `json:"hash"`
+	// Files is how many there are, or 0 while nobody has told.
+	Files int `json:"files"`
+	// Skip are the numbers of the files that are not wanted.
+	Skip []int `json:"skip"`
+	// Many is true for a folder with files.
+	Many bool `json:"many"`
+	// Kind is what most of the bytes are.
+	Kind     Kind  `json:"kind"`
+	Uploaded int64 `json:"uploaded"`
+	// Sharing is true while a finished torrent is given to others.
+	Sharing bool `json:"sharing"`
+	// Goal is how much to give before that ends. 0 goes on until the person stops it.
+	Goal int64 `json:"goal"`
+
+	// These are only true for this moment.
+	Peers       int     `json:"peers"`
+	Seeds       int     `json:"seeds"`
+	UploadSpeed float64 `json:"uploadSpeed"`
+}
+
+// TorrentFile is one file in a torrent.
+type TorrentFile struct {
+	Index int `json:"index"`
+	// Path is inside the folder of the torrent, with / between the parts.
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+	// Received is only known for a download in the list.
+	Received int64 `json:"received"`
+}
+
+// Peer is somebody else with the same torrent.
+type Peer struct {
+	Address string `json:"address"`
+	// Program is what the other one says it uses.
+	Program string `json:"program"`
+	// Has is the part of the torrent that the other one has, from 0 to 1.
+	Has float64 `json:"has"`
+	// Down is what comes from there, and Up what goes there, in bytes per second.
+	Down float64 `json:"down"`
+	Up   float64 `json:"up"`
+}
+
+// Swarm is what the details of a torrent show.
+type Swarm struct {
+	Files []TorrentFile `json:"files"`
+	Peers []Peer        `json:"peers"`
 }
 
 const (
@@ -164,6 +228,10 @@ type LinkInfo struct {
 	// Entries are the videos of a list. Total can be more than that.
 	Entries []LinkInfo `json:"entries,omitempty"`
 	Total   int        `json:"total,omitempty"`
+
+	// Torrent is true for files that come from other people. Files is empty while nobody has told.
+	Torrent bool          `json:"torrent,omitempty"`
+	Files   []TorrentFile `json:"files,omitempty"`
 }
 
 // Quality is one choice for a video, with about the size it would have.
@@ -185,6 +253,8 @@ type NewDownload struct {
 	OneByOne bool   `json:"oneByOne"`
 	// Checksum can be any text with a checksum in it.
 	Checksum string `json:"checksum"`
+	// Skip are the numbers of the files in a torrent that are not wanted.
+	Skip []int `json:"skip"`
 }
 
 type Settings struct {
@@ -224,6 +294,13 @@ type Settings struct {
 	ProxyAddress  string `json:"proxyAddress"`
 	ProxyUser     string `json:"proxyUser"`
 	ProxyPassword string `json:"proxyPassword"`
+	// UploadLimit is for all torrents together, in bytes per second. 0 means no limit.
+	UploadLimit int64 `json:"uploadLimit"`
+	// Share is how long a finished torrent is given to others: "even" until they got as
+	// much as the person did, "always" until it is stopped, or "never".
+	Share string `json:"share"`
+	// KnowsTorrents is true once the person has read how torrents work.
+	KnowsTorrents bool `json:"knowsTorrents"`
 }
 
 func DefaultSettings(folder string) Settings {
@@ -243,8 +320,15 @@ func DefaultSettings(folder string) Settings {
 		SmallWindow:        true,
 		KeepAwake:          true,
 		Proxy:              "system",
+		Share:              ShareEven,
 	}
 }
+
+const (
+	ShareEven   = "even"
+	ShareAlways = "always"
+	ShareNever  = "never"
+)
 
 // FileRecord is a finished download as the statistics remember it.
 type FileRecord struct {

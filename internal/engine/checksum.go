@@ -60,6 +60,9 @@ func (e *Engine) Checksum(ctx context.Context, id, expected string) (model.Check
 	if err != nil {
 		return model.Checksum{}, err
 	}
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		return model.Checksum{}, errors.New("A folder has no checksum.")
+	}
 	name, hasher := hasherFor(expected)
 	value, err := sumOf(ctx, path, hasher)
 	if err != nil {

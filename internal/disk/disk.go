@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -149,21 +150,101 @@ func split(name string) (stem, extension string) {
 // copyAcross moves a file to another drive. The old one goes only after the
 // new one is complete and really on the disk.
 func copyAcross(from, to string) error {
+	if err := copyFile(from, to); err != nil {
+		return err
+	}
+	MarkFromInternet(to)
+	return os.Remove(from)
+}
+
+func copyFile(from, to string) error {
 	source, err := os.Open(from)
 	if err != nil {
 		return err
 	}
 	defer source.Close()
-	target, err := os.OpenFile(to, os.O_WRONLY|os.O_TRUNC, 0)
+	target, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
 		return err
 	}
 	_, err = io.Copy(target, source)
-	err = errors.Join(err, target.Sync(), target.Close())
+	return errors.Join(err, target.Sync(), target.Close())
+}
+
+// Reserve makes a file of this size that takes no room until it is written to.
+func Reserve(path string, size int64) error {
+	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
 		return err
 	}
-	MarkFromInternet(to)
-	source.Close()
-	return os.Remove(from)
+	_ = makeSparse(file)
+	return errors.Join(file.Truncate(size), file.Close())
+}
+
+// PlaceFolder does the same as Place for a folder.
+func PlaceFolder(from, folder, name string) (string, error) {
+	name = CleanName(name)
+	target := filepath.Join(folder, name)
+	if from == target {
+		return from, nil
+	}
+	source, err := os.Stat(from)
+	if err != nil {
+		return "", err
+	}
+	if same, err := os.Stat(target); err == nil && os.SameFile(source, same) {
+		return target, rename(from, target)
+	}
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		return "", err
+	}
+	target, err = free(folder, name, func(path string) error {
+		if _, err := os.Lstat(path); err == nil {
+			return os.ErrExist
+		}
+		return rename(from, path)
+	})
+	if !errors.Is(err, otherDrive) {
+		return target, err
+	}
+	target, err = free(folder, name, func(path string) error { return os.Mkdir(path, 0o755) })
+	if err != nil {
+		return "", err
+	}
+	if err := copyFolder(from, target); err != nil {
+		os.RemoveAll(target)
+		return "", err
+	}
+	return target, os.RemoveAll(from)
+}
+
+// copyFolder leaves the old files where they are until all of them are copied.
+func copyFolder(from, to string) error {
+	return filepath.WalkDir(from, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		inside, err := filepath.Rel(from, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(to, inside)
+		if entry.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		if !entry.Type().IsRegular() {
+			return nil
+		}
+		return copyFile(path, target)
+	})
+}
+
+// MarkFolder does the same as MarkFromInternet for everything in a folder.
+func MarkFolder(folder string) {
+	_ = filepath.WalkDir(folder, func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && entry.Type().IsRegular() {
+			MarkFromInternet(path)
+		}
+		return nil
+	})
 }
