@@ -104,7 +104,7 @@ func (s *Service) Open(id string) error {
 	if err != nil {
 		return err
 	}
-	return application.Get().Browser.OpenFile(path)
+	return openFile(path)
 }
 
 func (s *Service) ShowInFolder(id string) error {
