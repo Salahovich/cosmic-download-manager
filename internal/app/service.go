@@ -1,0 +1,140 @@
+// Package app connects the engine to the window. It decides nothing itself.
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"path/filepath"
+	"sync/atomic"
+
+	"github.com/Salahovich/cosmic-download-manager/internal/disk"
+	"github.com/Salahovich/cosmic-download-manager/internal/engine"
+	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
+)
+
+// HiddenFlag starts Cosmic in the tray, without a window.
+const HiddenFlag = "--hidden"
+
+// Service has the calls that the interface can make. The TypeScript side is
+// frontend/src/backend/engine.ts.
+type Service struct {
+	folder   string
+	notifier *notifications.NotificationService
+	engine   *engine.Engine
+	hidden   atomic.Bool
+}
+
+// New keeps its data in the folder.
+func New(folder string, notifier *notifications.NotificationService) *Service {
+	return &Service{folder: folder, notifier: notifier}
+}
+
+// ServiceStartup is called by Wails before the window opens.
+func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) error {
+	downloads, err := disk.DownloadsFolder()
+	if err != nil {
+		return err
+	}
+	s.engine, err = engine.Open(filepath.Join(s.folder, "cosmic.db"), downloads, engine.Events{Changed: s.changed, Ended: s.ended})
+	return err
+}
+
+// ServiceShutdown is called by Wails when the app quits.
+func (s *Service) ServiceShutdown() error { return s.engine.Close() }
+
+// changed tells the window what is new. A hidden window does not need to know.
+func (s *Service) changed(change engine.Change) {
+	if !s.hidden.Load() {
+		application.Get().Event.Emit("changes", change)
+	}
+}
+
+func (s *Service) ended(d model.Download) {
+	settings := s.engine.Settings()
+	options := notifications.NotificationOptions{ID: "download-" + d.ID, Title: "Download finished", Body: d.Name}
+	switch {
+	case d.Status == model.Finished && settings.NotifyWhenFinished:
+	case d.Status == model.Failed && settings.NotifyWhenFailed:
+		options.Title, options.Body = "Download failed", d.Name+"\n"+d.Failure.Message
+	default:
+		return
+	}
+	if err := s.notifier.SendNotification(options); err != nil {
+		log.Println("could not show a notification:", err)
+	}
+}
+
+// Shown and Hidden follow the window.
+func Shown(s *Service) {
+	if s.hidden.Swap(false) {
+		application.Get().Event.Emit("refresh", nil)
+	}
+}
+
+func Hidden(s *Service) { s.hidden.Store(true) }
+
+func (s *Service) State() engine.State { return s.engine.State() }
+
+func (s *Service) Inspect(ctx context.Context, url string) (model.LinkInfo, error) {
+	return s.engine.Inspect(ctx, url)
+}
+
+func (s *Service) Add(downloads []model.NewDownload) error { return s.engine.Add(downloads) }
+
+func (s *Service) Edit(ids []string, changes engine.Changes) error {
+	return s.engine.Edit(ids, changes)
+}
+
+func (s *Service) Pause(ids []string) error { return s.engine.Pause(ids) }
+
+func (s *Service) Resume(ids []string) error { return s.engine.Resume(ids) }
+
+func (s *Service) Remove(ids []string, deleteFiles bool) error {
+	return s.engine.Remove(ids, deleteFiles)
+}
+
+// Open and ShowInFolder take an id and never a path, so a page can only reach
+// files that Cosmic downloaded.
+func (s *Service) Open(id string) error {
+	path, err := s.engine.Path(id)
+	if err != nil {
+		return err
+	}
+	return application.Get().Browser.OpenFile(path)
+}
+
+func (s *Service) ShowInFolder(id string) error {
+	path, err := s.engine.Path(id)
+	if err != nil {
+		return err
+	}
+	return application.Get().Env.OpenFileManager(path, true)
+}
+
+func (s *Service) UpdateSettings(changes map[string]json.RawMessage) error {
+	if text, ok := changes["startWithSystem"]; ok {
+		var on bool
+		if err := json.Unmarshal(text, &on); err != nil {
+			return err
+		}
+		if err := startWithSystem(on); err != nil {
+			return err
+		}
+	}
+	return s.engine.UpdateSettings(changes)
+}
+
+func startWithSystem(on bool) error {
+	autostart := application.Get().Autostart
+	if on {
+		return autostart.EnableWithOptions(application.AutostartOptions{Arguments: []string{HiddenFlag}})
+	}
+	return autostart.Disable()
+}
+
+func (s *Service) History(days int) (model.History, error) { return s.engine.History(days) }
+
+func (s *Service) ClearHistory() error { return s.engine.ClearHistory() }

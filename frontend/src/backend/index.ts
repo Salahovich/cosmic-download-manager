@@ -1,24 +1,12 @@
-import { Dialogs } from '@wailsio/runtime'
 import { inDesktop } from '../desktop'
+import { GoEngine } from './engine'
 import { Simulator } from './simulator'
 import type { Backend } from './types'
 
-class DesktopSimulator extends Simulator {
-  /** The folder picker is already the real one when the desktop app is running. */
-  override async pickFolder(current: string): Promise<string | undefined> {
-    if (!inDesktop) return super.pickFolder(current)
-    const picked = await Dialogs.OpenFile({
-      Title: 'Choose where to save',
-      CanChooseDirectories: true,
-      CanChooseFiles: false,
-      CanCreateDirectories: true,
-    })
-    return picked || undefined
-  }
+function start<Kind extends Backend & { start: () => void }>(backend: Kind): Backend {
+  backend.start()
+  return backend
 }
 
-const simulator = new DesktopSimulator()
-simulator.start()
-
-/** Swap this one line for the Go engine when it exists. */
-export const backend: Backend = simulator
+/** A browser has no Go engine behind it, so `npm run dev` shows made-up downloads. */
+export const backend: Backend = start(inDesktop ? new GoEngine() : new Simulator())
