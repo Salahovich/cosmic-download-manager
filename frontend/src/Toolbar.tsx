@@ -10,9 +10,11 @@ import {
   Pause,
   Pencil,
   Play,
+  RotateCw,
   Trash2,
   X,
 } from 'lucide-react'
+import { useRef } from 'react'
 import type { Run } from './App'
 import {
   AGES,
@@ -31,6 +33,8 @@ import { KindIcon } from './KindIcon'
 import { Popover } from './Popover'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
+import { copy } from './Toast'
+import { useSlidingMark } from './useSlidingMark'
 import { KINDS, VIEW_NAMES } from './views'
 
 interface Props {
@@ -38,6 +42,13 @@ interface Props {
   all: Download[]
   /** How many are left after the search and the filters. */
   shown: number
+  /** How many of those are not in something that is closed. */
+  selectable: number
+  /** What the buttons for everything work on. */
+  running: string[]
+  paused: string[]
+  failed: string[]
+  onRemoveAll: () => void
   selected: Download[]
   filters: Filters
   sort: Sort
@@ -55,14 +66,15 @@ interface Props {
 
 /** Above the list: what to show and in which order, or what to do with the selected rows. */
 export function Toolbar(props: Props) {
-  const { all, shown, selected, filters, sort, onSelectAll, onClear } = props
-  const everything = selected.length === shown && shown > 0
+  const { all, shown, selectable, selected, filters, sort, onSelectAll, onClear } = props
+  const everything = selected.length === selectable && selectable > 0
   return (
     <div className="toolbar" role="toolbar" aria-label="Downloads">
       <Checkbox
         label={everything ? 'Clear selection' : 'Select all'}
         checked={everything}
         mixed={selected.length > 0 && !everything}
+        disabled={selectable === 0}
         onChange={everything ? onClear : onSelectAll}
       />
       {selected.length > 0 ? (
@@ -77,6 +89,7 @@ export function Toolbar(props: Props) {
               Clear filters
             </button>
           )}
+          <EverythingActions {...props} />
           <div className="toolbar-end">
             <FilterButton all={all} filters={filters} onFilters={props.onFilters} />
             <SortButton sort={sort} onSort={props.onSort} />
@@ -96,8 +109,10 @@ const LAYOUTS: Record<Layout, { name: string; icon: LucideIcon }> = {
 }
 
 function LayoutButtons({ layout, onLayout }: Pick<Props, 'layout' | 'onLayout'>) {
+  const root = useRef<HTMLDivElement>(null)
+  useSlidingMark(root, layout)
   return (
-    <div className="layouts" role="radiogroup" aria-label="View">
+    <div ref={root} className="layouts" role="radiogroup" aria-label="View">
       {(Object.keys(LAYOUTS) as Layout[]).map((key) => {
         const { name, icon: Icon } = LAYOUTS[key]
         return (
@@ -118,37 +133,109 @@ function LayoutButtons({ layout, onLayout }: Pick<Props, 'layout' | 'onLayout'>)
   )
 }
 
+interface ActionProps {
+  label: string
+  icon: LucideIcon
+  danger?: boolean
+  /** Why the button has nothing to do. It stays where it is, but dimmed. */
+  idle?: string | false
+  onClick: () => void
+}
+
+const Action = (props: ActionProps) => (
+  <button
+    className={`button button-quiet${props.danger ? ' button-quiet-danger' : ''}`}
+    title={props.idle || props.label}
+    aria-label={props.label}
+    disabled={Boolean(props.idle)}
+    onClick={props.onClick}
+  >
+    <props.icon size={15} aria-hidden /> <span className="button-label">{props.label}</span>
+  </button>
+)
+
+/** While nothing is selected, the buttons work on the whole list. */
+function EverythingActions({ running, paused, failed, shown, onRemoveAll, run }: Props) {
+  return (
+    <>
+      <Action
+        label="Pause all"
+        icon={Pause}
+        idle={running.length === 0 && 'Nothing to pause'}
+        onClick={() => run(() => backend.pause(running))}
+      />
+      <Action
+        label="Resume all"
+        icon={Play}
+        idle={paused.length === 0 && 'Nothing to resume'}
+        onClick={() => run(() => backend.resume(paused))}
+      />
+      <Action
+        label="Retry all"
+        icon={RotateCw}
+        idle={failed.length === 0 && 'Nothing to retry'}
+        onClick={() => run(() => backend.resume(failed))}
+      />
+      <Action
+        label="Remove all"
+        icon={Trash2}
+        danger
+        idle={shown === 0 && 'Nothing to remove'}
+        onClick={onRemoveAll}
+      />
+    </>
+  )
+}
+
 function SelectionActions({ selected, onClear, onEdit, onGroup, onRemove, run }: Props) {
   const ids = (statuses: Download['status'][]): string[] =>
     selected.filter((download) => statuses.includes(download.status)).map((download) => download.id)
   const running = ids(['active', 'queued'])
   const stopped = ids(['paused', 'failed'])
   const unfinished = selected.filter(({ status }) => status !== 'finished')
-
-  const action = (label: string, Icon: LucideIcon, onClick: () => void, danger = false) => (
-    <button
-      className={`button button-quiet${danger ? ' button-quiet-danger' : ''}`}
-      title={label}
-      aria-label={label}
-      onClick={onClick}
-    >
-      <Icon size={15} aria-hidden /> <span className="button-label">{label}</span>
-    </button>
-  )
+  const oneGroup = unfinished.every(({ group }) => group && group === unfinished[0]!.group)
 
   return (
     <>
       <span className="toolbar-count toolbar-selected" aria-live="polite">
         {selected.length} selected
       </span>
-      {running.length > 0 && action('Pause', Pause, () => run(() => backend.pause(running)))}
-      {stopped.length > 0 && action('Resume', Play, () => run(() => backend.resume(stopped)))}
-      {unfinished.length > 1 && action('Group', GroupIcon, () => onGroup(unfinished))}
-      {action('Edit', Pencil, () => onEdit(selected))}
-      {action('Copy links', Link, () =>
-        run(() => navigator.clipboard.writeText(selected.map((download) => download.url).join('\n'))),
-      )}
-      {action('Remove', Trash2, () => onRemove(selected), true)}
+      <Action
+        label="Pause"
+        icon={Pause}
+        idle={running.length === 0 && 'Nothing to pause'}
+        onClick={() => run(() => backend.pause(running))}
+      />
+      <Action
+        label="Resume"
+        icon={Play}
+        idle={stopped.length === 0 && 'Nothing to resume'}
+        onClick={() => run(() => backend.resume(stopped))}
+      />
+      <Action
+        label="Group"
+        icon={GroupIcon}
+        idle={
+          unfinished.length < 2
+            ? 'Select two or more unfinished downloads'
+            : oneGroup && 'Already together in a group'
+        }
+        onClick={() => onGroup(unfinished)}
+      />
+      <Action label="Edit" icon={Pencil} onClick={() => onEdit(selected)} />
+      <Action
+        label="Copy links"
+        icon={Link}
+        onClick={() =>
+          run(() =>
+            copy(
+              selected.map((download) => download.url).join('\n'),
+              selected.length === 1 ? 'Link' : `${selected.length} links`,
+            ),
+          )
+        }
+      />
+      <Action label="Remove" icon={Trash2} danger onClick={() => onRemove(selected)} />
       <button
         className="icon-button toolbar-end"
         aria-label="Clear selection"
@@ -279,6 +366,13 @@ function FilterPanel({ all, filters, onFilters }: FilterProps) {
           <Choice options={AGES} value={filters.age} onChange={(age) => onFilters({ ...filters, age })} />
         </label>
       </div>
+      <button
+        className="button filter-reset"
+        disabled={countFilters(filters) === 0}
+        onClick={() => onFilters(NO_FILTERS)}
+      >
+        Clear filters
+      </button>
     </>
   )
 }

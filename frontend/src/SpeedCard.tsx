@@ -1,9 +1,13 @@
 import { X } from 'lucide-react'
+import { useLayoutEffect, useRef } from 'react'
 import { formatLimit, formatSpeed } from './format'
+import { MOVE, still } from './motion'
 import { HISTORY_SECONDS, useSpeedHistory } from './useSpeedHistory'
 
-const WIDTH = 280
+const WIDTH = 580
 const HEIGHT = 60
+/** The oldest second is outside on the left, so that there is something to move in. */
+const STEP = WIDTH / (HISTORY_SECONDS - 2)
 
 interface Props {
   speed: number
@@ -18,31 +22,45 @@ export function SpeedCard({ speed, limit, onLimit, onHide }: Props) {
   const peak = Math.max(1, speed, ...history)
   const points = history
     .map((value, second) => {
-      const x = (second / (HISTORY_SECONDS - 1)) * WIDTH
-      const y = HEIGHT - 1 - (value / peak) * (HEIGHT - 4)
-      return `${x.toFixed(1)},${y.toFixed(1)}`
+      const y = HEIGHT - 1 - (value / peak) * (HEIGHT - 6)
+      return `${((second - 1) * STEP).toFixed(1)},${y.toFixed(1)}`
     })
     .join(' ')
+
+  const graph = useRef<SVGSVGElement>(null)
+  const last = useRef({ history, peak })
+  useLayoutEffect(() => {
+    const before = last.current
+    last.current = { history, peak }
+    if (still.matches || !graph.current) return
+    // Every second the graph is one step further, and it glides there until the next one.
+    if (before.history !== history) {
+      const from = `translateX(${(STEP / WIDTH) * 100}%)`
+      graph.current.animate({ transform: [from, 'none'] }, { duration: 1000 })
+    }
+    if (before.peak !== peak && before.peak > 1) {
+      graph.current.animate({ scale: [`1 ${peak / before.peak}`, '1 1'] }, MOVE)
+    }
+  }, [history, peak])
+
   return (
     <section className="speed" aria-label="Total speed">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden>
-        <defs>
-          <linearGradient id="speed-fill" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--accent)" stopOpacity=".32" />
-            <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <polygon points={`0,${HEIGHT} ${points} ${WIDTH},${HEIGHT}`} />
-        <polyline points={points} />
-      </svg>
-      <span className="speed-now">{speed ? formatSpeed(speed) : 'Idle'}</span>
-      {limit > 0 ? (
-        <button className="speed-note" title="Change the global speed limit" onClick={onLimit}>
-          Limit {formatLimit(limit)}
-        </button>
-      ) : (
-        <span className="speed-note">{peak > 1 ? `Best ${formatSpeed(peak)}` : 'Total speed'}</span>
-      )}
+      <div className="speed-text">
+        <span className="speed-now">{speed ? formatSpeed(speed) : 'Idle'}</span>
+        {limit > 0 ? (
+          <button className="speed-note" title="Change the global speed limit" onClick={onLimit}>
+            Limit {formatLimit(limit)}
+          </button>
+        ) : (
+          <span className="speed-note">{peak > 1 ? `Best ${formatSpeed(peak)}` : 'Total speed'}</span>
+        )}
+      </div>
+      <div className="speed-graph">
+        <svg ref={graph} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden>
+          <polygon points={`${-STEP},${HEIGHT} ${points} ${WIDTH},${HEIGHT}`} />
+          <polyline points={points} />
+        </svg>
+      </div>
       <button className="icon-button speed-hide" aria-label="Hide the speed" title="Hide" onClick={onHide}>
         <X size={14} />
       </button>

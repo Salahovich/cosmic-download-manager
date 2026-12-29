@@ -27,6 +27,14 @@
   --track: light-dark(#e9e9ec, #1e1e20);
   --landed: light-dark(#5f6b8c, #7383ab);
 
+  /* Motion. The same values are in motion.ts. */
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  --in: cubic-bezier(0.4, 0, 1, 1);
+  --shift: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Goes 3% and 6% too far before it settles. */
+  --crisp: linear(0, 0.118, 0.353, 0.59, 0.779, 0.907, 0.982, 1.019, 1.031, 1.03, 1.023, 1.015, 1);
+  --settle: linear(0, 0.137, 0.407, 0.672, 0.872, 0.993, 1.05, 1.063, 1.054, 1.037, 1.02, 1.008, 1);
+
   font:
     14px/1.45 'DM Sans Variable',
     system-ui,
@@ -106,8 +114,15 @@ svg {
 
 .app {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   height: 100%;
+  --sidebar-full: 248px;
+  --sidebar-width: var(--sidebar-full);
+  transition: grid-template-columns 280ms var(--out);
+}
+
+.app[data-narrow] {
+  --sidebar-width: 57px;
 }
 
 .main {
@@ -123,7 +138,7 @@ svg {
   align-items: center;
   gap: 10px;
   height: 48px;
-  padding: 0 12px 0 24px;
+  padding: 0 12px 0 16px;
   --wails-draggable: drag;
 }
 
@@ -203,16 +218,127 @@ svg {
 /* Sidebar */
 
 .sidebar {
-  display: flex;
-  flex-direction: column;
+  /* The names of its icons go over the page. */
+  position: relative;
+  z-index: 1;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
   background: var(--sidebar);
   border-right: 1px solid var(--border);
 }
 
+/* Always as wide as the open sidebar, which covers what does not fit. The icons stay where they are. */
+.sidebar-inner {
+  display: flex;
+  flex-direction: column;
+  width: calc(var(--sidebar-full) - 1px);
+  height: 100%;
+}
+
+:is(.wordmark, .view-name, .view-count) {
+  transition: opacity 120ms 100ms;
+}
+
+.views-heading {
+  transition: color 120ms;
+}
+
+.view-name {
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+[data-narrow] :is(.wordmark, .view-name, .view-count) {
+  opacity: 0;
+  transition-delay: 0ms;
+}
+
+/* The names of the icons. The entry itself is the anchor. */
+[data-narrow] .sidebar .view:is(:hover, :focus-visible) {
+  anchor-name: --entry;
+}
+
+[data-narrow] .sidebar .view:is(:hover, :focus-visible) .view-name {
+  position: fixed;
+  position-anchor: --entry;
+  left: calc(anchor(right) + 12px);
+  top: anchor(center);
+  z-index: 5;
+  translate: 0 -50%;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: light-dark(#27272a, #f0f0f1);
+  color: light-dark(#fff, #18181b);
+  opacity: 1;
+  animation: tip 160ms 120ms var(--out) backwards;
+}
+
+@keyframes tip {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+/* Failed downloads stay visible as a dot. */
+.sidebar .view::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 25px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--danger);
+  scale: 0;
+  transition: scale 200ms var(--out);
+}
+
+[data-narrow] .view[data-page='failed']:has(.view-count:not(:empty))::after {
+  scale: 1;
+}
+
+.sidebar .view {
+  transition:
+    width 280ms var(--out),
+    background-color 120ms,
+    color 120ms;
+}
+
+[data-narrow] .sidebar .view {
+  width: 40px;
+}
+
+.views-heading {
+  position: relative;
+}
+
+.views-heading::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  bottom: 14px;
+  width: 20px;
+  height: 1px;
+  background: var(--control);
+  opacity: 0;
+  transition: opacity 180ms;
+}
+
+/* Its text goes with its colour, because the line has to stay. */
+[data-narrow] .views-heading {
+  color: transparent;
+}
+
+[data-narrow] .views-heading::before {
+  opacity: 1;
+}
+
 .sidebar-title {
   gap: 8px;
-  padding: 0 18px;
+  padding: 0 17px;
 }
 
 .logo-slow {
@@ -247,11 +373,14 @@ svg {
 }
 
 .view {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   width: 100%;
+  overflow: hidden;
   height: 34px;
   margin-bottom: 1px;
   padding: 0 10px;
@@ -274,16 +403,30 @@ svg {
   background: var(--hover);
 }
 
-.view[aria-current] {
+/* A layer of its own, so that it can slide here from the entry before. */
+.view[aria-current]::before,
+.layouts [aria-checked='true']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 8px;
   background: var(--selected);
 }
 
-.view[data-page='failed']:has(.view-count:not(:empty)) :is(svg, .view-count) {
+.view[aria-current],
+.view[aria-current]:hover {
+  overflow: visible;
+  background: none;
+}
+
+.view[data-page='failed'] .view-count {
   color: var(--danger);
 }
 
 .sidebar-end {
   padding: 8px;
+  border-top: 1px solid var(--border);
 }
 
 /* List */
@@ -358,7 +501,7 @@ svg {
   translate: 0 -58%;
   pointer-events: none;
   transition:
-    translate 420ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    translate 420ms var(--out),
     opacity 420ms;
 }
 
@@ -393,6 +536,10 @@ svg {
 .hero p {
   margin-top: 2px;
   color: var(--muted);
+}
+
+.hero .keys {
+  white-space: nowrap;
 }
 
 .hero kbd {
@@ -451,26 +598,36 @@ svg {
   gap: 10px;
 }
 
-.top-cards:has(.speed) {
-  grid-template-columns: minmax(0, 1fr) minmax(200px, 30%);
-}
-
 .speed {
   position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-height: 84px;
-  padding: 13px 16px;
+  align-items: stretch;
+  height: 58px;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--surface);
-  animation: appear 240ms ease-out;
+  animation: open 280ms var(--out);
+}
+
+.speed-text {
+  display: grid;
+  flex: none;
+  align-content: center;
+  justify-items: start;
+  width: 152px;
+  padding-left: 20px;
+}
+
+.speed-graph {
+  position: relative;
+  flex: 1;
+  margin-top: 8px;
+  overflow: hidden;
+  mask: linear-gradient(90deg, transparent, #000 48px);
 }
 
 .speed-now {
-  position: relative;
   font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -478,7 +635,6 @@ svg {
 }
 
 .speed-note {
-  position: relative;
   padding: 0;
   border-radius: 3px;
   color: var(--muted);
@@ -492,11 +648,13 @@ button.speed-note:hover {
   text-underline-offset: 3px;
 }
 
-.speed svg:first-child {
+.speed-graph svg {
   position: absolute;
-  inset: auto 0 0;
+  inset: 0;
   width: 100%;
-  height: 66%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: bottom;
 }
 
 .speed polyline {
@@ -508,13 +666,13 @@ button.speed-note:hover {
 }
 
 .speed polygon {
-  fill: url(#speed-fill);
+  fill: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .speed-hide {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 6px;
+  right: 6px;
   opacity: 0;
 }
 
@@ -527,8 +685,8 @@ button.speed-note:hover {
 
 .section-heading {
   display: flex;
-  align-items: baseline;
-  padding: 20px 14px 6px;
+  align-items: center;
+  padding: 14px 14px 4px 8px;
   color: var(--muted);
   font-size: 13px;
 }
@@ -537,12 +695,34 @@ button.speed-note:hover {
   padding-top: 0;
 }
 
+.section-heading h2 button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px 0 5px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.section-heading h2 button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.section-count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
 .section-heading .text-button {
   margin-left: auto;
 }
 
 .row,
 .group {
+  position: relative;
   /* Where the file name starts: checkbox, icon, and the gaps after them. */
   --row-text: 71px;
   padding: 9px 12px 11px 14px;
@@ -599,7 +779,7 @@ button.speed-note:hover {
 .row-main {
   display: grid;
   flex: 1;
-  grid-template-columns: 31px minmax(0, 1fr) 128px 126px 138px;
+  grid-template-columns: 31px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
   min-width: 0;
@@ -618,7 +798,8 @@ button.speed-note:hover {
 }
 
 .row-name,
-.row-site > span:last-child {
+.row-site > span:last-child,
+.row-more > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -647,12 +828,21 @@ button.speed-note:hover {
 
 .row-side {
   display: grid;
+  min-width: 92px;
   text-align: end;
 }
 
+/* These widths are the same for every row, so what is under the names lines up. */
 .row-meta {
+  display: grid;
+  grid-template-columns: 124px 128px minmax(0, 1fr);
+  gap: 14px;
+}
+
+.row-more {
   display: flex;
-  gap: 12px;
+  gap: 14px;
+  min-width: 0;
   overflow: hidden;
 }
 
@@ -711,19 +901,8 @@ button.speed-note:hover {
   margin-top: 2px;
 }
 
-.group[data-open] {
-  border-radius: 14px 14px 5px 5px;
-}
-
 .row[data-grouped] {
-  margin-top: 2px;
   margin-left: 26px;
-  border-radius: 8px;
-  background-color: var(--hover);
-}
-
-.row[data-grouped][data-selected] {
-  background-color: var(--accent-wash);
 }
 
 .group-name {
@@ -739,7 +918,7 @@ button.speed-note:hover {
 
 .chevron {
   color: var(--muted);
-  transition: rotate 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: rotate 220ms var(--out);
 }
 
 [aria-expanded='true'] .chevron {
@@ -753,7 +932,7 @@ button.speed-note:hover {
 
 .group-icon .file-icon {
   grid-area: 1 / 1;
-  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 260ms var(--out);
 }
 
 .group-icon .file-icon:nth-child(1) {
@@ -802,10 +981,6 @@ button.speed-note:hover {
 /* What follows a group starts on a line of its own. */
 .card[data-grouped] + .card:not([data-grouped]) {
   grid-column-start: 1;
-}
-
-.card[data-grouped] {
-  background: var(--hover);
 }
 
 .card:hover {
@@ -857,7 +1032,7 @@ button.speed-note:hover {
 }
 
 .ring[data-active] .ring-fill {
-  stroke: var(--pace, var(--accent));
+  stroke: var(--accent);
 }
 
 .card[data-status='failed'] .ring-fill {
@@ -868,30 +1043,48 @@ button.speed-note:hover {
   animation: around 1.6s linear infinite;
 }
 
+/* Shows the light only where the ring is filled. */
 .ring-light {
-  stroke: rgb(255 255 255 / 75%);
-  stroke-linecap: round;
-  filter: blur(1.5px);
-  /* Turning is work for the graphics card, while moving the dash would draw the ring again. */
-  animation: light-around 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  mask:
+    radial-gradient(closest-side, transparent 87%, #000 88% 96.5%, transparent 97.5%) intersect,
+    conic-gradient(from -6deg, #000 calc(var(--part) * 1% + 3.3%), transparent 0);
+}
+
+.ring-light i {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(var(--glow) 34%);
+  /* Turning is work for the graphics card, while a moving gradient would be drawn again. */
+  animation: light-around 3s cubic-bezier(0.35, 0, 0.65, 1) infinite;
+}
+
+/* The full ring opens up and is gone. */
+.ring > svg {
+  transition:
+    opacity 380ms ease-out,
+    scale 380ms var(--out);
 }
 
 .ring[data-done] > svg {
   opacity: 0;
+  scale: 1.16;
 }
 
 .card-icon {
   display: grid;
-  opacity: calc(0.3 + 0.7 * var(--shown));
-  filter: grayscale(calc(1 - var(--shown)));
-  transition:
-    opacity 400ms,
-    filter 400ms;
+  opacity: 0.42;
 }
 
+/* Finished: the colours come at once, with a small jump. */
 .card[data-status='finished'] .card-icon {
+  opacity: 1;
   scale: 1.12;
-  transition: scale 420ms cubic-bezier(0.3, 1.7, 0.5, 1);
+  transition:
+    opacity 220ms,
+    scale 340ms var(--settle);
 }
 
 .card-name {
@@ -936,7 +1129,7 @@ button.speed-note:hover {
 }
 
 @media (hover: hover) {
-  .card:not(:hover, :focus-within, :has(:popover-open)) .card-actions {
+  .card:not(:hover, :has(:focus-visible, :popover-open)) .card-actions {
     opacity: 0;
   }
 }
@@ -1034,9 +1227,12 @@ button.speed-note:hover {
 .checkbox {
   display: grid;
   flex: none;
+  transition: opacity 120ms;
   place-items: center;
-  width: 16px;
+  width: 24px;
   height: 28px;
+  /* Easier to hit than it looks. */
+  margin-inline: -4px;
 }
 
 .checkbox input,
@@ -1049,7 +1245,7 @@ button.speed-note:hover {
 
 /* The boxes in the rows wait for the pointer, the keyboard, or a first selection. */
 @media (hover: hover) {
-  .list:not([data-selecting]) :is(.row, .group, .card):not(:hover, :focus-within) .checkbox {
+  .list:not([data-selecting]) :is(.row, .group, .card):not(:hover, :has(:focus-visible)) .checkbox {
     opacity: 0;
   }
 }
@@ -1106,7 +1302,16 @@ button.speed-note:hover {
   margin: 0 8px 0 6px;
 }
 
-:is(.layouts, .titlebar) [aria-checked='true'],
+.layouts .icon-button {
+  position: relative;
+  isolation: isolate;
+}
+
+.layouts [aria-checked='true'] {
+  background: none;
+  color: var(--text);
+}
+
 .titlebar [aria-pressed='true'] {
   background: var(--selected);
   color: var(--text);
@@ -1115,6 +1320,12 @@ button.speed-note:hover {
 .button-quiet-danger:hover:not(:disabled) {
   background: var(--danger-wash);
   color: var(--danger);
+}
+
+.filter-reset {
+  width: 100%;
+  justify-content: center;
+  margin-top: 14px;
 }
 
 .badge {
@@ -1157,29 +1368,38 @@ button.speed-note:hover {
   border-radius: 5px;
   background: light-dark(#a6a6b0, #5a5a62);
   translate: calc((var(--progress) - 1) * 100%);
-  /* In steps, because a smooth one redraws the window at the full refresh rate. */
-  transition:
-    translate 250ms steps(5),
-    background-color 700ms;
+  transition: background-color 700ms;
 }
 
 .bar[data-active] > span {
-  background-color: var(--pace, var(--accent));
-  background-image: linear-gradient(rgb(255 255 255 / 22%), transparent 55%);
+  background-color: var(--accent);
+  /* As long as the time between two updates, so it glides from one to the next. */
+  transition:
+    translate 260ms linear,
+    background-color 700ms;
 }
 
 .row[data-status='failed'] .bar > span {
   background: color-mix(in oklab, var(--danger) 65%, var(--track));
 }
 
-/* A light runs from the start to the front, and rests a moment. */
+/* A wide, soft light drifts from the start to the front, and rests a moment. */
 .bar[data-active] > span::after {
   content: '';
   position: absolute;
   inset: 0 0 0 auto;
-  width: 160px;
-  background: radial-gradient(closest-side, rgb(255 255 255 / 85%), rgb(255 255 255 / 30%) 45%, transparent);
-  animation: light 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  width: max(30cqw, 150px);
+  background: linear-gradient(90deg, var(--glow));
+  animation: light 3s cubic-bezier(0.35, 0, 0.65, 1) infinite;
+}
+
+/* A bell curve instead of a spot, so that nobody can see where it begins or ends. */
+.bar,
+.ring {
+  --glow:
+    transparent, rgb(255 255 255 / 3%) 12%, rgb(255 255 255 / 12%) 26%, rgb(255 255 255 / 28%) 39%,
+    rgb(255 255 255 / 36%) 50%, rgb(255 255 255 / 28%) 61%, rgb(255 255 255 / 12%) 74%,
+    rgb(255 255 255 / 3%) 88%, transparent;
 }
 
 .percent {
@@ -1196,10 +1416,11 @@ button.speed-note:hover {
 .bar[data-endless]::before {
   content: '';
   display: block;
-  width: 35%;
+  width: 30%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, var(--pace, var(--accent)), transparent);
-  animation: sweep 2s steps(40) infinite alternate;
+  border-radius: 5px;
+  background: var(--accent);
+  animation: sweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
 }
 
 .bar[data-endless] > span {
@@ -1210,7 +1431,7 @@ button.speed-note:hover {
   from {
     translate: calc(var(--progress) * -1 * 100cqw);
   }
-  70%,
+  80%,
   to {
     translate: 100%;
   }
@@ -1224,26 +1445,17 @@ button.speed-note:hover {
 
 @keyframes light-around {
   from {
-    transform: rotate(-90deg);
-    opacity: 0;
+    transform: rotate(-123deg);
   }
-  12%,
-  55% {
-    opacity: 1;
-  }
-  70%,
+  80%,
   to {
-    transform: rotate(calc(-90deg + (var(--part) - 5) * 3.6deg));
-    opacity: 0;
+    transform: rotate(calc(var(--part) * 3.6deg));
   }
 }
 
 @keyframes sweep {
-  from {
-    translate: -30%;
-  }
   to {
-    translate: 215%;
+    translate: calc(100cqw - 100%);
   }
 }
 
@@ -1400,7 +1612,7 @@ button.speed-note:hover {
 
 /* Three files, spread like cards in a hand. */
 .empty-art .file-icon {
-  animation: spread 620ms cubic-bezier(0.2, 1.2, 0.3, 1) both;
+  animation: spread 420ms var(--settle) both;
 }
 
 .empty-art .file-icon:nth-child(1) {
@@ -1436,7 +1648,7 @@ button.speed-note:hover {
   border-radius: 32px;
   background: radial-gradient(circle at 50% 0%, var(--accent-wash), transparent 75%), var(--surface);
   color: var(--accent-text);
-  animation: land 460ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  animation: land 340ms var(--settle);
 }
 
 /* Messages */
@@ -1572,48 +1784,92 @@ button.speed-note:hover {
   color: var(--text);
 }
 
-:is(.button, .icon-button, .view) {
+:is(.button, .icon-button, .section-heading button) {
   transition:
-    background-color 120ms,
-    color 120ms,
-    scale 120ms;
+    background-color 100ms,
+    color 100ms,
+    border-color 100ms,
+    scale 160ms var(--out);
+}
+
+:is(.row, .group, .card, .menu button, .filters button, .segments label, .add-list li, select) {
+  transition:
+    background-color 100ms,
+    color 100ms;
 }
 
 :is(.button, .icon-button):active:not(:disabled) {
   scale: 0.95;
+  transition-duration: 100ms, 100ms, 100ms, 60ms;
+}
+
+.card-main:active .ring {
+  scale: 0.97;
+}
+
+.ring {
+  transition: scale 160ms var(--out);
 }
 
 .pop {
-  animation: pop 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  animation: pop 240ms var(--crisp);
 }
 
 @keyframes pop {
   from {
     opacity: 0;
-    scale: 0.4;
-    rotate: -30deg;
+    scale: 0.7;
   }
 }
 
-.details {
-  animation: open 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+.row-details {
+  overflow: hidden;
+}
+
+/* Takes no room any more while the rows below cover it. */
+.row-details[data-closing] {
+  position: absolute;
+  width: calc(100% - 26px);
 }
 
 @keyframes open {
   from {
     opacity: 0;
-    translate: 0 -8px;
+    translate: 0 -10px;
   }
 }
 
 /* What belongs to a page or a selection comes in together. */
-.toolbar > :is(.button, .toolbar-count, .toolbar-end),
 .settings-column,
 .stats {
-  animation: appear 200ms ease-out;
+  animation: rise 260ms var(--out);
+}
+
+.toolbar > :is(.button, .toolbar-count, .toolbar-end) {
+  animation: rise 200ms var(--out) backwards;
+}
+
+.toolbar > .button:nth-of-type(2) {
+  animation-delay: 20ms;
+}
+
+.toolbar > .button:nth-of-type(3) {
+  animation-delay: 40ms;
+}
+
+.toolbar > .button:nth-of-type(n + 4) {
+  animation-delay: 60ms;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
 }
 
 .text-button {
+  min-height: 24px;
   padding: 0;
   border-radius: 3px;
   color: var(--accent-text);
@@ -1621,7 +1877,11 @@ button.speed-note:hover {
   white-space: nowrap;
 }
 
-.text-button:hover {
+.text-button:disabled {
+  opacity: 0.45;
+}
+
+.text-button:hover:not(:disabled) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -1670,24 +1930,30 @@ option {
 /* Panels grow out of their button, and go the same way. */
 .panel {
   opacity: 0;
-  transform: translateY(-6px) scale(0.97);
-  transform-origin: top right;
+  transform: scale(0.95);
+  /* The browser may open it above the button, so it grows from the side they share. */
+  transform-origin: center right;
   transition:
-    opacity 130ms,
-    transform 170ms cubic-bezier(0.2, 0.9, 0.25, 1),
-    overlay 170ms allow-discrete,
-    display 170ms allow-discrete;
+    opacity 100ms var(--in),
+    transform 100ms var(--in),
+    overlay 100ms allow-discrete,
+    display 100ms allow-discrete;
 }
 
 .panel:popover-open {
   opacity: 1;
   transform: none;
+  transition:
+    opacity 120ms,
+    transform 180ms var(--out),
+    overlay 180ms allow-discrete,
+    display 180ms allow-discrete;
 }
 
 @starting-style {
   .panel:popover-open {
     opacity: 0;
-    transform: translateY(-6px) scale(0.97);
+    transform: scale(0.95);
   }
 }
 
@@ -1845,8 +2111,8 @@ dialog {
 }
 
 dialog::backdrop {
-  background: light-dark(rgb(24 24 27 / 16%), rgb(0 0 0 / 42%));
-  backdrop-filter: blur(12px);
+  background: light-dark(rgb(24 24 27 / 26%), rgb(0 0 0 / 52%));
+  backdrop-filter: blur(1px);
 }
 
 dialog:focus {
@@ -1854,48 +2120,107 @@ dialog:focus {
 }
 
 dialog {
-  animation: dialog-in 240ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: dialog-in 220ms var(--out);
 }
 
 dialog::backdrop {
-  animation: appear 200ms ease-out;
+  animation: appear 180ms ease-out;
 }
 
-dialog[data-closing='fade'] {
-  animation: dialog-out 150ms ease-in forwards;
+dialog[data-closing] {
+  animation: dialog-out 140ms var(--in) forwards;
 }
 
-dialog[data-closing='fade']::backdrop {
-  animation: appear 150ms ease-in reverse forwards;
+/* Not the first animation backwards, because the browser would not start that one again. */
+dialog[data-closing]::backdrop {
+  animation: disappear 140ms var(--in) forwards;
 }
 
 dialog[data-closing] {
   pointer-events: none;
 }
 
-/* Only the empty card flies to the list. */
-dialog[data-closing='fly'] .dialog-body {
-  opacity: 0;
-  transition: opacity 200ms;
-}
-
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.97);
+    transform: translateY(10px) scale(0.97);
   }
 }
 
 @keyframes dialog-out {
   to {
     opacity: 0;
-    transform: translateY(8px) scale(0.98);
+    transform: translateY(4px) scale(0.98);
   }
 }
 
 @keyframes appear {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes disappear {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The icons of new downloads on their way from the dialog to the list. */
+.sky {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.sky > * {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
+.toast-place {
+  position: fixed;
+  inset: auto 0 22px var(--sidebar-width);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 15px 0 12px;
+  border-radius: 12px;
+  background: light-dark(#27272a, #f0f0f1);
+  color: light-dark(#fff, #18181b);
+  font-weight: 500;
+  animation: toast-in 260ms var(--settle);
+}
+
+.toast[data-gone] {
+  animation: toast-out 140ms var(--in) forwards;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 
@@ -2080,19 +2405,28 @@ dialog[data-closing='fly'] .dialog-body {
   color: var(--danger);
 }
 
+/* All in one line. The one with a limit to type in gets more of it. */
 .options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 14px;
+  display: flex;
+  gap: 10px;
 }
 
 .option {
   display: grid;
+  flex: 1 1 0;
   grid-template-columns: minmax(0, 1fr);
   gap: 5px;
+  min-width: 0;
+}
+
+.option:has(.speed-input) {
+  flex-grow: 1.7;
 }
 
 .option > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--muted);
   font-size: 13px;
 }
@@ -2108,12 +2442,6 @@ dialog[data-closing='fly'] .dialog-body {
 .option-folder {
   overflow: hidden;
   font-weight: 400;
-}
-
-@media (min-width: 820px) {
-  .add-common .options {
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  }
 }
 
 /* Cuts off the start of a long path instead of its end. */
@@ -2215,7 +2543,7 @@ dialog[data-closing='fly'] .dialog-body {
   display: grid;
   gap: 12px;
   justify-items: start;
-  padding: 2px 14px 16px 72px;
+  padding: 2px 14px 16px;
 }
 
 .add-own .options {
@@ -2271,6 +2599,10 @@ dialog[data-closing='fly'] .dialog-body {
   border-color: var(--accent);
 }
 
+.add-links:not([data-first]) {
+  animation: rise 200ms var(--out);
+}
+
 .add-links[data-first] {
   min-height: 96px;
   padding: 14px 16px;
@@ -2293,56 +2625,72 @@ dialog[data-closing='fly'] .dialog-body {
   }
 }
 
-.add-total {
+.add-start {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-right: auto;
-  align-self: center;
+}
+
+.add-start [aria-expanded='true'] {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.add-total {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-/* Starting: the arrow drops, the dialog flies to its row, and the row lights up. */
+/* Starting: the arrow drops, the icons fly to their rows, and the rows light up. */
 
 .button-send {
   overflow: hidden;
 }
 
 .button-send[data-sending] svg {
-  animation: drop 220ms cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
+  animation: drop 140ms var(--in) forwards;
 }
 
 @keyframes drop {
-  30% {
-    translate: 0 -5px;
-  }
   to {
-    translate: 0 26px;
+    translate: 0 22px;
   }
 }
 
 :is(.row, .card)[data-arrival] {
-  animation: arrive 700ms calc(300ms + var(--arrival) * 55ms) cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  isolation: isolate;
+  animation: arrive 360ms calc(160ms + var(--arrival) * 45ms) var(--out) backwards;
 }
 
-:is(.row, .card)[data-arrival] .file-icon {
-  animation: land 460ms calc(330ms + var(--arrival) * 55ms) cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+/* Lights up when its icon lands, and fades. */
+:is(.row, .card)[data-arrival]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-wash);
+  opacity: 0;
+  animation: glow 700ms calc(480ms + var(--arrival) * 45ms) ease-out;
 }
 
 @keyframes arrive {
   from {
     opacity: 0;
-    translate: 0 14px;
-    background: var(--accent-wash);
+    transform: translateY(12px);
   }
-  45% {
+}
+
+@keyframes glow {
+  from {
     opacity: 1;
-    translate: 0 0;
-    background: var(--accent-wash);
   }
 }
 
 @keyframes land {
   from {
-    scale: 0.3;
+    scale: 0.8;
   }
 }
 
@@ -2356,6 +2704,7 @@ dialog[data-closing='fly'] .dialog-body {
 }
 
 .settings-nav {
+  border-right: 1px solid var(--border);
   padding: 8px 8px 8px 14px;
   overflow-y: auto;
 }
@@ -2518,7 +2867,7 @@ kbd {
   appearance: none;
   border-radius: 11px;
   background: var(--control);
-  transition: background-color 120ms;
+  transition: background-color 160ms var(--shift);
 }
 
 .switch::after {
@@ -2529,7 +2878,13 @@ kbd {
   height: 15px;
   border-radius: 50%;
   background: #fff;
-  transition: translate 120ms;
+  transition:
+    translate 260ms var(--crisp),
+    scale 100ms;
+}
+
+.switch:active::after {
+  scale: 0.88;
 }
 
 .switch:checked {
@@ -2847,68 +3202,19 @@ kbd {
   }
 
   .app {
-    grid-template-columns: 200px minmax(0, 1fr);
+    --sidebar-full: 200px;
   }
 
   .search {
     width: 140px;
   }
 
-  .hero:not([data-large]) :is(.hero-art, p span) {
+  .hero:not([data-large]) :is(.hero-art, .hero-drop) {
     display: none;
   }
 
-  /* Too narrow for all columns, so website and size go below the name. They still line up. */
-  .row-main {
-    grid-template: 'icon title title side' 'icon site size side' / 31px 16px minmax(0, 1fr) 128px;
-    gap: 0 8px;
-  }
-
-  .row-icon {
-    grid-area: icon;
-    margin-right: 4px;
-  }
-
-  .row-title {
-    display: flex;
-    grid-area: title;
-    align-items: baseline;
-    gap: 10px;
-  }
-
-  .row-title .row-meta {
-    flex: none;
-  }
-
-  .row-site {
-    grid-area: site;
-  }
-
-  .row-site > span:last-child {
-    display: none;
-  }
-
-  .row-size {
-    grid-area: size;
-  }
-
-  .group .row-size {
-    grid-column: 2 / 4;
-  }
-
-  .row-side {
-    grid-area: side;
-  }
-
-  .hero:not([data-large]):has(+ .speed) .logo {
-    display: none;
-  }
-
-  .top-cards:has(.speed) {
-    grid-template-columns: minmax(0, 1fr) 150px;
-  }
-
-  .options {
+  .row-meta {
+    grid-template-columns: 96px 118px minmax(0, 1fr);
     gap: 10px;
   }
 }
@@ -2924,7 +3230,9 @@ kbd {
   .ring[data-endless] > svg,
   .spin,
   .pop,
-  .details,
+  .row-details,
+  .toast,
+  .view-name,
   .speed,
   .empty,
   .empty *,
@@ -2932,7 +3240,7 @@ kbd {
   .settings-column,
   .stats,
   [data-arrival],
-  [data-arrival] .file-icon,
+  [data-arrival]::before,
   .button-send[data-sending] svg,
   dialog,
   dialog::backdrop {

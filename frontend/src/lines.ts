@@ -1,11 +1,11 @@
 import type { Download, Group } from './backend/types'
 import { progressOf } from './format'
 
-export type SectionName = 'failed' | 'finished'
+export type SectionName = 'unfinished' | 'failed' | 'finished'
 
 /** What the list shows from top to bottom. */
 export type Line =
-  | { kind: 'section'; id: string; name: SectionName }
+  | { kind: 'section'; id: string; name: SectionName; count: number; open: boolean }
   | { kind: 'group'; id: string; group: Group; members: Download[] }
   | { kind: 'download'; id: string; download: Download; grouped: boolean }
 
@@ -18,7 +18,9 @@ interface Parts {
   finished: Download[]
   /** Empty when the list is not grouped. */
   groups: Group[]
-  /** Shows what is in collapsed groups, so that a search finds everything. */
+  /** Undefined for a list without headings, because everything in it is of one kind. */
+  closed?: ReadonlySet<SectionName>
+  /** Shows what is in closed groups and sections, so that a search finds everything. */
   open: boolean
 }
 
@@ -26,7 +28,7 @@ interface Parts {
  * Puts groups where their first download would be. What failed stays in its
  * group, and what is finished leaves it.
  */
-export function linesOf({ unfinished, failed, finished, groups, open }: Parts): Line[] {
+export function linesOf({ unfinished, failed, finished, groups, closed, open }: Parts): Line[] {
   const known = new Map(groups.map((group) => [group.id, group]))
   const members = new Map<string, Download[]>()
   const loose = (download: Download): boolean => !download.group || !known.has(download.group)
@@ -49,20 +51,23 @@ export function linesOf({ unfinished, failed, finished, groups, open }: Parts): 
     lines.push({ kind: 'group', id: `group-${id}`, group, members: own })
     if (open || !group.collapsed) for (const download of own) add(download, true)
   }
-  for (const download of unfinished) {
-    if (loose(download)) add(download)
-    else addGroup(download.group!)
+  const section = (name: SectionName, count: number, addAll: () => void): void => {
+    if (!count) return
+    const isOpen = open || !closed?.has(name)
+    if (closed) lines.push({ kind: 'section', id: `section-${name}`, name, count, open: isOpen })
+    if (isOpen) addAll()
   }
-  // Groups in which everything left has failed.
-  for (const id of members.keys()) addGroup(id)
-
-  const section = (name: SectionName, downloads: Download[]): void => {
-    if (!downloads.length) return
-    lines.push({ kind: 'section', id: `section-${name}`, name })
-    for (const download of downloads) add(download)
-  }
-  section('failed', failed.filter(loose))
-  section('finished', finished)
+  const failedAlone = failed.filter(loose)
+  section('unfinished', unfinished.length + failed.length - failedAlone.length, () => {
+    for (const download of unfinished) {
+      if (loose(download)) add(download)
+      else addGroup(download.group!)
+    }
+    // Groups in which everything left has failed.
+    for (const id of members.keys()) addGroup(id)
+  })
+  section('failed', failedAlone.length, () => failedAlone.forEach((download) => add(download)))
+  section('finished', finished.length, () => finished.forEach((download) => add(download)))
   return lines
 }
 
@@ -97,8 +102,6 @@ export interface GroupTotal {
   /** From 0 to 1. */
   progress: number
   speed: number
-  /** The best speeds of the running downloads together. */
-  peak: number
 }
 
 export function totalOf(downloads: Download[]): GroupTotal {
@@ -123,6 +126,5 @@ export function totalOf(downloads: Download[]): GroupTotal {
       ? Math.min(1, received / size)
       : sum((download) => progressOf(download) ?? 0) / Math.max(1, downloads.length),
     speed: sum((download) => download.speed),
-    peak: sum((download) => (download.status === 'active' ? download.peakSpeed : 0)),
   }
 }

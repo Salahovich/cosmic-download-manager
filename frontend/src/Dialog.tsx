@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { SETTLE, still } from './motion'
 import {
   createContext,
   type ReactNode,
@@ -14,8 +15,8 @@ export const Problem = createContext<ReactNode>(null)
 
 export interface DialogControl {
   close: () => void
-  /** Shrinks the dialog into a point of the window, such as the row it has made. */
-  closeInto: (target: DOMRect | undefined) => void
+  /** Closes, while its icons with data-flies go to these elements, such as the rows it has made. */
+  closeInto: (targets: HTMLElement[]) => void
 }
 
 interface Props {
@@ -29,7 +30,33 @@ interface Props {
   children: (close: () => void) => ReactNode
 }
 
-const EASE = 'cubic-bezier(0.55, 0, 0.2, 1)'
+const FLIGHT = { duration: 420, easing: 'cubic-bezier(0.45, 0, 0.1, 1)' }
+
+/** Copies of the icons fly over everything, and the real ones appear when they land. */
+function fly(icons: Element[], targets: HTMLElement[]): void {
+  const sky = document.createElement('div')
+  sky.className = 'sky'
+  sky.popover = 'manual'
+  document.body.append(sky)
+  sky.showPopover()
+  targets.forEach((target, index) => {
+    const icon = icons[index]
+    if (!icon) return
+    const [from, to] = [icon.getBoundingClientRect(), target.getBoundingClientRect()]
+    if (to.bottom < 0 || to.top > innerHeight) return
+    const copy = icon.cloneNode(true) as HTMLElement
+    Object.assign(copy.style, { left: `${from.x}px`, top: `${from.y}px` })
+    sky.append(copy)
+    const delay = index * 45
+    const end = `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(${to.width / from.width})`
+    copy.animate({ transform: ['none', end] }, { ...FLIGHT, delay, fill: 'both' })
+    const landed = delay + FLIGHT.duration
+    copy.animate({ opacity: [1, 0] }, { duration: 1, delay: landed, fill: 'forwards' })
+    target.animate({ opacity: [0, 0] }, landed)
+    target.animate({ transform: ['scale(1.16)', 'none'] }, { ...SETTLE, delay: landed })
+  })
+  setTimeout(() => sky.remove(), FLIGHT.duration + 45 * targets.length + 100)
+}
 
 /** Waits for the animations of the dialog and its backdrop, but not for those inside it. */
 async function settle(dialog: HTMLDialogElement): Promise<void> {
@@ -51,33 +78,18 @@ export function Dialog({ title, onClose, className, dismissable = true, control,
     ;(first ?? ref.current)?.focus()
   }, [])
 
-  const leave = async (how: 'fade' | 'fly', animate?: (dialog: HTMLDialogElement) => void): Promise<void> => {
+  const close = async (): Promise<void> => {
     const dialog = ref.current
     if (!dialog || dialog.dataset.closing) return
-    dialog.dataset.closing = how
-    animate?.(dialog)
+    dialog.dataset.closing = 'true'
     await settle(dialog)
     dialog.close()
   }
-  const close = (): void => void leave('fade')
 
-  const closeInto = (target: DOMRect | undefined): void => {
-    if (!target || matchMedia('(prefers-reduced-motion: reduce)').matches) return close()
-    void leave('fly', (dialog) => {
-      const from = dialog.getBoundingClientRect()
-      const x = target.x + target.width / 2 - (from.x + from.width / 2)
-      const y = target.y + target.height / 2 - (from.y + from.height / 2)
-      const end = `translate(${x}px, ${y}px) scale(${target.width / from.width}, ${target.height / from.height})`
-      dialog.animate(
-        [
-          { transform: 'none', opacity: 1 },
-          { opacity: 1, offset: 0.75 },
-          { transform: end, opacity: 0 },
-        ],
-        { duration: 460, easing: EASE, fill: 'forwards' },
-      )
-      dialog.animate({ opacity: [1, 0] }, { duration: 420, fill: 'forwards', pseudoElement: '::backdrop' })
-    })
+  const closeInto = (targets: HTMLElement[]): void => {
+    const icons = [...(ref.current?.querySelectorAll('[data-flies] > *') ?? [])]
+    if (!still.matches) fly(icons, targets)
+    void close()
   }
 
   useImperativeHandle(control, () => ({ close, closeInto }))
@@ -92,19 +104,19 @@ export function Dialog({ title, onClose, className, dismissable = true, control,
       onCancel={(event) => {
         if (event.target !== ref.current) return
         event.preventDefault()
-        close()
+        void close()
       }}
-      onMouseDown={(event) => dismissable && event.target === ref.current && close()}
+      onMouseDown={(event) => dismissable && event.target === ref.current && void close()}
     >
       <div className="dialog-body">
         <header>
           <h2>{title}</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={close}>
+          <button type="button" className="icon-button" aria-label="Close" onClick={() => void close()}>
             <X size={16} />
           </button>
         </header>
         {problem}
-        {children(close)}
+        {children(() => void close())}
       </div>
     </dialog>
   )

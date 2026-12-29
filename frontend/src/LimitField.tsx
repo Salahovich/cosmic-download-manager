@@ -36,9 +36,7 @@ export function LimitField({ value, globalLimit, onChange, className }: Props) {
             Different limits
           </option>
         )}
-        <option value="global">
-          {globalLimit ? `Global limit, ${formatLimit(globalLimit)}` : 'Global limit, off'}
-        </option>
+        <option value="global">{globalLimit ? `Global, ${formatLimit(globalLimit)}` : 'Global, off'}</option>
         <option value="none">No limit</option>
         <option value="own">Own limit</option>
       </select>

@@ -42,6 +42,8 @@ const DEFAULTS: Settings = {
   density: 'comfortable',
   layout: 'list',
   showSpeed: true,
+  narrowSidebar: false,
+  closedSections: '',
   startWithSystem: false,
   offerCopiedLinks: true,
   notifyWhenFinished: true,

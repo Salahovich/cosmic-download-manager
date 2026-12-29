@@ -10,11 +10,12 @@ import {
   Ungroup,
   X,
 } from 'lucide-react'
-import { memo } from 'react'
+import { memo, useRef } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { Download } from './backend/types'
 import { Menu, type MenuItem } from './Menu'
+import { copy } from './Toast'
 
 /** What rows and cards need to know about their download, and what they can do with it. */
 export interface ItemProps {
@@ -39,6 +40,13 @@ const MAIN = {
   finished: { name: 'Open', title: (name: string) => `Open ${name}`, icon: SquareArrowOutUpRight },
 }
 
+/** True from the first change on, so that nothing pops in just because a list was drawn. */
+export function useChanged(value: unknown): boolean {
+  const first = useRef({ value, changed: false }).current
+  if (first.value !== value) first.changed = true
+  return first.changed
+}
+
 /** The one button that makes the most sense in the state of a download. */
 export const MainAction = memo(function MainAction({
   id,
@@ -47,6 +55,7 @@ export const MainAction = memo(function MainAction({
   run,
 }: Pick<Download, 'id' | 'name' | 'status'> & { run: Run }) {
   const { name: action, title, icon: Icon } = MAIN[status]
+  const changed = useChanged(action)
   const act = (): Promise<void> => {
     if (status === 'finished') return backend.open(id)
     return status === 'active' || status === 'queued' ? backend.pause([id]) : backend.resume([id])
@@ -54,7 +63,7 @@ export const MainAction = memo(function MainAction({
   return (
     <button className="icon-button" aria-label={title(name)} title={action} onClick={() => run(act)}>
       {/* The key makes a new icon, which pops in. */}
-      <Icon key={action} size={16} className="pop" />
+      <Icon key={action} size={16} className={changed ? 'pop' : undefined} />
     </button>
   )
 })
@@ -76,7 +85,7 @@ export function MoreActions({
         ]
       : []),
     { label: 'Edit', icon: Pencil, onSelect: () => onEdit(download) },
-    { label: 'Copy link', icon: Link, onSelect: () => run(() => navigator.clipboard.writeText(url)) },
+    { label: 'Copy link', icon: Link, onSelect: () => run(() => copy(url, 'Link')) },
     ...(grouped
       ? [{ label: 'Take out of the group', icon: Ungroup, onSelect: () => run(() => backend.ungroup([id])) }]
       : []),

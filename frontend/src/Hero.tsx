@@ -42,8 +42,11 @@ export function Hero({ large, dropping, copied, onAdd, onTake, onIgnore }: Props
             `Copied from ${siteOf(copied.link).name}`
           ) : (
             <>
-              Paste a link with <kbd>Ctrl</kbd> <kbd>V</kbd>
-              <span>, or drop it anywhere</span>
+              Paste a link with{' '}
+              <span className="keys">
+                <kbd>Ctrl</kbd> <kbd>V</kbd>
+              </span>
+              <span className="hero-drop">, or drop it anywhere</span>
             </>
           )}
         </p>

@@ -1,4 +1,4 @@
-import { type CSSProperties, memo } from 'react'
+import { memo, useRef } from 'react'
 import { type ItemProps, MainAction, MoreActions } from './actions'
 import type { Download } from './backend/types'
 import { Checkbox } from './Checkbox'
@@ -8,6 +8,7 @@ import { Ring } from './Progress'
 import { arrivalStyle, clickOf, stateOf } from './Row'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
+import { useFinishMotion } from './useFinishMotion'
 
 function noteOf(download: Download): string {
   const progress = progressOf(download)
@@ -20,14 +21,15 @@ function noteOf(download: Download): string {
   return download.speed && !download.step ? `${percent}, ${formatSpeed(download.speed)}` : stateOf(download)
 }
 
-/** One download as an icon. Its colours come in as the file does. */
+/** One download as an icon. It is pale until the file is complete. */
 export const Card = memo(function Card(props: ItemProps) {
   const { download, selected, grouped, arrival, onSelect } = props
   const { id, name, url, status, failure } = download
-  // In steps of 5%, because each one draws the icon again.
-  const shown = Math.round((progressOf(download) ?? 0.4) * 20) / 20
+  const item = useRef<HTMLLIElement>(null)
+  useFinishMotion(item, status)
   return (
     <li
+      ref={item}
       className="card"
       data-id={id}
       data-status={status}
@@ -38,7 +40,7 @@ export const Card = memo(function Card(props: ItemProps) {
     >
       <button className="card-main" onClick={clickOf(props)} title={failure ? failure.message : name}>
         <Ring download={download}>
-          <span className="card-icon" style={{ '--shown': shown } as CSSProperties}>
+          <span className="card-icon" data-icon>
             <FileIcon name={name} kind={download.kind} size={56} />
           </span>
         </Ring>

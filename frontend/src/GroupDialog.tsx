@@ -8,17 +8,26 @@ import { Dialog } from './Dialog'
 export type GroupTask = { group: Group } | { ids: string[]; suggestion: string }
 
 /** Asks for the name of a group. */
-export function GroupDialog({ task, run, onClose }: { task: GroupTask; run: Run; onClose: () => void }) {
+export function GroupDialog(props: {
+  task: GroupTask
+  run: Run
+  /** The downloads are in their new group. */
+  onGrouped: () => void
+  onClose: () => void
+}) {
+  const { task, run, onClose } = props
   const [name, setName] = useState('group' in task ? task.group.name : task.suggestion)
+  const same = 'group' in task && task.group.name === name.trim()
   const submit = async (event: FormEvent, close: () => void): Promise<void> => {
     event.preventDefault()
     if (!name.trim()) return
     close()
-    await run(() =>
+    const done = await run(() =>
       'group' in task
         ? backend.editGroup(task.group.id, { name: name.trim() })
         : backend.group(task.ids, name.trim()),
     )
+    if (done && 'ids' in task) props.onGrouped()
   }
   return (
     <Dialog
@@ -42,7 +51,7 @@ export function GroupDialog({ task, run, onClose }: { task: GroupTask; run: Run;
             <button type="button" className="button" onClick={close}>
               Cancel
             </button>
-            <button className="button button-primary" disabled={!name.trim()}>
+            <button className="button button-primary" disabled={!name.trim() || same}>
               {'group' in task ? 'Rename' : 'Group'}
             </button>
           </div>

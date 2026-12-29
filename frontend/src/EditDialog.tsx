@@ -73,6 +73,7 @@ export function EditDialog({ downloads, globalLimit, run, onClose }: Props) {
               Name
               <input
                 value={changes.name ?? only.name}
+                data-focus
                 spellCheck={false}
                 onChange={(event) => change({ name: event.target.value })}
               />
@@ -148,7 +149,10 @@ export function EditDialog({ downloads, globalLimit, run, onClose }: Props) {
             <button type="button" className="button" onClick={close}>
               Cancel
             </button>
-            <button className="button button-primary" disabled={badName || badLink}>
+            <button
+              className="button button-primary"
+              disabled={badName || badLink || Object.keys(changes).length === 0}
+            >
               Save changes
             </button>
           </div>

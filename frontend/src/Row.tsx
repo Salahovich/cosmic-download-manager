@@ -1,15 +1,16 @@
 import { Gauge } from 'lucide-react'
-import { type CSSProperties, memo, type MouseEvent } from 'react'
+import { type CSSProperties, memo, type MouseEvent, useCallback, useRef, useState } from 'react'
 import { type ItemProps, MainAction, MoreActions } from './actions'
 import type { Download } from './backend/types'
 import { Checkbox } from './Checkbox'
-import { Connections } from './Connections'
 import { FileIcon } from './FileIcon'
 import { formatAmount, formatDateTime, formatLimit, formatSpeed, timeLeftOf } from './format'
 import { qualityName } from './quality'
 import { Progress } from './Progress'
+import { RowDetails } from './RowDetails'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
+import { useFinishMotion } from './useFinishMotion'
 
 export function stateOf(download: Download): string {
   switch (download.status) {
@@ -38,11 +39,17 @@ export const clickOf =
     else onToggle(id)
   }
 
-/** One download in the list. Its columns line up with those of all other rows. */
+/** One download in the list. What is under its name lines up with all other rows. */
 export const Row = memo(function Row(props: ItemProps) {
   const { download, open, selected, grouped, arrival, onToggle, onSelect } = props
   const { id, name, status, failure, speedLimit, quality } = download
   const finished = status === 'finished'
+  const item = useRef<HTMLLIElement>(null)
+  useFinishMotion(item, status)
+  // The details stay until they are covered.
+  const [detailed, setDetailed] = useState(open)
+  if (open && !detailed) setDetailed(true)
+  const forget = useCallback(() => setDetailed(false), [])
   const timeLeft = status === 'active' ? timeLeftOf(download) : ''
   const site = siteOf(download.url).name
   const showsQuality = quality && quality !== 'best'
@@ -50,6 +57,7 @@ export const Row = memo(function Row(props: ItemProps) {
 
   return (
     <li
+      ref={item}
       className="row"
       data-id={id}
       data-status={status}
@@ -62,16 +70,21 @@ export const Row = memo(function Row(props: ItemProps) {
       <div className="row-head">
         <Checkbox label={`Select ${name}`} checked={selected} onChange={(range) => onSelect(id, range)} />
         <button className="row-main" aria-expanded={open} onClick={clickOf(props)}>
-          <span className="row-icon">
+          <span className="row-icon" data-icon>
             <FileIcon name={name} kind={download.kind} size={38} />
           </span>
           <span className="row-title">
             <span className="row-name" title={name}>
               {name}
             </span>
-            {(showsQuality || showsLimit) && (
-              <span className="row-meta">
-                {showsQuality && <span className="row-quality">{qualityName(quality)}</span>}
+            <span className="row-meta">
+              <span className="row-site" title={site}>
+                <SiteIcon url={download.url} size={14} />
+                <span>{site}</span>
+              </span>
+              <span className="row-size">{formatAmount(download)}</span>
+              <span className="row-more">
+                {showsQuality && <span>{qualityName(quality)}</span>}
                 {showsLimit && (
                   <span className="row-limit" title="This download has its own speed limit">
                     <Gauge size={13} aria-hidden />
@@ -79,13 +92,8 @@ export const Row = memo(function Row(props: ItemProps) {
                   </span>
                 )}
               </span>
-            )}
+            </span>
           </span>
-          <span className="row-site" title={site}>
-            <SiteIcon url={download.url} size={14} />
-            <span>{site}</span>
-          </span>
-          <span className="row-size">{formatAmount(download)}</span>
           <span className="row-side">
             <span className="row-state">{stateOf(download)}</span>
             {timeLeft && <span className="row-left">{timeLeft}</span>}
@@ -102,7 +110,7 @@ export const Row = memo(function Row(props: ItemProps) {
           {failure.message} <span>{failure.advice}</span>
         </p>
       )}
-      {open && <Connections download={download} />}
+      {detailed && <RowDetails download={download} open={open} onGone={forget} />}
     </li>
   )
 })

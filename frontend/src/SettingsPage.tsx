@@ -10,7 +10,7 @@ import {
   Palette,
   SlidersHorizontal,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { AppState, Density, Download, Layout, Settings, Theme, ToolsStatus } from './backend/types'
@@ -21,9 +21,12 @@ import { formatBytes, formatLimit, formatWhen } from './format'
 import { LimitField, SMALLEST, SpeedInput } from './LimitField'
 import { Logo } from './Logo'
 import { QualitySelect } from './QualitySelect'
+import { RemoveDialog } from './RemoveDialog'
 import { Titlebar } from './Titlebar'
 
 const MB = 1024 * 1024
+/** Five years, for everything that was ever counted. */
+const ALL_DAYS = 5 * 365
 
 export type Section =
   | 'general'
@@ -449,6 +452,13 @@ function NotificationsSection({ settings, save }: SectionProps) {
 function HistorySection({ downloads, run }: SectionProps) {
   const [asking, setAsking] = useState(false)
   const [cleared, setCleared] = useState(false)
+  const [counted, setCounted] = useState(true)
+  const [removing, setRemoving] = useState(false)
+  useEffect(() => {
+    let current = true
+    void backend.getStats(ALL_DAYS).then(({ bytes }) => current && setCounted(bytes > 0))
+    return () => void (current = false)
+  }, [])
   const finished = downloads.filter((download) => download.status === 'finished')
   return (
     <>
@@ -460,28 +470,24 @@ function HistorySection({ downloads, run }: SectionProps) {
             : 'There are none in the list.'
         }
       >
-        <button
-          className="button"
-          disabled={finished.length === 0}
-          onClick={() =>
-            run(() =>
-              backend.remove(
-                finished.map(({ id }) => id),
-                { deleteFiles: false },
-              ),
-            )
-          }
-        >
+        <button className="button" disabled={finished.length === 0} onClick={() => setRemoving(true)}>
           Clear list
         </button>
       </Setting>
+      {removing && (
+        <RemoveDialog downloads={finished} deleteFiles={false} run={run} onClose={() => setRemoving(false)} />
+      )}
       <Setting
         title="Statistics"
         note={
-          cleared ? 'Cleared. Counting starts again with your next download.' : 'Kept only on this computer.'
+          cleared
+            ? 'Cleared. Counting starts again with your next download.'
+            : counted
+              ? 'Kept only on this computer.'
+              : 'Nothing is counted yet.'
         }
       >
-        <button className="button" disabled={cleared} onClick={() => setAsking(true)}>
+        <button className="button" disabled={cleared || !counted} onClick={() => setAsking(true)}>
           Clear statistics
         </button>
       </Setting>

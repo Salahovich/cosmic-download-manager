@@ -2,13 +2,13 @@ import { ChevronRight, Pause, Pencil, Play, Trash2, Ungroup } from 'lucide-react
 import type { Run } from './App'
 import { backend } from './backend'
 import type { Download, Group } from './backend/types'
+import { useChanged } from './actions'
 import { Checkbox } from './Checkbox'
 import { FileIcon } from './FileIcon'
 import { formatBytes, formatSpeed, formatTimeLeft } from './format'
 import { totalOf } from './lines'
 import { Menu } from './Menu'
 import { Bar } from './Progress'
-import { paceOf, shiftColor } from './shift'
 
 interface Props {
   group: Group
@@ -44,6 +44,7 @@ export function GroupHead({ group, members, all, open, selected, onSelect, onRen
   const timeLeft =
     total.size && total.speed ? formatTimeLeft((total.size - total.received) / total.speed) : ''
   const pause = running.length > 0
+  const pop = useChanged(pause) ? 'pop' : undefined
 
   return (
     <li className="group" data-id={`group-${group.id}`} data-open={open || undefined}>
@@ -75,11 +76,12 @@ export function GroupHead({ group, members, all, open, selected, onSelect, onRen
               <span>
                 {total.finished} of {total.files} finished
               </span>
-              {total.failed > 0 && <span className="group-failed">{total.failed} failed</span>}
+              <span className="row-size">{total.size ? formatBytes(total.size) : ''}</span>
+              <span className="row-more">
+                {total.failed > 0 && <span className="group-failed">{total.failed} failed</span>}
+              </span>
             </span>
           </span>
-          <span className="row-site" />
-          <span className="row-size">{total.size ? formatBytes(total.size) : ''}</span>
           <span className="row-side">
             <span className="row-state">{state}</span>
             {timeLeft && <span className="row-left">{timeLeft}</span>}
@@ -93,9 +95,9 @@ export function GroupHead({ group, members, all, open, selected, onSelect, onRen
             onClick={() => run(() => (pause ? backend.pause(running) : backend.resume(stopped)))}
           >
             {pause ? (
-              <Pause key="pause" size={16} className="pop" />
+              <Pause key="pause" size={16} className={pop} />
             ) : (
-              <Play key="play" size={16} className="pop" />
+              <Play key="play" size={16} className={pop} />
             )}
           </button>
           <Menu
@@ -113,12 +115,7 @@ export function GroupHead({ group, members, all, open, selected, onSelect, onRen
         </div>
       </div>
       <div className="progress">
-        <Bar
-          label={`Progress of ${group.name}`}
-          progress={total.progress}
-          active={total.active > 0}
-          color={total.speed ? shiftColor(paceOf(total.speed, total.peak, null)) : undefined}
-        />
+        <Bar label={`Progress of ${group.name}`} progress={total.progress} active={total.active > 0} />
         <span className="percent">{Math.floor(total.progress * 100)}%</span>
       </div>
     </li>

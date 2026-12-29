@@ -1,4 +1,4 @@
-import { ArrowDown, LoaderCircle, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowDown, ListPlus, LoaderCircle, SlidersHorizontal, X } from 'lucide-react'
 import { type ClipboardEvent, type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import type { Download, NewDownload, QualityId, Settings, ToolsStatus } from './backend/types'
 import { Checkbox } from './Checkbox'
@@ -6,6 +6,7 @@ import { Dialog, type DialogControl } from './Dialog'
 import { FileIcon } from './FileIcon'
 import { formatBytes, formatClock } from './format'
 import { findLinks } from './links'
+import { still } from './motion'
 import { OptionFields } from './OptionFields'
 import { qualitiesOf, qualityName } from './quality'
 import { SiteIcon } from './SiteIcon'
@@ -37,13 +38,13 @@ interface Props {
   onOpen: (link: StagedLink) => void
   onPickFolder: (current: string) => Promise<string | undefined>
   /** Resolves to where the new downloads are in the window, or to nothing when it failed. */
-  onDownload: (downloads: NewDownload[], group?: string) => Promise<{ target?: DOMRect } | undefined>
+  onDownload: (downloads: NewDownload[], group?: string) => Promise<HTMLElement[] | undefined>
   onClose: () => void
 }
 
 const NOTHING: Download[] = []
 /** Long enough to see the arrow of the button drop. */
-const DROP = 220
+const DROP = 140
 const wait = (time: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, time))
 
 const titleOf = (staged: StagedLink[]): string => {
@@ -57,6 +58,8 @@ export function AddDialog(props: Props) {
   const { staged, notice, settings, onChange } = props
   const [text, setText] = useState('')
   const [badText, setBadText] = useState(false)
+  /** The person asked for the box for one more link. */
+  const [adding, setAdding] = useState(false)
   const [common, setCommon] = useState<Options>({
     folder: settings.folder,
     connections: settings.connections,
@@ -80,22 +83,34 @@ export function AddDialog(props: Props) {
   const reading = chosen.some(isWaiting)
   const group = groupName ?? (chosen.length ? suggestGroup(chosen) : '')
   const sizes = chosen.map((link) => sizeOf(link, optionsOf(link, common).quality))
+  const linking = staged.length === 0 || adding || text !== ''
+
   // Enter starts the download as soon as there is something to start.
   const send = useRef<HTMLButtonElement>(null)
   const ready = chosen.length > 0 && !reading
   useEffect(() => {
     if (ready && document.activeElement?.matches('dialog, body')) send.current?.focus()
-  }, [ready])
+  }, [ready, linking])
   const total = sizes.every((size) => size !== undefined)
     ? sizes.reduce<number>((sum, size) => sum + size!, 0)
     : 0
+
+  const write = (value: string): void => {
+    setText(value)
+    setBadText(false)
+  }
+  const toggleLinking = (): void => {
+    write('')
+    setAdding(!linking)
+  }
 
   const stageText = (value: string): boolean => {
     const links = findLinks(value)
     setBadText(links.length === 0)
     if (links.length === 0) return false
     props.onStage(links)
-    setText('')
+    write('')
+    setAdding(false)
     return true
   }
 
@@ -109,9 +124,9 @@ export function AddDialog(props: Props) {
         chosen.map((link) => toDownload(link, common)),
         together && chosen.length > 1 ? group : undefined,
       ),
-      wait(DROP),
+      wait(still.matches ? 0 : DROP),
     ])
-    if (added) dialog.current?.closeInto(added.target)
+    if (added) dialog.current?.closeInto(added)
     else setSending(false)
   }
 
@@ -120,6 +135,13 @@ export function AddDialog(props: Props) {
   }
 
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (event.key === 'Escape' && staged.length > 0) {
+      // Closes only the box, not the dialog.
+      event.preventDefault()
+      toggleLinking()
+      send.current?.focus()
+      return
+    }
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
     event.preventDefault()
     event.currentTarget.form?.requestSubmit()
@@ -166,7 +188,11 @@ export function AddDialog(props: Props) {
     isWaiting(link) || link.info?.needsTools ? siteOf(link.url).name : undefined
 
   const icon = (link: StagedLink, size: number) => (
-    <span className="add-icon" data-waiting={(!link.info && !link.problem) || undefined}>
+    <span
+      className="add-icon"
+      data-flies={chosen.includes(link) || undefined}
+      data-waiting={(!link.info && !link.problem) || undefined}
+    >
       <FileIcon {...fileOf(link, optionsOf(link, common).quality)} size={size} />
     </span>
   )
@@ -301,15 +327,14 @@ export function AddDialog(props: Props) {
                             </p>
                           )}
                           {fields(link)}
-                          {own && (
-                            <button
-                              type="button"
-                              className="text-button"
-                              onClick={() => onChange([link.url], { own: {} })}
-                            >
-                              Same options as the others
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            className="text-button"
+                            disabled={!own}
+                            onClick={() => onChange([link.url], { own: {} })}
+                          >
+                            Same options as the others
+                          </button>
                         </div>
                       )}
                     </li>
@@ -346,22 +371,24 @@ export function AddDialog(props: Props) {
             </>
           )}
 
-          <textarea
-            className="add-links"
-            data-first={staged.length === 0 || undefined}
-            aria-label="Links to download"
-            rows={staged.length ? 1 : 3}
-            value={text}
-            data-focus={staged.length === 0 || undefined}
-            spellCheck={false}
-            placeholder={staged.length ? 'Paste another link' : 'Paste one or more links'}
-            onChange={(event) => {
-              setText(event.target.value)
-              setBadText(false)
-            }}
-            onPaste={paste}
-            onKeyDown={keyDown}
-          />
+          {linking && (
+            <textarea
+              // Another key, so that it is made again and gets the focus.
+              key={staged.length ? 'more' : 'first'}
+              className="add-links"
+              data-first={staged.length === 0 || undefined}
+              aria-label="Links to download"
+              rows={staged.length ? 1 : 3}
+              value={text}
+              autoFocus={staged.length > 0}
+              data-focus={staged.length === 0 || undefined}
+              spellCheck={false}
+              placeholder={staged.length ? 'Paste another link' : 'Paste one or more links'}
+              onChange={(event) => write(event.target.value)}
+              onPaste={paste}
+              onKeyDown={keyDown}
+            />
+          )}
           {badText && text.trim() && (
             <p className="field-error">That is not a web link. Links start with http:// or https://.</p>
           )}
@@ -370,11 +397,25 @@ export function AddDialog(props: Props) {
           )}
 
           <div className="dialog-actions">
-            {total > 0 && (
-              <span className="add-total">
-                {videos.length ? 'About ' : ''}
-                {formatBytes(total)}
-              </span>
+            {staged.length > 0 && (
+              <div className="add-start">
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Paste another link"
+                  title="Paste another link"
+                  aria-expanded={linking}
+                  onClick={toggleLinking}
+                >
+                  <ListPlus size={18} />
+                </button>
+                {total > 0 && (
+                  <span className="add-total">
+                    {videos.length ? 'About ' : ''}
+                    {formatBytes(total)}
+                  </span>
+                )}
+              </div>
             )}
             <button type="button" className="button" onClick={close}>
               Cancel

@@ -1,4 +1,4 @@
-import { Activity, Pause, Play, Search, X } from 'lucide-react'
+import { Activity, ChevronRight, Search, X } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ItemProps } from './actions'
 import type { Run } from './App'
@@ -19,6 +19,7 @@ import { suggestGroup } from './staged'
 import { Titlebar } from './Titlebar'
 import { Toolbar } from './Toolbar'
 import { useListMotion } from './useListMotion'
+import { useRoomMotion } from './useRoomMotion'
 import { useSelection } from './useSelection'
 import { useStable } from './useStable'
 import { inView, matches, type View, VIEW_NAMES } from './views'
@@ -48,6 +49,8 @@ interface Props {
 }
 
 const NO_GROUPS: Group[] = []
+/** These hold one kind of download, so headings would say nothing new. */
+const PLAIN_VIEWS: View[] = ['unfinished', 'failed', 'finished']
 
 /** Keys such as Delete belong to a text field, unless it is an empty one. */
 const isEditing = (target: EventTarget | null): boolean =>
@@ -84,11 +87,14 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
   const amount = unfinished.length + failed.length + finished.length
 
   const narrowed = Boolean(words) || countFilters(filters) > 0
+  const { closedSections } = settings
+  const closed = useMemo(() => new Set(closedSections.split(' ') as SectionName[]), [closedSections])
   const lines = linesOf({
     unfinished,
     failed,
     finished,
     groups: view === 'failed' || view === 'finished' ? NO_GROUPS : state.groups,
+    closed: PLAIN_VIEWS.includes(view) ? undefined : closed,
     open: narrowed,
   })
   const pages = pagesOf(lines)
@@ -119,7 +125,13 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
   const details = layout === 'cards' && openId ? downloads.find(({ id }) => id === openId) : undefined
 
   useEffect(clear, [view, clear])
-  useListMotion(list, `${shownLines.map(({ id }) => id).join()} ${openId}`, `${layout} ${page}`)
+  useListMotion(list, `${shownLines.map(({ id }) => id).join()} ${openId}`, {
+    layout,
+    page,
+    view,
+    arrangement,
+  })
+  useRoomMotion(list, settings.showSpeed)
 
   const askToRemove = useCallback(
     (ids: string[], deleteFiles: boolean) => setRemoving({ ids, deleteFiles }),
@@ -170,37 +182,40 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
     [layout],
   )
   const edit = useCallback((download: Download) => setEditing([download.id]), [])
-  // Taking a finished download off the list loses nothing, so it needs no question.
   const remove = useCallback(
-    (download: Download, deleteFile: boolean) => {
-      const loses = download.status === 'finished' ? deleteFile : download.received > 0
-      if (loses) askToRemove([download.id], true)
-      else void run(() => backend.remove([download.id], { deleteFiles: deleteFile }))
-    },
-    [run, askToRemove],
+    (download: Download, deleteFile: boolean) => askToRemove([download.id], deleteFile),
+    [askToRemove],
   )
 
-  const pausable = unfinished.filter(({ status }) => status === 'active' || status === 'queued')
-  const paused = unfinished.filter(({ status }) => status === 'paused')
+  const idsOf = (entries: Download[]): string[] => entries.map(({ id }) => id)
 
-  const section = (name: SectionName): ReactNode => {
-    const [entries, action, act] =
-      name === 'failed'
-        ? [failed, 'Try all again', (ids: string[]) => backend.resume(ids)]
-        : [finished, 'Clear list', (ids: string[]) => backend.remove(ids, { deleteFiles: false })]
-    return (
-      <li key={name} className="section-heading" data-id={`section-${name}`}>
-        {view !== name && <h2>{VIEW_NAMES[name]}</h2>}
-        <button className="text-button" onClick={() => run(() => act(entries.map(({ id }) => id)))}>
-          {action}
+  const section = ({ name, count, open }: Extract<Line, { kind: 'section' }>): ReactNode => (
+    <li key={name} className="section-heading" data-id={`section-${name}`}>
+      <h2>
+        <button
+          aria-expanded={open}
+          // A search shows everything it finds.
+          disabled={narrowed}
+          onClick={() => {
+            const next = open ? [...closed, name] : [...closed].filter((each) => each !== name)
+            void run(() => backend.updateSettings({ closedSections: next.join(' ').trim() }))
+          }}
+        >
+          <ChevronRight size={15} className="chevron" aria-hidden />
+          {VIEW_NAMES[name]} <span className="section-count">{count}</span>
         </button>
-      </li>
-    )
-  }
+      </h2>
+      {name === 'finished' && (
+        <button className="text-button" onClick={() => askToRemove(idsOf(finished), false)}>
+          Clear list
+        </button>
+      )}
+    </li>
+  )
 
   const Item = layout === 'cards' ? Card : Row
   const item = (line: Line): ReactNode => {
-    if (line.kind === 'section') return section(line.name)
+    if (line.kind === 'section') return section(line)
     if (line.kind === 'group') {
       const { group, members } = line
       return (
@@ -237,22 +252,6 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
   return (
     <>
       <Titlebar title={VIEW_NAMES[view]}>
-        {pausable.length > 1 && (
-          <button
-            className="button button-quiet"
-            onClick={() => run(() => backend.pause(pausable.map(({ id }) => id)))}
-          >
-            <Pause size={15} aria-hidden /> Pause all
-          </button>
-        )}
-        {pausable.length === 0 && paused.length > 1 && (
-          <button
-            className="button button-quiet"
-            onClick={() => run(() => backend.resume(paused.map(({ id }) => id)))}
-          >
-            <Play size={15} aria-hidden /> Resume all
-          </button>
-        )}
         {downloads.length > 0 && (
           <button
             className="icon-button"
@@ -289,10 +288,15 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
       <div className="top" data-alone={downloads.length === 0 || undefined}>
         {children}
       </div>
-      {all.length > 0 && (
+      {downloads.length > 0 && (
         <Toolbar
           all={all}
           shown={amount}
+          selectable={ids.length}
+          running={idsOf(unfinished.filter(({ status }) => status === 'active' || status === 'queued'))}
+          paused={idsOf(unfinished.filter(({ status }) => status === 'paused'))}
+          failed={idsOf(failed)}
+          onRemoveAll={() => askToRemove(idsOf([...unfinished, ...failed, ...finished]), false)}
           selected={chosen}
           filters={filters}
           sort={sort}
@@ -340,7 +344,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
           onClose={() => setEditing(undefined)}
         />
       )}
-      {removing && byIds(removing.ids).length > 0 && (
+      {removing && (
         <RemoveDialog
           downloads={byIds(removing.ids)}
           deleteFiles={removing.deleteFiles}
@@ -348,7 +352,9 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
           onClose={() => setRemoving(undefined)}
         />
       )}
-      {grouping && <GroupDialog task={grouping} run={run} onClose={() => setGrouping(undefined)} />}
+      {grouping && (
+        <GroupDialog task={grouping} run={run} onGrouped={clear} onClose={() => setGrouping(undefined)} />
+      )}
     </>
   )
 }

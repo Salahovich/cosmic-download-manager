@@ -28,16 +28,6 @@ export function shiftOf(speed: number, { slowest, fastest }: Scale): number {
   return ((speed - slowest) / (fastest - slowest)) * 2 - 1
 }
 
-/**
- * How near a download is to the fastest it has been, on the same scale. A limit
- * of its own counts as the fastest it can be, so it does not look slow for it.
- */
-export function paceOf(speed: number, peak: number, limit: number | null): number {
-  const best = Math.min(peak, limit || Infinity)
-  if (!best || !Number.isFinite(best)) return 1
-  return Math.min(1, Math.max(-1, ((speed / best - 0.15) / 0.75) * 2 - 1))
-}
-
 /** In ten steps each way, so small wobbles in speed do not make the colours flicker. */
 export function shiftColor(shift: number): string {
   const edge = shift < 0 ? 'var(--shift-slow)' : 'var(--shift-fast)'

@@ -1,8 +1,9 @@
 import { ArrowDownToLine, ChartLine, CircleAlert, CircleCheck, List, Settings } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import type { Download } from './backend/types'
 import { KindIcon } from './KindIcon'
 import { Logo } from './Logo'
+import { useSlidingMark } from './useSlidingMark'
 import { inView, KINDS, type Page, type View, VIEW_NAMES } from './views'
 
 interface Props {
@@ -12,6 +13,8 @@ interface Props {
 }
 
 export function Sidebar({ downloads, page, onPage }: Props) {
+  const sidebar = useRef<HTMLElement>(null)
+  useSlidingMark(sidebar, page)
   const count = (of: View): number =>
     downloads.reduce((total, download) => total + Number(inView(download, of)), 0)
 
@@ -20,34 +23,37 @@ export function Sidebar({ downloads, page, onPage }: Props) {
       key={to}
       className="view"
       data-page={to}
+      data-name={name}
       aria-current={page === to || undefined}
       onClick={() => onPage(to)}
     >
       {icon}
-      <span>{name}</span>
+      <span className="view-name">{name}</span>
       <span className="view-count">{amount || ''}</span>
     </button>
   )
   const view = (of: View, icon: ReactNode) => entry(of, VIEW_NAMES[of], icon, count(of))
 
   return (
-    <aside className="sidebar">
-      <div className="titlebar sidebar-title">
-        <Logo size={20} />
-        <span className="wordmark">Cosmic</span>
+    <aside ref={sidebar} className="sidebar">
+      <div className="sidebar-inner">
+        <div className="titlebar sidebar-title">
+          <Logo size={20} />
+          <span className="wordmark">Cosmic</span>
+        </div>
+        <nav className="views" aria-label="Downloads">
+          {view('all', <List size={16} aria-hidden />)}
+          {view('unfinished', <ArrowDownToLine size={16} aria-hidden />)}
+          {view('finished', <CircleCheck size={16} aria-hidden />)}
+          {view('failed', <CircleAlert size={16} aria-hidden />)}
+          <h2 className="views-heading">Categories</h2>
+          {KINDS.map((kind) => view(kind, <KindIcon kind={kind} />))}
+        </nav>
+        <nav className="sidebar-end" aria-label="Application">
+          {entry('stats', 'Statistics', <ChartLine size={16} aria-hidden />)}
+          {entry('settings', 'Settings', <Settings size={16} aria-hidden />)}
+        </nav>
       </div>
-      <nav className="views" aria-label="Downloads">
-        {view('all', <List size={16} aria-hidden />)}
-        {view('unfinished', <ArrowDownToLine size={16} aria-hidden />)}
-        {view('finished', <CircleCheck size={16} aria-hidden />)}
-        {view('failed', <CircleAlert size={16} aria-hidden />)}
-        <h2 className="views-heading">Categories</h2>
-        {KINDS.map((kind) => view(kind, <KindIcon kind={kind} />))}
-      </nav>
-      <nav className="sidebar-end" aria-label="Application">
-        {entry('stats', 'Statistics', <ChartLine size={16} aria-hidden />)}
-        {entry('settings', 'Settings', <Settings size={16} aria-hidden />)}
-      </nav>
     </aside>
   )
 }

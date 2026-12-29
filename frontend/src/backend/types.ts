@@ -143,6 +143,10 @@ export interface Settings {
   layout: Layout
   /** Shows the total speed above the list. */
   showSpeed: boolean
+  /** Leaves only the icons of the sidebar. */
+  narrowSidebar: boolean
+  /** The closed parts of the list with a space between them, such as 'failed finished'. */
+  closedSections: string
   startWithSystem: boolean
   offerCopiedLinks: boolean
   notifyWhenFinished: boolean

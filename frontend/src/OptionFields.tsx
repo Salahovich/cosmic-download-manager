@@ -1,4 +1,4 @@
-import { Folder } from 'lucide-react'
+import { Folder, Gauge, type LucideIcon, MonitorPlay, Network } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ConnectionsSelect } from './ConnectionsSelect'
 import { LimitField } from './LimitField'
@@ -16,9 +16,11 @@ interface Props {
   onPickFolder: (current: string) => Promise<string | undefined>
 }
 
-const Field = ({ name, children }: { name: string; children: ReactNode }) => (
+const Field = ({ name, icon: Icon, children }: { name: string; icon: LucideIcon; children: ReactNode }) => (
   <div className="option">
-    <span>{name}</span>
+    <span>
+      <Icon size={14} aria-hidden /> {name}
+    </span>
     {children}
   </div>
 )
@@ -28,7 +30,7 @@ export function OptionFields({ options, globalLimit, qualities, onChange, onPick
   return (
     <div className="options">
       {qualities && (
-        <Field name="Quality">
+        <Field name="Quality" icon={MonitorPlay}>
           <QualitySelect
             choices={qualities}
             value={fitQuality(qualities, options.quality)}
@@ -36,7 +38,7 @@ export function OptionFields({ options, globalLimit, qualities, onChange, onPick
           />
         </Field>
       )}
-      <Field name="Save to">
+      <Field name="Save to" icon={Folder}>
         <button
           type="button"
           className="button option-folder"
@@ -46,18 +48,17 @@ export function OptionFields({ options, globalLimit, qualities, onChange, onPick
             if (folder) onChange({ folder })
           }}
         >
-          <Folder size={15} aria-hidden />
           {/* The end of a path says more than its start. */}
           <bdi>{options.folder}</bdi>
         </button>
       </Field>
-      <Field name="Connections">
+      <Field name="Connections" icon={Network}>
         <ConnectionsSelect
           value={options.connections}
           onChange={(connections) => onChange({ connections })}
         />
       </Field>
-      <Field name="Speed limit">
+      <Field name="Speed limit" icon={Gauge}>
         <LimitField
           value={options.speedLimit}
           globalLimit={globalLimit}

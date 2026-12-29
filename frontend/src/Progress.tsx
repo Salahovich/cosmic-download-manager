@@ -1,22 +1,16 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { Download } from './backend/types'
 import { progressOf } from './format'
-import { paceOf, shiftColor } from './shift'
-
-/** Blue while a download is as fast as it can be, red when it falls behind. */
-export const paceColor = ({ status, speed, peakSpeed, speedLimit }: Download): string | undefined =>
-  status === 'active' && speed > 0 ? shiftColor(paceOf(speed, peakSpeed, speedLimit)) : undefined
 
 interface BarProps {
   label: string
   /** From 0 to 1, or undefined when nobody knows. */
   progress?: number
   active: boolean
-  color?: string
 }
 
 /** Fills from left to right. A light runs through it while something arrives. */
-export function Bar({ label, progress, active, color }: BarProps) {
+export function Bar({ label, progress, active }: BarProps) {
   return (
     <div
       className="bar"
@@ -25,7 +19,7 @@ export function Bar({ label, progress, active, color }: BarProps) {
       aria-valuenow={progress === undefined ? undefined : Math.floor(progress * 100)}
       data-active={active || undefined}
       data-endless={(progress === undefined && active) || undefined}
-      style={{ '--progress': progress ?? 0, '--pace': color } as CSSProperties}
+      style={{ '--progress': progress ?? 0 } as CSSProperties}
     >
       <span />
     </div>
@@ -38,12 +32,7 @@ export function Progress({ download, onClick }: { download: Download; onClick?: 
   return (
     // The button above it does the same for the keyboard.
     <div className="progress" title={onClick && 'Show the connections'} onClick={onClick}>
-      <Bar
-        label={`Progress of ${download.name}`}
-        progress={progress}
-        active={download.status === 'active'}
-        color={paceColor(download)}
-      />
+      <Bar label={`Progress of ${download.name}`} progress={progress} active={download.status === 'active'} />
       <span className="percent">{progress === undefined ? '' : `${Math.floor(progress * 100)}%`}</span>
     </div>
   )
@@ -65,7 +54,7 @@ export function Ring({ download, children }: { download: Download; children: Rea
       data-active={active || undefined}
       data-endless={(progress === undefined && active) || undefined}
       data-done={download.status === 'finished' || undefined}
-      style={{ '--part': part, '--pace': paceColor(download) } as CSSProperties}
+      style={{ '--part': part } as CSSProperties}
     >
       <svg viewBox="0 0 100 100" aria-hidden>
         <circle className="ring-track" cx="50" cy="50" r={RADIUS} />
@@ -81,10 +70,10 @@ export function Ring({ download, children }: { download: Download; children: Rea
           />
         )}
       </svg>
-      {active && part > 8 && (
-        <svg className="ring-light" viewBox="0 0 100 100" aria-hidden>
-          <circle cx="50" cy="50" r={RADIUS} pathLength={100} strokeDasharray="5 95" />
-        </svg>
+      {active && part > 0 && (
+        <span className="ring-light">
+          <i />
+        </span>
       )}
       {children}
     </div>

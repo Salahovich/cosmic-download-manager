@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { Download } from './backend/types'
@@ -15,7 +15,14 @@ interface Props {
 
 const files = (count: number): string => (count === 1 ? '1 file' : `${count} files`)
 
-export function RemoveDialog({ downloads, deleteFiles, run, onClose }: Props) {
+export function RemoveDialog({ downloads: current, deleteFiles, run, onClose }: Props) {
+  /** What is being removed. It leaves the list while the dialog still closes. */
+  const [removed, setRemoved] = useState<Download[]>()
+  const downloads = removed ?? current
+  const gone = downloads.length === 0
+  useEffect(() => {
+    if (gone) onClose()
+  }, [gone, onClose])
   const [alsoFiles, setAlsoFiles] = useState(deleteFiles)
   const finished = downloads.filter((download) => download.status === 'finished')
   const unfinished = downloads.filter((download) => download.status !== 'finished')
@@ -23,6 +30,7 @@ export function RemoveDialog({ downloads, deleteFiles, run, onClose }: Props) {
   const size = finished.reduce((total, download) => total + (download.size ?? download.received), 0)
 
   const remove = async (close: () => void): Promise<void> => {
+    setRemoved(downloads)
     close()
     await run(async () => {
       // Unfinished downloads always lose their partial file; nothing else could use it.
@@ -37,6 +45,10 @@ export function RemoveDialog({ downloads, deleteFiles, run, onClose }: Props) {
           { deleteFiles: alsoFiles },
         )
     })
+    // What had the focus is gone with the row.
+    if (document.activeElement === document.body) {
+      document.querySelector<HTMLElement>('.list .row-main, .list .card-main')?.focus({ preventScroll: true })
+    }
   }
 
   return (
@@ -46,8 +58,17 @@ export function RemoveDialog({ downloads, deleteFiles, run, onClose }: Props) {
           {unfinished.length > 0 && (
             <p className="dialog-text">
               {only
-                ? 'The download is cancelled, and the part you already have is deleted.'
+                ? only.received
+                  ? 'The download is cancelled, and the part you already have is deleted.'
+                  : 'The download is cancelled.'
                 : `${unfinished.length} of them ${unfinished.length === 1 ? 'is' : 'are'} not finished. Those are cancelled, and the parts you already have are deleted.`}
+            </p>
+          )}
+          {finished.length > 0 && (
+            <p className="dialog-text">
+              {alsoFiles
+                ? `${finished.length === 1 ? 'The file is' : 'The files are'} deleted for good.`
+                : `${finished.length === 1 ? 'The file stays' : 'The files stay'} on your disk. Only the list forgets ${finished.length === 1 ? 'it' : 'them'}.`}
             </p>
           )}
           {finished.length > 0 && (

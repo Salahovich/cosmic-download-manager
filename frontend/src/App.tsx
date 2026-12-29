@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { backend } from './backend'
 import type { AppState, NewDownload } from './backend/types'
@@ -13,6 +13,8 @@ import { SpeedCard } from './SpeedCard'
 import { StatsPage } from './StatsPage'
 import { useCopiedLink } from './useCopiedLink'
 import { useStaged } from './useStaged'
+import { SidebarControl } from './Titlebar'
+import { Toast } from './Toast'
 import type { Page } from './views'
 
 /** Runs an action and shows its error, if any. Resolves to whether it worked. */
@@ -48,9 +50,19 @@ export function App() {
   const { staged, stage, askAgain, clear } = links
   const copied = useCopiedLink(state)
 
+  /** What was there before downloads were added, so that new ones are known when they come. */
+  const known = useRef<Set<string>>(undefined)
+
   useEffect(() => {
     void backend.getState().then(setState)
-    return backend.onState(setState)
+    return backend.onState((next) => {
+      const added = known.current && next.downloads.filter(({ id }) => !known.current!.has(id))
+      if (added?.length) {
+        known.current = undefined
+        setFresh(added.map(({ id }) => id))
+      }
+      setState(next)
+    })
   }, [])
 
   const theme = state?.settings.theme ?? 'system'
@@ -93,15 +105,24 @@ export function App() {
     [stage],
   )
 
+  const narrow = state?.settings.narrowSidebar ?? false
+  const sidebar = useMemo(
+    () => ({ narrow, toggle: () => void run(() => backend.updateSettings({ narrowSidebar: !narrow })) }),
+    [narrow, run],
+  )
+
   useEffect(() => {
     const keyDown = (event: KeyboardEvent): void => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'n') return
+      const key = event.key.toLowerCase()
+      if (!(event.ctrlKey || event.metaKey) || (key !== 'n' && key !== 'b')) return
       event.preventDefault()
-      if (!document.querySelector('dialog:not([data-closing])')) setAdding(true)
+      if (document.querySelector('dialog:not([data-closing])')) return
+      if (key === 'n') setAdding(true)
+      else sidebar.toggle()
     }
     window.addEventListener('keydown', keyDown)
     return () => window.removeEventListener('keydown', keyDown)
-  }, [])
+  }, [sidebar])
 
   useEffect(() => {
     let depth = 0
@@ -158,22 +179,29 @@ export function App() {
     if (links.length) setTimeout(() => receive(links))
   }
 
-  /** Adds the downloads, shows them, and says where the first one is in the window. */
-  const download = async (
-    batch: NewDownload[],
-    group?: string,
-  ): Promise<{ target?: DOMRect } | undefined> => {
+  /** Adds the downloads, shows them, and returns the icons of the first ones. */
+  const download = async (batch: NewDownload[], group?: string): Promise<HTMLElement[] | undefined> => {
     const before = new Set(downloads.map(({ id }) => id))
-    if (!(await run(() => backend.add(batch, group)))) return undefined
+    const closed = settings.closedSections.split(' ').filter((name) => name !== 'unfinished')
+    if (settings.closedSections.includes('unfinished')) {
+      await run(() => backend.updateSettings({ closedSections: closed.join(' ') }))
+    }
+    known.current = before
+    const worked = await run(() => backend.add(batch, group))
+    known.current = undefined
+    if (!worked) return undefined
     const { downloads: now } = await backend.getState()
     const added = now.filter(({ id }) => !before.has(id)).map(({ id }) => id)
     flushSync(() => {
       setArrangement((current) => ({ ...PLAIN, sort: current.sort }))
       setPage((current) => (current === 'unfinished' ? current : 'all'))
-      setFresh(added)
+      setFresh((current) => (current.join() === added.join() ? current : added))
     })
-    setTimeout(() => setFresh((current) => (current === added ? NOTHING : current)), 2500)
-    return { target: document.querySelector(`[data-id="${added[0]}"] .file-icon`)?.getBoundingClientRect() }
+    setTimeout(() => setFresh((current) => (current.join() === added.join() ? NOTHING : current)), 1200)
+    return added
+      .slice(0, 5)
+      .map((id) => document.querySelector<HTMLElement>(`[data-id="${id}"] [data-icon]`))
+      .filter((icon) => icon !== null)
   }
 
   const problem = error && (
@@ -187,79 +215,82 @@ export function App() {
 
   return (
     <Problem value={problem}>
-      <div className="app" data-density={settings.density}>
-        <Sidebar downloads={downloads} page={page} onPage={openPage} />
-        <main className="main">
-          {page === 'stats' ? (
-            <StatsPage downloads={downloads} />
-          ) : page === 'settings' ? (
-            <SettingsPage
-              state={state}
-              section={section}
-              onSection={setSection}
-              problem={problem}
-              run={run}
-            />
-          ) : (
-            <DownloadsPage
-              state={state}
-              view={page}
-              arrangement={arrangement}
-              onArrange={arrange}
-              fresh={fresh}
-              run={run}
-            >
-              <div className="top-cards">
-                <Hero
-                  large={downloads.length === 0}
-                  dropping={dropping}
-                  copied={copied.link ? { link: copied.link, name: fileNameOf(copied.link) } : undefined}
-                  onAdd={() => setAdding(true)}
-                  onTake={() => {
-                    receive([copied.link!])
-                    copied.dismiss()
-                  }}
-                  onIgnore={copied.dismiss}
-                />
-                {settings.showSpeed && downloads.length > 0 && (
-                  <SpeedCard
-                    speed={downloads.reduce((total, { speed }) => total + speed, 0)}
-                    limit={settings.speedLimit}
-                    onLimit={() => {
-                      setSection('speed')
-                      openPage('settings')
+      <SidebarControl value={sidebar}>
+        <div className="app" data-density={settings.density} data-narrow={narrow || undefined}>
+          <Sidebar downloads={downloads} page={page} onPage={openPage} />
+          <main className="main">
+            {page === 'stats' ? (
+              <StatsPage downloads={downloads} />
+            ) : page === 'settings' ? (
+              <SettingsPage
+                state={state}
+                section={section}
+                onSection={setSection}
+                problem={problem}
+                run={run}
+              />
+            ) : (
+              <DownloadsPage
+                state={state}
+                view={page}
+                arrangement={arrangement}
+                onArrange={arrange}
+                fresh={fresh}
+                run={run}
+              >
+                <div className="top-cards">
+                  <Hero
+                    large={downloads.length === 0}
+                    dropping={dropping}
+                    copied={copied.link ? { link: copied.link, name: fileNameOf(copied.link) } : undefined}
+                    onAdd={() => setAdding(true)}
+                    onTake={() => {
+                      receive([copied.link!])
+                      copied.dismiss()
                     }}
-                    onHide={() => void run(() => backend.updateSettings({ showSpeed: false }))}
+                    onIgnore={copied.dismiss}
                   />
+                  {settings.showSpeed && downloads.length > 0 && (
+                    <SpeedCard
+                      speed={downloads.reduce((total, { speed }) => total + speed, 0)}
+                      limit={settings.speedLimit}
+                      onLimit={() => {
+                        setSection('speed')
+                        openPage('settings')
+                      }}
+                      onHide={() => void run(() => backend.updateSettings({ showSpeed: false }))}
+                    />
+                  )}
+                </div>
+                {backend.simulated && (
+                  <p className="preview-note">
+                    Preview with sample downloads. Nothing is saved to your disk yet.
+                  </p>
                 )}
-              </div>
-              {backend.simulated && (
-                <p className="preview-note">
-                  Preview with sample downloads. Nothing is saved to your disk yet.
-                </p>
-              )}
-              {problem}
-            </DownloadsPage>
+                {problem}
+              </DownloadsPage>
+            )}
+          </main>
+          <Toast />
+          {adding && (
+            <AddDialog
+              staged={staged}
+              notice={links.notice}
+              downloads={downloads}
+              settings={settings}
+              tools={state.tools}
+              onInstallTools={() => void run(() => backend.installTools())}
+              onStage={stage}
+              onChange={links.change}
+              onUnstage={links.unstage}
+              onOpen={links.askQualities}
+              onPickFolder={(current) => backend.pickFolder(current)}
+              onDownload={download}
+              onClose={closeDialog}
+            />
           )}
-        </main>
-        {adding && (
-          <AddDialog
-            staged={staged}
-            notice={links.notice}
-            downloads={downloads}
-            settings={settings}
-            tools={state.tools}
-            onInstallTools={() => void run(() => backend.installTools())}
-            onStage={stage}
-            onChange={links.change}
-            onUnstage={links.unstage}
-            onOpen={links.askQualities}
-            onPickFolder={(current) => backend.pickFolder(current)}
-            onDownload={download}
-            onClose={closeDialog}
-          />
-        )}
-      </div>
+        </div>
+      </SidebarControl>
     </Problem>
   )
 }
