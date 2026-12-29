@@ -33,6 +33,7 @@ from a command line.
 | `internal/fetch` | Asks servers, splits files, reads streams, runs connections, retries, limits speed | Know about the queue |
 | `internal/video` | Turns a page into streams, picks a quality, joins picture and sound | Know about the queue |
 | `internal/torrent` | Exchanges files with other people, keeps the pieces and the `.torrent` files | Know about the queue |
+| `internal/grab` | Finds the files on the pages of a website | Know about the queue |
 | `internal/assoc` | Offers Cosmic to Windows for magnet links and `.torrent` files | Know what a torrent is |
 | `internal/tools` | Installs, updates and runs yt-dlp, Deno and FFmpeg | Know about videos |
 | `internal/browser` | Connects browsers: passes on what the extension asks, writes its files, knows which browsers there are | Know about downloads |
@@ -402,6 +403,29 @@ every kind of drive.
 Names from the ZIP file are cleaned part by part, so none can leave the folder, and two that Windows cannot tell apart get a
 number. When a finished folder is deleted, only the files that came from the ZIP file go.
 
+## Files on a website
+
+`FindFiles` reads a page and collects its files ([grab](../internal/grab)): links to files, pictures in their largest size,
+videos, sounds, and backgrounds. A link counts as a file by its ending, and as a page when it has none or one such as
+`.html` or `.php`. A page about a file, such as `/wiki/File:Moon.jpg`, is a page. A link that turns out to be a file when it
+is asked for becomes one.
+
+| Depth | Reads |
+| --- | --- |
+| `page` | One page |
+| `linked` | Also the pages it links to, at most 300 |
+| `site` | Every page it can reach, at most 2,000 |
+
+It stays on the same website, reads six pages at a time, and stops at 5,000 files. `robots.txt` is respected for every page
+but the first, which the person asked for. Links that could change something, such as "log out" or "delete", are never
+followed. Pages are read as text, so what a page only loads later with a program stays unknown.
+
+Many servers send a picture only to somebody who comes from its page. So the engine remembers for each file which page it
+was on, as it does for [links from browsers](#browser-extension). Another website only learns which website that was, and
+cookies stay with the website they belong to.
+
+The files take the place of the page in the New download window. The server is asked how large the first 200 are.
+
 ## Storage
 
 SQLite in the settings folder of the user, through `modernc.org/sqlite`, which needs no C compiler.
@@ -434,6 +458,7 @@ Links can contain secret tokens. They are stored for resuming, but never written
 | `getState` | `State() AppState` | Once, when the window opens |
 | `onState` | event `changes`, `Sync() int64` | See below |
 | `inspect` | `Inspect(ctx, url) (LinkInfo, error)` | Stops after 15 seconds, or 90 for a video page |
+| `findFiles`, `stopFinding` | `FindFiles(ctx, url, depth)`, `StopFinding()` | One search at a time. Event `finding` says how far it is |
 | `add` | `Add([]NewDownload, group) error` | With a name for the group, or none |
 | `group`, `ungroup`, `editGroup` | `Group(ids, name)`, `Ungroup(ids)`, `EditGroup(id, changes)` | See [Groups](#groups) |
 | `pause`, `resume` | `Pause(ids)`, `Resume(ids)` | Resume also retries failed ones |

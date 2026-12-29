@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { backend } from './backend'
-import type { BrowserLink } from './backend/types'
+import type { BrowserLink, SiteFiles } from './backend/types'
 import { isSameLink, nameFromLink } from './links'
-import { answer, type StagedLink, stagedLink } from './staged'
+import { answer, MOST_ASKED, type StagedLink, stagedLink, takeFiles } from './staged'
 import { complain } from './Toast'
 
 const stagedFrom = ({ url, name, info }: BrowserLink): StagedLink[] => {
@@ -21,11 +21,10 @@ export function useStaged(has: (url: string) => boolean, first?: BrowserLink) {
   const latest = useRef({ staged, has })
   latest.current = { staged, has }
 
-  const change = useCallback(
-    (urls: string[], changes: Partial<StagedLink>) =>
-      setStaged((all) => all.map((link) => (urls.includes(link.url) ? { ...link, ...changes } : link))),
-    [],
-  )
+  const change = useCallback((urls: string[], changes: Partial<StagedLink>) => {
+    const these = new Set(urls)
+    setStaged((all) => all.map((link) => (these.has(link.url) ? { ...link, ...changes } : link)))
+  }, [])
 
   const ask = useCallback(
     (url: string) => {
@@ -105,11 +104,37 @@ export function useStaged(has: (url: string) => boolean, first?: BrowserLink) {
     [change],
   )
 
+  /** Lets the person choose from the files of a page. */
+  const take = useCallback((url: string, found: Pick<SiteFiles, 'title' | 'files'>) => {
+    setStaged((all) => takeFiles(all, url, found, latest.current.has))
+    // Many answers come at nearly the same time, and are shown together.
+    let news: ((all: StagedLink[]) => StagedLink[])[] = []
+    const tell = (step: (all: StagedLink[]) => StagedLink[]): void => {
+      if (news.push(step) > 1) return
+      setTimeout(() => {
+        const steps = news
+        news = []
+        setStaged((all) => steps.reduce((now, step) => step(now), all))
+      }, 200)
+    }
+    for (const { url } of found.files.slice(0, MOST_ASKED)) {
+      backend.inspect(url).then(
+        (info) => tell((all) => answer(all, url, info, latest.current.has)),
+        (reason: Error) =>
+          tell((all) =>
+            all.map((link) =>
+              link.url === url ? { ...link, problem: reason.message, asking: false } : link,
+            ),
+          ),
+      )
+    }
+  }, [])
+
   const unstage = useCallback((url: string) => setStaged((all) => all.filter((link) => link.url !== url)), [])
   const clear = useCallback(() => {
     setStaged([])
     setNotice(undefined)
   }, [])
 
-  return { staged, notice, stage, askAgain, askQualities, lookInside, change, unstage, clear }
+  return { staged, notice, stage, askAgain, askQualities, lookInside, take, change, unstage, clear }
 }

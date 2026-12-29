@@ -107,3 +107,27 @@ func (r *Reader) fetch(at, end int64) ([]byte, error) {
 	_, err = io.ReadFull(conn.resp.Body, bytes)
 	return bytes, err
 }
+
+// Page reads a web page, and where it finally came from. For anything else than
+// a page the text is nil, and only the info is known. At most so many bytes are read.
+func (c *Client) Page(ctx context.Context, link string, most int64) (text []byte, from string, info Info, err error) {
+	conn, err := c.connect(ctx, func(ctx context.Context) (resp *http.Response, err error) {
+		resp, err = c.get(ctx, source{link: link}, "", "")
+		if err != nil {
+			return nil, err
+		}
+		if resp, info, err = whole(resp, link); err == nil {
+			from = resp.Request.URL.String()
+		}
+		return resp, err
+	})
+	if err != nil {
+		return nil, "", info, err
+	}
+	defer conn.close()
+	if info.ContentType != "text/html" && info.ContentType != "application/xhtml+xml" {
+		return nil, from, info, nil
+	}
+	text, err = io.ReadAll(io.LimitReader(conn.resp.Body, most))
+	return text, from, info, err
+}

@@ -12,7 +12,8 @@ import (
 
 const (
 	// Links that a browser sent but that were never downloaded are forgotten after this many.
-	mostRemembered = 1000
+	// It has room for the files of a whole website.
+	mostRemembered = 20_000
 	// The browser holds its own download back for this long at most.
 	offerTime = 10 * time.Second
 )

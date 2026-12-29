@@ -1,6 +1,8 @@
 import {
   AlarmClock,
   ArrowDown,
+  ArrowRight,
+  FileSearch,
   Fingerprint,
   Group as GroupIcon,
   Link2,
@@ -19,11 +21,21 @@ import {
   type ClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
+  memo,
+  type ReactNode,
   useEffect,
   useRef,
   useState,
 } from 'react'
-import type { BrowserLink, Download, NewDownload, QualityId, Settings, ToolsStatus } from './backend/types'
+import type {
+  BrowserLink,
+  Download,
+  NewDownload,
+  QualityId,
+  Settings,
+  SiteFiles as Found,
+  ToolsStatus,
+} from './backend/types'
 import { Checkbox } from './Checkbox'
 import { findChecksum } from './checksum'
 import { FileIcon } from './FileIcon'
@@ -36,6 +48,7 @@ import { qualitiesOf } from './quality'
 import { Shut } from './Shut'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
+import { SiteFiles, useSiteSearch, wantedOf } from './SiteFiles'
 import { SnoozePanel } from './SnoozePicker'
 import {
   fileOf,
@@ -76,6 +89,8 @@ export interface AddProps {
   onOpen: (link: StagedLink) => void
   /** The person wants to choose from the files in a ZIP file. */
   onLookInside: (url: string) => void
+  /** The person wants to choose from the files of a page. Left out where there is no room for that. */
+  onTakeFiles?: (url: string, found: Pick<Found, 'title' | 'files'>) => void
   onPickFolder: (current: string) => Promise<string | undefined>
   /** Resolves to where the new downloads are in the window, or to nothing when it failed. */
   onDownload: (downloads: NewDownload[], group?: string) => Promise<HTMLElement[] | undefined>
@@ -85,6 +100,12 @@ export interface AddProps {
 }
 
 const NOTHING: Download[] = []
+
+/** Draws its part again only when something in "of" is new. A website can have thousands of files. */
+const Held = memo(
+  ({ draw }: { of: unknown[]; draw: () => ReactNode }) => draw(),
+  (old, next) => old.of.every((one, at) => one === next.of[at]),
+)
 const NOT_A_CHECKSUM = 'That is not a checksum. Cosmic knows MD5, SHA-1, SHA-256, SHA-384 and SHA-512.'
 const NOT_A_LINK = 'That is not a link. Links start with http://, https:// or magnet:.'
 /** A line of the list with the gap after it, and the least and most height of all of them together. */
@@ -120,10 +141,18 @@ export function AddForm(props: AddProps) {
   // What was just added does not count as there already while the dialog closes.
   const downloads = sending ? NOTHING : props.downloads
   const last = useRef<string>(undefined)
+  const have = new Set(downloads.flatMap(({ url, torrent }) => (torrent ? [url, torrent.hash] : url)))
 
   const only = staged.length === 1 ? staged[0] : undefined
+  const site = useSiteSearch()
+  /** The files of the page, instead of the page itself. */
+  const search = only && site.search?.url === only.url ? site.search : undefined
+  const wanted = search ? wantedOf(search) : []
   const possible = staged.filter(isUsable)
-  const chosen = possible.filter((link) => (link.chosen || link === only) && hasFiles(link))
+  const isChosen = (link: StagedLink) => isUsable(link) && (link.chosen || link === only) && hasFiles(link)
+  const chosen = possible.filter(isChosen)
+  const order = useRef<string[]>([])
+  order.current = possible.map(({ url }) => url)
   const videos = possible.filter((link) => link.info?.video)
   const reading = chosen.some(isWaiting)
   const group = groupName ?? (chosen.length ? suggestGroup(chosen) : '')
@@ -131,7 +160,7 @@ export function AddForm(props: AddProps) {
 
   // Enter starts the download as soon as there is something to start.
   const send = useRef<HTMLButtonElement>(null)
-  const ready = chosen.length > 0 && !reading
+  const ready = search ? wanted.length > 0 : chosen.length > 0 && !reading
   useEffect(() => {
     if (ready && document.activeElement?.matches('dialog, body')) send.current?.focus()
   }, [ready, adding])
@@ -144,7 +173,13 @@ export function AddForm(props: AddProps) {
     : 0
   /** Only one file can have it, and nobody knows it for a video. */
   const compares = Boolean(
-    only && isUsable(only) && only.info && !only.info.video && !isTorrent(only) && !takesSome(only),
+    only &&
+    !search &&
+    isUsable(only) &&
+    only.info &&
+    !only.info.video &&
+    !isTorrent(only) &&
+    !takesSome(only),
   )
   const badChecksum = compares && checksum.trim() !== '' && !findChecksum(checksum)
   /** One file has nothing to wait for. */
@@ -178,6 +213,10 @@ export function AddForm(props: AddProps) {
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
     if (text.trim()) return void stageText(text)
+    if (search) {
+      if (wanted.length) props.onTakeFiles?.(search.url, { title: search.found!.title, files: wanted })
+      return
+    }
     if (chosen.length === 0 || reading || sending) return
     if (badChecksum) return complain(NOT_A_CHECKSUM)
     setSending(true)
@@ -228,7 +267,7 @@ export function AddForm(props: AddProps) {
 
   /** With range, does the same to everything between the last box and this one. */
   const choose = (link: StagedLink, range: boolean): void => {
-    const urls = possible.map(({ url }) => url)
+    const urls = order.current
     const from = range && last.current ? urls.indexOf(last.current) : -1
     const to = urls.indexOf(link.url)
     last.current = link.url
@@ -302,6 +341,20 @@ export function AddForm(props: AddProps) {
       </button>
     )
 
+  const findFiles = (link: StagedLink) =>
+    props.onTakeFiles &&
+    link.info?.page && (
+      <button
+        type="button"
+        className="add-look"
+        aria-expanded={Boolean(search)}
+        onClick={() => (search ? site.leave() : site.start(link.url, 'page'))}
+      >
+        {search ? <X size={14} aria-hidden /> : <FileSearch size={14} aria-hidden />}
+        {search ? 'Only the page itself' : 'Find files on this page'}
+      </button>
+    )
+
   const nameField = (link: StagedLink) => (
     <input
       className="add-name"
@@ -319,7 +372,7 @@ export function AddForm(props: AddProps) {
   const icon = (link: StagedLink, size: number, quality: QualityId) => (
     <span
       className="add-icon"
-      data-flies={chosen.includes(link) || undefined}
+      data-flies={isChosen(link) || undefined}
       data-waiting={(!link.info && !link.problem) || undefined}
     >
       <FileIcon {...fileOf(link, quality)} size={size} />
@@ -327,14 +380,20 @@ export function AddForm(props: AddProps) {
   )
 
   const verb = startAt ? 'Snooze' : inTurn ? 'Queue' : 'Download'
-  const ButtonIcon = startAt ? AlarmClock : ArrowDown
+  const ButtonIcon = search ? ArrowRight : startAt ? AlarmClock : ArrowDown
   const button = text.trim()
     ? 'Add link'
-    : reading
-      ? 'Checking'
-      : chosen.length > 1
-        ? `${verb} ${chosen.length} files`
-        : verb
+    : search
+      ? search.progress
+        ? 'Looking'
+        : wanted.length
+          ? `Choose from ${wanted.length.toLocaleString('en')} ${wanted.length === 1 ? 'file' : 'files'}`
+          : 'No files'
+      : reading
+        ? 'Checking'
+        : chosen.length > 1
+          ? `${verb} ${chosen.length} files`
+          : verb
 
   return (
     <form className="add-form" onSubmit={submit}>
@@ -354,17 +413,25 @@ export function AddForm(props: AddProps) {
                 <SiteIcon url={only.url} size={14} />
                 {siteOf(only.url).name}
               </span>
-              <span>{noteFor(only, downloads)}</span>
+              <span>{noteFor(only, have)}</span>
               {lookInside(only)}
+              {findFiles(only)}
             </p>
-            {total > 0 && (
+            {total > 0 && !search && (
               <span className="add-size">
                 {only.info?.video && <small>About</small>} {formatBytes(total)}
               </span>
             )}
           </div>
+          {search && (
+            <SiteFiles
+              search={search}
+              onDepth={(depth) => site.start(only.url, depth)}
+              onWithout={site.without}
+            />
+          )}
           {filesOf(only)}
-          {!only.problem && !only.info?.needsTools && fields(only)}
+          {!search && !only.problem && !only.info?.needsTools && fields(only)}
         </>
       )}
 
@@ -411,12 +478,12 @@ export function AddForm(props: AddProps) {
             {staged.map((link) => {
               const usable = isUsable(link)
               const isOpen = opened === link.url
+              const note = noteFor(link, have)
               const own = Object.entries(link.own).some(
                 ([key, value]) => value !== common[key as keyof Options],
               )
-              return (
+              const draw = () => (
                 <li
-                  key={link.url}
                   data-open={isOpen || undefined}
                   data-off={(usable && !link.chosen) || undefined}
                   data-problem={Boolean(link.problem) || undefined}
@@ -446,7 +513,7 @@ export function AddForm(props: AddProps) {
                       </button>
                     )}
                     <span className="add-note">
-                      {[noteFor(link, downloads), sizeNote(link, common.quality)].filter(Boolean).join(', ')}
+                      {[note, sizeNote(link, common.quality)].filter(Boolean).join(', ')}
                     </span>
                     {own && usable && (
                       <button
@@ -485,7 +552,7 @@ export function AddForm(props: AddProps) {
                   <Shut open={isOpen}>
                     {() => (
                       <div className="add-own">
-                        {link.asking && (
+                        {link.asking && link.info?.video && (
                           <p className="note add-asking">
                             <LoaderCircle size={14} className="spin" aria-hidden /> Checking its qualities
                           </p>
@@ -498,6 +565,7 @@ export function AddForm(props: AddProps) {
                   </Shut>
                 </li>
               )
+              return <Held key={link.url} of={[link, isOpen, note, common, settings]} draw={draw} />
             })}
           </ul>
           <div className="add-common">
@@ -661,11 +729,11 @@ export function AddForm(props: AddProps) {
           ref={send}
           className="button button-primary button-send"
           data-sending={sending || undefined}
-          disabled={!text.trim() && (chosen.length === 0 || reading)}
+          disabled={!text.trim() && !ready}
           data-focus={staged.length > 0 || undefined}
         >
           {button}
-          {reading && !text.trim() ? (
+          {(search ? search.progress : reading) && !text.trim() ? (
             <LoaderCircle size={15} className="spin" aria-hidden />
           ) : (
             <ButtonIcon size={15} aria-hidden />
@@ -677,18 +745,18 @@ export function AddForm(props: AddProps) {
 }
 
 /** What there is to say about a link, other than its size. */
-function noteFor(link: StagedLink, downloads: Download[]): string {
+function noteFor(link: StagedLink, have: Set<string>): string {
   if (link.problem) return link.problem
   if (!link.name.trim()) return 'Give the file a name'
   const hash = isMagnet(link.url) ? hashOf(link.url) : undefined
-  if (downloads.some(({ url, torrent }) => url === link.url || (hash && torrent?.hash === hash))) {
-    return 'Already in your list'
-  }
+  if (have.has(link.url) || (hash && have.has(hash))) return 'Already in your list'
   if (!link.info) return hash ? 'Looking for its files' : 'Checking'
   if (!hasFiles(link)) return 'Choose a file'
   if (link.info.torrent && !link.info.files) return 'Nobody has told its files yet'
   if (link.info.needsTools) return 'Waiting for the setup'
   if (link.info.video) return link.info.seconds ? formatClock(link.info.seconds) : ''
+  if (link.asking) return 'Checking'
+  if (link.info.page) return 'A web page'
   return link.info.size ? '' : 'Size unknown'
 }
 

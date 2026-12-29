@@ -4,10 +4,12 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -22,6 +24,35 @@ type packed struct {
 	sent   atomic.Int64
 	speed  int
 	broken atomic.Bool
+	mu     sync.Mutex
+	// asked is true for each byte that somebody wanted.
+	asked []bool
+}
+
+// ask notes a range. How much is sent says less, because a connection that is
+// cut short has some on its way already. "bytes=0-" only asks what the file is.
+func (p *packed) ask(header string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	from, to := 0, len(p.data)-1
+	if n, _ := fmt.Sscanf(header, "bytes=%d-%d", &from, &to); header != "" && n < 2 {
+		return
+	}
+	for at := from; at <= min(to, len(p.data)-1); at++ {
+		p.asked[at] = true
+	}
+}
+
+func (p *packed) wanted() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	count := 0
+	for _, asked := range p.asked {
+		if asked {
+			count++
+		}
+	}
+	return count
 }
 
 var inZip = []struct {
@@ -59,7 +90,7 @@ func servePacked(t *testing.T, speed int) *packed {
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	p := &packed{data: all.Bytes(), speed: speed}
+	p := &packed{data: all.Bytes(), speed: speed, asked: make([]bool, all.Len())}
 	p.tag.Store(`"1"`)
 	p.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		data := p.data
@@ -69,6 +100,7 @@ func servePacked(t *testing.T, speed int) *packed {
 				data[at] ^= 0xff
 			}
 		}
+		p.ask(r.Header.Get("Range"))
 		w = counting{w, &p.sent}
 		if p.speed > 0 {
 			w = slowly{w, p.speed}
@@ -113,8 +145,8 @@ func TestSomeFilesOfAZip(t *testing.T) {
 	if d.Path != folder || d.Kind != "image" || *d.Size != 5*megabyte+300_000 || d.Inside.Files != 3 || d.Inside.All != 4 {
 		t.Errorf("got %+v %+v", d, d.Inside)
 	}
-	if sent := p.sent.Load(); sent > 6*megabyte {
-		t.Errorf("the server sent %d bytes", sent)
+	if wanted := p.wanted(); wanted > 6*megabyte {
+		t.Errorf("asked for %d bytes", wanted)
 	}
 	if left := f.files(); len(left) != 1 {
 		t.Errorf("left over: %v", left)

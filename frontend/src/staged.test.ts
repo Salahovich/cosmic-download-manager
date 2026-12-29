@@ -10,6 +10,7 @@ import {
   optionsOf,
   sizeOf,
   stagedLink,
+  takeFiles,
   takesSome,
   type StagedLink,
   toDownload,
@@ -129,4 +130,27 @@ test('takes only some files out of a ZIP file', () => {
   expect(fileOf(some, '1080')).toMatchObject({ kind: 'video', torrent: { files: 2, many: true } })
   expect(fileOf({ ...link!, skip: [0, 1] }, '1080')).toEqual({ name: 'Sky/2.mkv', kind: 'video' })
   expect(isZip({ ...link!, info: { ...link!.info!, resumable: false } })).toBe(false)
+})
+
+test('the files of a page take its place', () => {
+  const url = 'https://a.com/trip'
+  const files = Array.from({ length: 300 }, (_, at) => ({
+    url: `https://a.com/${at}.jpg`,
+    name: `${at}.jpg`,
+    kind: 'image' as const,
+  }))
+  const all = takeFiles(
+    [stagedLink(url, 'trip'), stagedLink('b', 'b')],
+    url,
+    { title: 'My trip', files },
+    (one) => one.endsWith('/1.jpg'),
+  )
+  expect(all).toHaveLength(301)
+  expect(all[0]).toMatchObject({ name: '0.jpg', list: 'My trip', chosen: true, asking: true })
+  expect(all[1]!.chosen).toBe(false)
+  expect(all[299]!.asking).toBe(false)
+  expect(all[300]).not.toHaveProperty('grabbed')
+  const page = answer(all, all[0]!.url, info(all[0]!.url, { page: true }))[0]!
+  expect(page).toMatchObject({ problem: 'This is a page, not a file', name: '0.jpg', asking: false })
+  expect(takeFiles([stagedLink(url, 'trip')], url, { title: '', files })[0]!.list).toBe('a.com')
 })

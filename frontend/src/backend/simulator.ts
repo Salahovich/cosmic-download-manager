@@ -31,6 +31,9 @@ import type {
   TorrentFile,
   UpdateStatus,
   Inside,
+  Depth,
+  Finding,
+  SiteFiles,
 } from './types'
 
 // Stands in for the Go engine when the interface runs in a browser.
@@ -397,6 +400,9 @@ export class Simulator implements Backend {
       return this.torrentInfo(isMagnet(url) ? url : magnet('e', name.replace('.torrent', '')))
     }
     if (VIDEO_SITES.has(siteOf(url).id ?? '') && !isFile(name)) return this.inspectVideo(url, name)
+    if (name.endsWith('.html') || !name.includes('.')) {
+      return { url, name, kind: 'other', size: 90 * KB, resumable: false, page: true }
+    }
     const size = Math.round(random(40 * MB, 3 * GB))
     const info = { url, name, kind: kindOf(name), size, resumable: true }
     this.inspected.set(url, info)
@@ -447,6 +453,39 @@ export class Simulator implements Backend {
     }))
     this.inside.set(url, files)
     return files
+  }
+
+  private findingListeners = new Set<(found: Finding) => void>()
+  private search = 0
+
+  async findFiles(url: string, depth: Depth): Promise<SiteFiles> {
+    const mine = ++this.search
+    const most = { page: 1, linked: 12, site: 60 }[depth]
+    const files: SiteFiles['files'] = []
+    let pages = 0
+    while (pages < most && this.search === mine) {
+      await new Promise((resolve) => setTimeout(resolve, depth === 'page' ? 600 : 90))
+      pages++
+      for (const name of [`Picture ${pages}.jpg`, `Picture ${pages} at night.png`, `Notes ${pages}.pdf`]) {
+        files.push({ url: new URL(`/files/${encodeURIComponent(name)}`, url).href, name, kind: kindOf(name) })
+      }
+      if (pages === 1) {
+        files.push({ url: new URL('/files/Walk.mp4', url).href, name: 'Walk.mp4', kind: 'video' })
+      }
+      if (this.search !== mine) break
+      for (const listener of this.findingListeners) listener({ pages, files: files.length })
+    }
+    if (url.includes('empty')) files.length = 0
+    return { title: 'A walk by the sea', files, pages, more: depth === 'site', private: 0 }
+  }
+
+  onFinding(listener: (found: Finding) => void): () => void {
+    this.findingListeners.add(listener)
+    return () => this.findingListeners.delete(listener)
+  }
+
+  async stopFinding(): Promise<void> {
+    this.search++
   }
 
   async growSmall(): Promise<void> {}

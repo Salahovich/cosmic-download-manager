@@ -44,6 +44,8 @@ type Service struct {
 	// links came from browsers and wait for the window.
 	links  []BrowserLink
 	smalls map[string]*small
+	// stopFinding ends the search for files on a website.
+	stopFinding context.CancelFunc
 	// opened counts the small windows there have been.
 	opened int
 
@@ -167,6 +169,38 @@ func (s *Service) StartNow(ids []string) error { return s.engine.StartNow(ids) }
 
 func (s *Service) Remove(ids []string, deleteFiles bool) error {
 	return s.engine.Remove(ids, deleteFiles)
+}
+
+// finding is how far the search for files on a website is.
+type finding struct {
+	Pages int `json:"pages"`
+	Files int `json:"files"`
+}
+
+// FindFiles looks for files on a page and on those behind it. Only one search runs at a time.
+func (s *Service) FindFiles(ctx context.Context, url, depth string) (model.SiteFiles, error) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	s.mu.Lock()
+	if s.stopFinding != nil {
+		s.stopFinding()
+	}
+	s.stopFinding = stop
+	s.mu.Unlock()
+	return s.engine.FindFiles(ctx, url, depth, func(pages, files int) {
+		if ctx.Err() == nil {
+			application.Get().Event.Emit("finding", finding{pages, files})
+		}
+	})
+}
+
+// StopFinding ends the search, which then returns what it has.
+func (s *Service) StopFinding() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopFinding != nil {
+		s.stopFinding()
+	}
 }
 
 // LookInside returns the files in a ZIP file that is still on its server.

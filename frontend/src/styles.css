@@ -3350,6 +3350,65 @@ dialog[data-closing] {
   font-size: 12px;
 }
 
+/* The files of a website */
+
+.site-files {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.site-search {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 34px;
+}
+
+.site-search p {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.site-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.site-kinds button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 13px;
+  transition:
+    background-color 100ms,
+    color 100ms;
+}
+
+.site-kinds button:hover {
+  background: linear-gradient(var(--hover) 0 0), var(--raised);
+}
+
+.site-kinds [aria-pressed='true'] {
+  background: var(--accent-wash);
+  color: var(--accent-text);
+}
+
+.site-kinds span {
+  opacity: 0.75;
+}
+
 .torrent-changed {
   display: flex;
   align-items: center;

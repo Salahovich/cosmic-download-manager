@@ -35,6 +35,13 @@ Settings, Network has the proxy.
 
 ![Statistics page with speed for each day](docs/statistics.png)
 
+## Files on a website
+
+Paste a link to a page and press "Find files on this page". Cosmic lists its pictures, videos, sounds and other files, and
+on request also those of the pages it links to, or of the whole website. Leave out the kinds you do not want, then tick the
+files. Cosmic stays on that website, and does not read pages that the website keeps from programs. Download only what you
+are allowed to.
+
 ## Browsers
 
 ![The settings page that connects browsers](docs/browsers.png)

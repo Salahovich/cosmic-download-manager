@@ -169,6 +169,8 @@ export interface LinkInfo {
   kind: Kind
   size?: number
   resumable: boolean
+  /** True for a web page, which can have files on it. */
+  page?: boolean
   /** True for a page with a video. Its name has no extension. */
   video?: boolean
   /** True when nothing more is known before the video tools are there. */
@@ -186,6 +188,23 @@ export interface LinkInfo {
   /** The files in the torrent, or in a ZIP file. Left out while nobody has told, or looked. */
   files?: TorrentFile[]
 }
+
+/** Only this page, also the pages it links to, or all pages of the website. */
+export type Depth = 'page' | 'linked' | 'site'
+
+/** The files that a website has on its pages. */
+export interface SiteFiles {
+  title: string
+  files: { url: string; name: string; kind: Kind }[]
+  /** How many pages were read. */
+  pages: number
+  /** True when there was too much to look at all of it. */
+  more: boolean
+  /** How many pages the website does not want programs to read. */
+  private: number
+}
+
+export type Finding = Pick<SiteFiles, 'pages'> & { files: number }
 
 export interface NewDownload {
   url: string
@@ -521,4 +540,10 @@ export interface Backend {
   lookInside(url: string): Promise<TorrentFile[]>
   /** Makes room for them in the small window. */
   growSmall(id: string): Promise<void>
+  /** Looks for files on a page. Only one search runs at a time. */
+  findFiles(url: string, depth: Depth): Promise<SiteFiles>
+  /** Calls back with how far the search is. Returns a function that stops that. */
+  onFinding(listener: (found: Finding) => void): () => void
+  /** Ends the search, which then resolves to what it has. */
+  stopFinding(): Promise<void>
 }

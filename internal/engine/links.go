@@ -59,6 +59,7 @@ func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, erro
 	// yt-dlp knows many more sites than the list of video.IsPage.
 	if info.ContentType == "text/html" && model.KindOf(model.NameFromLink(link)) == model.Other && e.videos.Ready() {
 		if found, err := e.inspectVideo(asked, link); err == nil {
+			found.Page = true
 			return found, nil
 		}
 	}
@@ -68,7 +69,7 @@ func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, erro
 // describe says what the server has told about a file.
 func describe(link string, info fetch.Info) model.LinkInfo {
 	name := disk.CleanName(info.Name)
-	result := model.LinkInfo{URL: link, Name: name, Kind: model.KindOf(name), Resumable: info.Resumable}
+	result := model.LinkInfo{URL: link, Name: name, Kind: model.KindOf(name), Resumable: info.Resumable, Page: isWebPage(info)}
 	if info.Size >= 0 {
 		result.Size = new(info.Size)
 	}

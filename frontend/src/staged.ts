@@ -1,4 +1,13 @@
-import type { Kind, LinkInfo, NewDownload, OwnLimit, QualityId, Torrent, TorrentFile } from './backend/types'
+import type {
+  Kind,
+  LinkInfo,
+  NewDownload,
+  OwnLimit,
+  QualityId,
+  SiteFiles,
+  Torrent,
+  TorrentFile,
+} from './backend/types'
 import { isMagnet, isSameLink, kindOf } from './links'
 import { fitQuality } from './quality'
 import { siteOf } from './sites'
@@ -26,7 +35,9 @@ export interface StagedLink {
   skip?: number[]
   /** The name of the list it came from. */
   list?: string
-  /** True while a video of a list is asked which qualities it has. */
+  /** True for a file that was found on a page. */
+  grabbed?: boolean
+  /** True while a video of a list is asked which qualities it has, or a file of a page how large it is. */
   asking?: boolean
   /** True while a ZIP file is asked what is in it. */
   looking?: boolean
@@ -64,9 +75,12 @@ export function answer(
     })
   }
   if (!info.entries) {
-    return all.map((link) =>
-      link.url === url ? { ...link, info, asking: false, ...(!link.renamed && { name: info.name }) } : link,
-    )
+    return all.map((link) => {
+      if (link.url !== url) return link
+      if (link.grabbed && info.page && !info.video)
+        return { ...link, asking: false, problem: 'This is a page, not a file' }
+      return { ...link, info, asking: false, ...(!link.renamed && { name: info.name }) }
+    })
   }
   const known = new Set(all.map((link) => link.url))
   const fresh = info.entries.filter((entry) => !known.has(entry.url) && known.add(entry.url))
@@ -82,6 +96,27 @@ export function answer(
       : [link],
   )
 }
+
+/** Puts the files of a page in its place. The website is asked how large the first ones are. */
+export function takeFiles(
+  all: StagedLink[],
+  url: string,
+  { title, files }: Pick<SiteFiles, 'title' | 'files'>,
+  has?: (url: string) => boolean,
+): StagedLink[] {
+  const entries = files.map((file) => ({ ...file, resumable: false }))
+  const list = title || siteOf(url).name
+  const found = new Set(files.map((file) => file.url))
+  const asked = new Set(files.slice(0, MOST_ASKED).map((file) => file.url))
+  return answer(all, url, { url, name: list, kind: 'other', resumable: false, entries }, has).map((link) =>
+    found.has(link.url) && link.list === list
+      ? { ...link, grabbed: true, asking: asked.has(link.url) }
+      : link,
+  )
+}
+
+/** To ask for more at once would be rude. */
+export const MOST_ASKED = 200
 
 export const optionsOf = (link: StagedLink, common: Options): Options => ({ ...common, ...link.own })
 

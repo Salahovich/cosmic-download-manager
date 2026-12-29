@@ -260,6 +260,8 @@ type LinkInfo struct {
 	Size      *int64 `json:"size,omitempty"`
 	Resumable bool   `json:"resumable"`
 
+	// Page is true for a web page, which can have files on it.
+	Page bool `json:"page,omitempty"`
 	// Video is true for a page with a video. Its name has no extension.
 	Video bool `json:"video,omitempty"`
 	// NeedsTools is true when nothing more is known before the video tools are there.
@@ -273,6 +275,23 @@ type LinkInfo struct {
 	// Torrent is true for files that come from other people. Files is empty while nobody has told.
 	Torrent bool          `json:"torrent,omitempty"`
 	Files   []TorrentFile `json:"files,omitempty"`
+}
+
+// SiteFiles are the files that a website has on its pages.
+type SiteFiles struct {
+	Title string     `json:"title"`
+	Files []SiteFile `json:"files"`
+	Pages int        `json:"pages"`
+	// More is true when there was too much to look at all of it.
+	More bool `json:"more"`
+	// Private is how many pages the website does not want programs to read.
+	Private int `json:"private"`
+}
+
+type SiteFile struct {
+	URL  string `json:"url"`
+	Name string `json:"name"`
+	Kind Kind   `json:"kind"`
 }
 
 // Quality is one choice for a video, with about the size it would have.

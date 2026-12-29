@@ -141,11 +141,18 @@ func TestVideo(t *testing.T) {
 	if left, _ := filepath.Glob(filepath.Join(f.folder, "*", "*.cosmic")); len(left) > 0 {
 		t.Errorf("left %v", left)
 	}
-	h, err := f.History(1)
-	f.check(err)
-	if len(h.Files) != 3 {
-		t.Errorf("history: %+v", h.Files)
+	// It is written right after the window knows.
+	var h model.History
+	for range 100 {
+		var err error
+		h, err = f.History(1)
+		f.check(err)
+		if len(h.Files) == 3 {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
+	t.Errorf("history: %+v", h.Files)
 }
 
 func TestVideoPauseAndRestart(t *testing.T) {

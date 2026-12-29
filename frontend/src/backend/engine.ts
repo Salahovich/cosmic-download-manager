@@ -7,15 +7,18 @@ import type {
   Browser,
   BrowserLink,
   Checksum,
+  Depth,
   DoneAction,
   Download,
   DownloadChanges,
   FileRecord,
+  Finding,
   Group,
   HourRecord,
   LinkInfo,
   NewDownload,
   Settings,
+  SiteFiles,
   SmallState,
   Stats,
   Swarm,
@@ -268,6 +271,18 @@ export class GoEngine implements Backend {
 
   lookInside(url: string): Promise<TorrentFile[]> {
     return call('LookInside', url)
+  }
+
+  findFiles(url: string, depth: Depth): Promise<SiteFiles> {
+    return call('FindFiles', url, depth)
+  }
+
+  onFinding(listener: (found: Finding) => void): () => void {
+    return Events.On('finding', ({ data }: { data: Finding }) => listener(data))
+  }
+
+  stopFinding(): Promise<void> {
+    return call('StopFinding')
   }
 
   growSmall(id: string): Promise<void> {
