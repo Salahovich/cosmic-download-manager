@@ -47,6 +47,20 @@ other four can also be removed by the person.
 At start, every download that was active when the app closed becomes queued. The oldest queued
 download starts whenever fewer than `simultaneous` are active.
 
+### Snooze and queue
+
+Both are ways to wait as `queued`, and the rules are in [waiting.go](../internal/engine/waiting.go).
+
+- **Snoozed** (`startAt`): the queue passes over it until its time. Then it is the next one, but it still waits
+  for a free place. An active, paused or failed download can be snoozed too and goes on where it stopped. Pausing
+  forgets the time.
+- **One after another** (`oneByOne`): it starts only while nothing else is active, after everything else that waits.
+- **Start now** ends both. Several at once still go one after another if they did before.
+
+While something is snoozed, the engine looks at the clock at least every 20 seconds, because one long timer would
+be late after the computer slept. Cosmic does not wake the computer. A time that passed while Cosmic was closed or
+the computer slept counts as soon as they are back.
+
 ## One download
 
 ![From the first request to the finished file, with and without ranges](diagrams/engine-download.svg)
@@ -260,6 +274,7 @@ Links can contain secret tokens. They are stored for resuming, but never written
 | `add` | `Add([]NewDownload, group) error` | With a name for the group, or none |
 | `group`, `ungroup`, `editGroup` | `Group(ids, name)`, `Ungroup(ids)`, `EditGroup(id, changes)` | See [Groups](#groups) |
 | `pause`, `resume` | `Pause(ids)`, `Resume(ids)` | Resume also retries failed ones |
+| `snooze`, `startNow` | `Snooze(ids, at)`, `StartNow(ids)` | See [Snooze and queue](#snooze-and-queue) |
 | `edit` | `Edit(ids, changes) error` | See [Changing a download](#changing-a-download). The interface edits one at a time |
 | `remove` | `Remove(ids, deleteFiles)` | Waits until the file is closed |
 | `open`, `showInFolder` | `Open(id)`, `ShowInFolder(id)` | Take an id, never a path |
@@ -296,6 +311,11 @@ with one download stays, on its own line.
 
 **Buttons** for a whole list or a selection never come and go. One with nothing to do is dimmed, and its tooltip
 says why. Whatever removes something asks first ([RemoveDialog.tsx](../frontend/src/RemoveDialog.tsx)).
+
+**One layout.** Every page uses the width `--page` and starts its text at `--inset`, both at the top of
+`styles.css`, so the first card, the toolbar, the rows and the settings share their edges. All lists of choices are
+the same menu ([Select.tsx](../frontend/src/Select.tsx)). Fields that are not always needed are an icon that opens
+into the field ([SwipeField.tsx](../frontend/src/SwipeField.tsx)).
 
 **Opening files** goes straight to `ShellExecuteW`. The usual way with `rundll32` does nothing, and reports
 no error, when a name has characters outside the code page of the computer, such as Arabic or an emoji.
