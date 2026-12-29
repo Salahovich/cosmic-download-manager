@@ -8,12 +8,16 @@ import (
 
 type Kind string
 
-const Other Kind = "other"
+const (
+	Video Kind = "video"
+	Audio Kind = "audio"
+	Other Kind = "other"
+)
 
 // The same lists as in frontend/src/links.ts. A test compares them.
 var extensions = map[Kind]string{
-	"video":    "mp4 mkv webm mov avi m4v mpg mpeg ts",
-	"audio":    "mp3 flac wav m4a ogg opus aac wma",
+	Video:      "mp4 mkv webm mov avi m4v mpg mpeg ts",
+	Audio:      "mp3 flac wav m4a ogg opus aac wma",
 	"image":    "jpg jpeg png gif webp avif svg heic tif tiff bmp psd",
 	"document": "pdf doc docx xls xlsx ppt pptx txt md csv epub rtf odt ods json xml",
 	"archive":  "zip rar 7z tar gz xz bz2 zst tgz iso img",

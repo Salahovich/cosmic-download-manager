@@ -12,6 +12,13 @@ const (
 	Failed   Status = "failed"
 )
 
+type Step string
+
+const (
+	Preparing Step = "preparing"
+	Joining   Step = "joining"
+)
+
 // Part is one stretch of a file, fetched by one connection.
 type Part struct {
 	ID int `json:"id"`
@@ -57,6 +64,11 @@ type Download struct {
 	AddedAt    int64    `json:"addedAt"`
 	FinishedAt *int64   `json:"finishedAt,omitempty"`
 	Failure    *Failure `json:"failure,omitempty"`
+	// Quality is set for a video from a page: "best", "audio", or the most lines
+	// the picture may have, such as "1080". Empty for an ordinary file.
+	Quality string `json:"quality,omitempty"`
+	// Step is what an active video is busy with when it is not downloading.
+	Step Step `json:"step,omitempty"`
 
 	// Path is where the bytes are now: the .cosmic file, later the finished one.
 	Path string `json:"-"`
@@ -72,6 +84,22 @@ type LinkInfo struct {
 	Kind      Kind   `json:"kind"`
 	Size      *int64 `json:"size,omitempty"`
 	Resumable bool   `json:"resumable"`
+
+	// Video is true for a page with a video. Its name has no extension.
+	Video bool `json:"video,omitempty"`
+	// NeedsTools is true when nothing more is known before the video tools are there.
+	NeedsTools bool      `json:"needsTools,omitempty"`
+	Seconds    float64   `json:"seconds,omitempty"`
+	Qualities  []Quality `json:"qualities,omitempty"`
+	// Entries are the videos of a list. Total can be more than that.
+	Entries []LinkInfo `json:"entries,omitempty"`
+	Total   int        `json:"total,omitempty"`
+}
+
+// Quality is one choice for a video, with about the size it would have.
+type Quality struct {
+	ID   string `json:"id"`
+	Size *int64 `json:"size,omitempty"`
 }
 
 type NewDownload struct {
@@ -80,6 +108,8 @@ type NewDownload struct {
 	Folder      string `json:"folder"`
 	Connections int    `json:"connections"`
 	SpeedLimit  *int64 `json:"speedLimit"`
+	// Quality is only set for a video from a page.
+	Quality string `json:"quality"`
 }
 
 type Settings struct {
@@ -95,6 +125,11 @@ type Settings struct {
 	OfferCopiedLinks   bool   `json:"offerCopiedLinks"`
 	NotifyWhenFinished bool   `json:"notifyWhenFinished"`
 	NotifyWhenFailed   bool   `json:"notifyWhenFailed"`
+	// VideoQuality is chosen until the person picks another one.
+	VideoQuality string `json:"videoQuality"`
+	// SignIn is where the person is signed in to video sites: empty for nowhere,
+	// "firefox", or the path of a cookies.txt file.
+	SignIn string `json:"signIn"`
 }
 
 func DefaultSettings(folder string) Settings {
@@ -107,6 +142,7 @@ func DefaultSettings(folder string) Settings {
 		OfferCopiedLinks:   true,
 		NotifyWhenFinished: true,
 		NotifyWhenFailed:   true,
+		VideoQuality:       "1080",
 	}
 }
 
