@@ -19,6 +19,7 @@ const Host = "com.salahovich.cosmic"
 const (
 	// ChromiumID follows from the key in manifest.json. A store gives the extension another id.
 	ChromiumID = "aidpfohhknanjlppifkkncmgjclmkgcg"
+	EdgeID     = "dgnafchjknhfjkmlpjmcfbpimnpbkgng"
 	FirefoxID  = "cosmic@salahovich.com"
 )
 

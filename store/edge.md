@@ -7,8 +7,8 @@ What to enter at [Partner Center](https://partner.microsoft.com/dashboard/micros
 
 1. Cosmic itself can be downloaded by anyone. The extension does nothing without it, and a tester has to try it.
 2. [privacy.html](privacy.html) is on a public address.
-3. The id that Edge gives the extension is in `allowed_origins` (`internal/browser/setup.go`), and the Cosmic of point 1
-   has it. Otherwise Cosmic refuses the extension from the store. The id (CRX ID) is on the page Extension overview.
+3. The Cosmic of point 1 knows the id that Edge gave the extension (`EdgeID` in `extension/extension.go`, CRX ID on the
+   page Extension overview). Older ones refuse the extension from the store.
 
 ## Availability
 
@@ -38,8 +38,8 @@ Category: Productivity. Mature content: no.
 
 **Remote code:** No, I am not using remote code.
 
-**Data usage:** Authentication information, Web history, Website content, and User activity if it is in the list. Then tick
-all statements below it. They are true: nothing is sold, used for something else, or used for credit.
+**Data usage:** Authentication information, Web history and Website content. Not User activity, which Edge describes
+as clicks, scrolling and keys. Then tick all statements below it. They are true: nothing is sold, used for something else, or used for credit.
 
 **Privacy policy:** the public address of `privacy.html`.
 

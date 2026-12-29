@@ -232,7 +232,9 @@ func (b *Bridge) writeFiles(f family) error {
 	if f == firefox {
 		manifest["allowed_extensions"] = []string{extension.FirefoxID}
 	} else {
-		manifest["allowed_origins"] = []string{"chrome-extension://" + extension.ChromiumID + "/"}
+		manifest["allowed_origins"] = []string{
+			"chrome-extension://" + extension.ChromiumID + "/", "chrome-extension://" + extension.EdgeID + "/",
+		}
 	}
 	text, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {

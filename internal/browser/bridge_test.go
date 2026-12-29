@@ -157,6 +157,12 @@ func TestSetsUpAndDisconnects(t *testing.T) {
 			t.Error("it is still set up:", err)
 		}
 	}
+	text, err := os.ReadFile(b.manifest(chromium))
+	for _, id := range []string{extension.ChromiumID, extension.EdgeID} {
+		if err != nil || !strings.Contains(string(text), `"chrome-extension://`+id+`/"`) {
+			t.Error(id, "may not start Cosmic:", err)
+		}
+	}
 	if _, err := os.Stat(filepath.Join(b.folder, "chromium", "rules.test.js")); err == nil {
 		t.Error("the tests were installed too")
 	}

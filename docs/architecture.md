@@ -261,7 +261,8 @@ folder `chosen`. Many also call themselves Chrome, so Cosmic looks which program
 one question, and read one answer (native messaging). That program is Cosmic itself. `main` sees from its arguments
 that a browser started it, opens no window, passes the question to the running Cosmic through a Unix socket in the
 same folder, and ends. If no Cosmic runs, it starts one in the tray first. There is no open port, so no web page can
-reach Cosmic, and the registration names the one extension that may.
+reach Cosmic, and the registration names the extensions that may: the one
+that Cosmic carries, and the same one from the store of Edge, which gave it another id.
 
 **A caught download.** The browser waits with a new download until Cosmic has answered. Cosmic asks the server for
 the same file, with the same cookies, referrer and browser name, and takes it only when that works. Links that
