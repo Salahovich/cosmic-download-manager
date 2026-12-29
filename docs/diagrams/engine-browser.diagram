@@ -1,0 +1,20 @@
+type sequence
+title A download from a browser
+accent #1b4ed8
+actor person user "Person"
+actor browser browser "Browser" "with the extension"
+actor relay plug "Second Cosmic" "started by the browser"
+actor cosmic stack-2 "Cosmic" accent
+actor server world "Website"
+person -> browser "clicks a file"
+browser -> relay "link, name, cookies"
+relay -> cosmic "the same, through a socket"
+cosmic -> server "is it the same file?"
+server --> cosmic "size, type"
+cosmic --> browser "taken"
+browser -> browser "drops its own download"
+cosmic --> person "New download window"
+alt "page, one-time link, small file"
+cosmic --> browser "not taken"
+browser -> server "downloads as always"
+end

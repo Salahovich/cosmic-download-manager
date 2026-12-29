@@ -27,6 +27,18 @@ another when nothing else does. Cosmic has to be running then, in the tray is en
 
 ![Statistics page with speed for each day](docs/statistics.png)
 
+## Browsers
+
+![The settings page that connects browsers](docs/browsers.png)
+
+Settings, Browsers connects Chrome, Edge, Brave and Firefox with a small extension. From then on, Cosmic takes over
+what the browser is about to download, also files behind a sign-in. A right click on a link, a selection or a page with
+a video sends it to Cosmic, and the button in the toolbar lists all files on a page. If Cosmic cannot get a file, the
+browser downloads it as always.
+
+The extension is not in the stores yet, so you load it from a folder that Cosmic shows you. Firefox forgets such an
+extension when it closes.
+
 ## Video sites
 
 Paste a link to a video or a playlist, tick the videos you want, and choose a quality for all of them or
@@ -51,6 +63,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | `go run ./cmd/testfiles` | Serves files from this computer to try Cosmic with, see below |
 | `go test ./internal/...` | Tests the engine |
 | `npm test` in `frontend` | Tests the interface |
+| `node --test "extension/*.test.js"` | Tests the rules of the browser extension |
 | `npm run site-icons` in `frontend` | Rebuilds the website icons after a change in `scripts/site-icons.mjs` |
 | `npm run brand-glyphs` in `frontend` | Rebuilds the logos on file icons after a change in `src/fileTypes.ts` |
 
@@ -58,6 +71,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | --- | --- |
 | `main.go` | Window and tray icon |
 | `internal` | Download engine |
+| `extension` | Browser extension |
 | `cmd/testfiles` | Server with test files |
 | `frontend/src` | Interface |
 | `frontend/src/backend` | Connection to the engine, and the simulator |

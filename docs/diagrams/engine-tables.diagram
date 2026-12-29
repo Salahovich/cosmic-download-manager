@@ -25,6 +25,7 @@ table downloads @0 accent
   group_id FK text "empty without one"
   start_at integer "for snooze"
   one_by_one integer
+  access blob "sealed, from a browser"
 table parts @1
   download_id PK FK integer
   start PK integer

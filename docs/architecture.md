@@ -8,9 +8,10 @@ be worked on without the engine.
 
 Downloads files from `http` and `https` links, and [videos from pages](#video-sites) such as YouTube:
 several files at once, several connections per file, pause and resume, a queue, a global speed limit
-and one per download, a history, and statistics. Everything survives a restart or a crash.
+and one per download, a history, and statistics. An [extension](#browser-extension) hands over downloads
+from browsers. Everything survives a restart or a crash.
 
-Not in v1: live streams, torrents, FTP and SFTP, a browser extension. [Later sources](#later-sources)
+Not in v1: live streams, torrents, FTP and SFTP. [Later sources](#later-sources)
 says where they fit. DRM-protected video is never supported.
 
 "Fastest" means we use all the speed the line and the server allow. Several connections help when
@@ -32,6 +33,9 @@ from a command line.
 | `internal/fetch` | Asks servers, splits files, reads streams, runs connections, retries, limits speed | Know about the queue |
 | `internal/video` | Turns a page into streams, picks a quality, joins picture and sound | Know about the queue |
 | `internal/tools` | Installs, updates and runs yt-dlp, Deno and FFmpeg | Know about videos |
+| `internal/browser` | Connects browsers: passes on what the extension asks, writes its files, knows which browsers there are | Know about downloads |
+| `extension` | The extension itself, as files inside the program | Hold any download logic |
+| `internal/secret` | Locks text with the key of the Windows user | |
 | `internal/icons` | Gets the icons of websites and keeps them on disk | Ask anyone but the site itself |
 | `internal/disk` | Creates, writes, checks and renames files, cleans file names | Know about HTTP |
 | `internal/store` | Reads and writes SQLite | Hold state of its own |
@@ -240,6 +244,50 @@ Checked with a real video each (`TestRealSites`, December 2026): YouTube, X, Ins
 Dailymotion, SoundCloud, Pinterest, Bluesky, Bilibili, TED, Streamable, LinkedIn, Kick. Vimeo and Rumble
 refused the connection of the development computer, and Reddit wants a sign-in.
 
+## Browser extension
+
+![From a click in the browser to a download in Cosmic](diagrams/engine-browser.svg)
+
+The files are in [extension](../extension). There is nothing to build: Cosmic writes them to
+`%LOCALAPPDATA%\Cosmic\browser` when the person presses Set up in Settings, Browsers. Chrome, Edge and Brave
+share one copy, and Firefox gets its own `manifest.json`.
+
+**How they talk.** A browser cannot talk to a running program. It can only start one that is registered for it, send
+one question, and read one answer (native messaging). That program is Cosmic itself. `main` sees from its arguments
+that a browser started it, opens no window, passes the question to the running Cosmic through a Unix socket in the
+same folder, and ends. If no Cosmic runs, it starts one in the tray first. There is no open port, so no web page can
+reach Cosmic, and the registration names the one extension that may.
+
+**A caught download.** The browser waits with a new download until Cosmic has answered. Cosmic asks the server for
+the same file, with the same cookies, referrer and browser name, and takes it only when that works. Links that
+work once, the answer to a form, files made by the page itself, and everything Cosmic cannot get stay in the browser,
+so nothing is lost. Firefox does not wait, so for a moment both have the file. Files under 1 MB are left alone,
+because the browser is done with them before Cosmic is asked. The panel of the extension changes that size, and turns
+catching off for everything or for one website.
+
+**Links the person sends** come from the menu of a link, a picture, a video, a selection or a page, and from the panel,
+which finds all files on a page. They open in the New download window.
+
+**In the window**, links wait in `app` until the page takes them, because Cosmic may have just been started. The
+next keys are ignored until the person stops typing ([holdKeys.ts](../frontend/src/holdKeys.ts)), because they were
+meant for the browser. With Ask before downloading turned off, one file starts at once and a notification says so.
+
+**Cookies** can hold a login. The extension only sends those of the website of the link. They stay in memory until the
+download is added. Then they are saved with it, locked with DPAPI so that only this Windows user can open them, and
+deleted when it is finished. They go to the website they belong to and nowhere else, also after a redirect. Video
+pages do not use them yet.
+
+The extension asks for access to all websites, because a download can come from any of them. It reads a page only when
+the person uses its menu or opens its panel.
+
+| Checked with the real extension (December 2026) | |
+| --- | --- |
+| Edge 159, Chromium, Firefox 162 | Work |
+| Chrome, Brave | Same extension as Edge, not tried |
+
+Browsers want the person to load the extension by hand while it is not in their stores. Firefox also forgets it when it
+closes, until Mozilla has signed it.
+
 ## Storage
 
 SQLite in the settings folder of the user, through `modernc.org/sqlite`, which needs no C compiler.
@@ -258,7 +306,8 @@ download from the list does not change the past. `Clear statistics` empties both
 
 One row an hour is under 9,000 rows a year, so nothing has to be thrown away or summed up.
 
-Links can contain secret tokens. They are stored for resuming, but never written to logs.
+Links can contain secret tokens. They are stored for resuming, but never written to logs. `access` has the
+[cookies](#browser-extension) of a download that came from a browser.
 
 ## Between the interface and the engine
 
@@ -283,6 +332,9 @@ Links can contain secret tokens. They are stored for resuming, but never written
 | `clearStats` | `ClearHistory() error` | |
 | `installTools` | `InstallTools()` | Returns at once, the progress comes with the changes |
 | `siteIcon` | `SiteIcon(ctx, link, ask) string` | See website icons below |
+| `onLinks` | event `links`, `TakeLinks() []BrowserLink` | Links from the [browser extension](#browser-extension) |
+| `browsers`, `onBrowsers` | `Browsers() []Browser`, event `browsers` | The event comes when an extension speaks |
+| `setUpBrowser`, `disconnectBrowser`, `showExtension` | `SetUpBrowser(id)`, `DisconnectBrowser(id)`, `ShowExtension(id)` | |
 
 The engine reports changes as they happen. `app` collects them and sends at most 4 events a second,
 each with only the downloads that changed and a running number. A small adapter in the interface
@@ -339,6 +391,7 @@ makes Cosmic contact the site. Addresses without a name, such as a router at hom
   option, their own settings files are ignored, and FFmpeg may only open the files it was given.
 - Finished files get the Windows "from the internet" mark (`Zone.Identifier`), so SmartScreen and
   Office protect the person as they do with a browser.
+- Only the extension with the right id may start Cosmic from a browser, and Cosmic takes only web links from it.
 - Certificates are always checked. There is no switch to turn that off.
 - Nothing from the internet is ever shown in the app window.
 
@@ -354,6 +407,7 @@ makes Cosmic contact the site. Addresses without a name, such as a router at hom
 - **A fake video site.** The test program plays yt-dlp and FFmpeg, and the site lets addresses expire,
   changes its formats and streams in pieces. `COSMIC_TOOLS=<folder of the tools> go test -run RealSites -v
   ./internal/video` downloads from the real sites.
+- **The extension.** `node --test "extension/*.test.js"` checks what it catches. The Go tests play the browser.
 - **Race detector** (`-race`, needs gcc), because splitting is where the risk is.
 
 `go test -run xxx -bench . ./internal/fetch` downloads 512 MB from the same computer. On the development
@@ -374,4 +428,5 @@ progress to `engine`.
 2. Waiting without failing while the computer has no network at all.
 3. An installer.
 4. A sign-in window for video sites, so that nobody needs Firefox or a `cookies.txt` file.
-5. A browser extension, then torrents.
+5. The browser extension in the stores of Chrome, Edge and Firefox, and its cookies for video pages.
+6. Torrents.
