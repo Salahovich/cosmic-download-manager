@@ -118,7 +118,7 @@ tasks:
       # Create the Microsoft WebView2 bootstrapper if it doesn't exist
       - wails3 generate webview2bootstrapper -dir "{{.ROOT_DIR}}/build/windows/nsis"
       # MAKENSIS is for a makensis that is not in the PATH
-      - '"{{.MAKENSIS | default "makensis"}}" -V2 -DARG_WAILS_AMD64_BINARY="{{.ROOT_DIR}}/{{.BIN_DIR}}/{{.APP_NAME}}.exe" project.nsi'
+      - '"{{.MAKENSIS | default "makensis"}}" -V2 project.nsi'
     vars:
       ARCH: '{{.ARCH | default ARCH}}'
 

@@ -10,6 +10,9 @@ Unicode true
 SetCompressor /SOLID lzma
 
 !define WAILS_INSTALL_SCOPE "user"
+!ifndef ARG_WAILS_AMD64_BINARY
+    !define ARG_WAILS_AMD64_BINARY "..\..\..\bin\cosmic-download-manager.exe"
+!endif
 !include "wails_tools.nsh"
 !include "MUI2.nsh"
 !include "nsDialogs.nsh"
