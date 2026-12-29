@@ -1,0 +1,359 @@
+// Package store keeps downloads, settings and statistics in SQLite.
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"strconv"
+
+	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	_ "modernc.org/sqlite"
+)
+
+// Each entry moves the database one version up. Never change one that was released.
+var migrations = []string{`
+CREATE TABLE downloads (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	url TEXT NOT NULL,
+	name TEXT NOT NULL,
+	folder TEXT NOT NULL,
+	path TEXT NOT NULL,
+	status TEXT NOT NULL,
+	size INTEGER,
+	received INTEGER NOT NULL,
+	resumable INTEGER NOT NULL,
+	etag TEXT NOT NULL,
+	last_modified TEXT NOT NULL,
+	connections INTEGER NOT NULL,
+	speed_limit INTEGER,
+	seconds REAL NOT NULL,
+	peak_speed REAL NOT NULL,
+	failure TEXT NOT NULL,
+	advice TEXT NOT NULL,
+	added_at INTEGER NOT NULL,
+	finished_at INTEGER
+) STRICT;
+CREATE TABLE parts (
+	download_id INTEGER NOT NULL REFERENCES downloads ON DELETE CASCADE,
+	start INTEGER NOT NULL,
+	length INTEGER NOT NULL,
+	received INTEGER NOT NULL,
+	PRIMARY KEY (download_id, start)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE hosts (
+	host TEXT PRIMARY KEY,
+	connections INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE TABLE settings (
+	key TEXT PRIMARY KEY,
+	value TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE TABLE files (
+	id INTEGER PRIMARY KEY,
+	name TEXT NOT NULL,
+	url TEXT NOT NULL,
+	kind TEXT NOT NULL,
+	size INTEGER NOT NULL,
+	seconds REAL NOT NULL,
+	peak_speed REAL NOT NULL,
+	finished_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX files_finished_at ON files (finished_at);
+CREATE TABLE hours (
+	at INTEGER PRIMARY KEY,
+	bytes INTEGER NOT NULL,
+	seconds REAL NOT NULL,
+	peak_speed REAL NOT NULL
+) STRICT;
+`}
+
+type Store struct{ db *sql.DB }
+
+func Open(path string) (*Store, error) {
+	pragmas := url.Values{"_pragma": {"journal_mode(WAL)", "synchronous(FULL)", "foreign_keys(1)", "busy_timeout(5000)"}}
+	db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: path}).EscapedPath()+"?"+pragmas.Encode())
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	s := &Store{db}
+	if err := s.migrate(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	return s, nil
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func (s *Store) migrate() error {
+	var version int
+	if err := s.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version > len(migrations) {
+		return errors.New("this database was written by a newer Cosmic")
+	}
+	for ; version < len(migrations); version++ {
+		err := s.change(func(tx *sql.Tx) error {
+			if _, err := tx.Exec(migrations[version]); err != nil {
+				return err
+			}
+			_, err := tx.Exec("PRAGMA user_version = " + strconv.Itoa(version+1))
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) change(work func(*sql.Tx) error) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := work(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Downloads returns the whole list, oldest first.
+func (s *Store) Downloads() ([]*model.Download, error) {
+	rows, err := s.db.Query(`SELECT id, url, name, folder, path, status, size, received, resumable, etag,
+		last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, finished_at
+		FROM downloads ORDER BY added_at, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := []*model.Download{}
+	byID := map[string]*model.Download{}
+	for rows.Next() {
+		d := &model.Download{Parts: []model.Part{}}
+		var failure model.Failure
+		if err := rows.Scan(&d.ID, &d.URL, &d.Name, &d.Folder, &d.Path, &d.Status, &d.Size, &d.Received, &d.Resumable, &d.ETag,
+			&d.LastModified, &d.Connections, &d.SpeedLimit, &d.Seconds, &d.PeakSpeed, &failure.Message, &failure.Advice,
+			&d.AddedAt, &d.FinishedAt); err != nil {
+			return nil, err
+		}
+		if failure.Message != "" {
+			d.Failure = &failure
+		}
+		d.Kind = model.KindOf(d.Name)
+		list = append(list, d)
+		byID[d.ID] = d
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	parts, err := s.db.Query("SELECT download_id, start, length, received FROM parts ORDER BY download_id, start")
+	if err != nil {
+		return nil, err
+	}
+	defer parts.Close()
+	for parts.Next() {
+		var id string
+		var part model.Part
+		if err := parts.Scan(&id, &part.Start, &part.Length, &part.Received); err != nil {
+			return nil, err
+		}
+		d := byID[id]
+		part.ID = len(d.Parts)
+		d.Parts = append(d.Parts, part)
+	}
+	return list, parts.Err()
+}
+
+// Add saves new downloads and gives each its id.
+func (s *Store) Add(downloads []*model.Download) error {
+	return s.change(func(tx *sql.Tx) error {
+		for _, d := range downloads {
+			result, err := tx.Exec(`INSERT INTO downloads (url, name, folder, path, status, received, resumable, etag,
+				last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at)
+				VALUES (?, ?, ?, '', ?, 0, ?, '', '', ?, ?, 0, 0, '', '', ?)`,
+				d.URL, d.Name, d.Folder, d.Status, d.Resumable, d.Connections, d.SpeedLimit, d.AddedAt)
+			if err != nil {
+				return err
+			}
+			id, err := result.LastInsertId()
+			if err != nil {
+				return err
+			}
+			d.ID = strconv.FormatInt(id, 10)
+		}
+		return nil
+	})
+}
+
+// Save writes everything about downloads that are already in the list. It
+// leaves out those that were removed in the meantime.
+func (s *Store) Save(downloads ...model.Download) error {
+	return s.change(func(tx *sql.Tx) error {
+		for _, d := range downloads {
+			var failure model.Failure
+			if d.Failure != nil {
+				failure = *d.Failure
+			}
+			result, err := tx.Exec(`UPDATE downloads SET url = ?, name = ?, folder = ?, path = ?, status = ?, size = ?,
+				received = ?, resumable = ?, etag = ?, last_modified = ?, connections = ?, speed_limit = ?, seconds = ?,
+				peak_speed = ?, failure = ?, advice = ?, finished_at = ? WHERE id = ?`,
+				d.URL, d.Name, d.Folder, d.Path, d.Status, d.Size, d.Received, d.Resumable, d.ETag, d.LastModified,
+				d.Connections, d.SpeedLimit, d.Seconds, d.PeakSpeed, failure.Message, failure.Advice, d.FinishedAt, d.ID)
+			if err != nil {
+				return err
+			}
+			if count, err := result.RowsAffected(); err != nil {
+				return err
+			} else if count == 0 {
+				continue
+			}
+			if err := saveParts(tx, d); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func saveParts(tx *sql.Tx, d model.Download) error {
+	if _, err := tx.Exec("DELETE FROM parts WHERE download_id = ?", d.ID); err != nil {
+		return err
+	}
+	for _, part := range d.Parts {
+		if _, err := tx.Exec("INSERT INTO parts VALUES (?, ?, ?, ?)", d.ID, part.Start, part.Length, part.Received); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) Remove(ids []string) error {
+	return s.change(func(tx *sql.Tx) error {
+		for _, id := range ids {
+			if _, err := tx.Exec("DELETE FROM downloads WHERE id = ?", id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// Settings fills in what was saved and leaves the rest as it is.
+func (s *Store) Settings(settings *model.Settings) error {
+	rows, err := s.db.Query("SELECT key, value FROM settings")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	saved := map[string]json.RawMessage{}
+	for rows.Next() {
+		var key, value string
+		if err := rows.Scan(&key, &value); err != nil {
+			return err
+		}
+		saved[key] = json.RawMessage(value)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	text, err := json.Marshal(saved)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(text, settings)
+}
+
+func (s *Store) SaveSettings(settings model.Settings) error {
+	text, err := json.Marshal(settings)
+	if err != nil {
+		return err
+	}
+	var values map[string]json.RawMessage
+	if err := json.Unmarshal(text, &values); err != nil {
+		return err
+	}
+	return s.change(func(tx *sql.Tx) error {
+		for key, value := range values {
+			if _, err := tx.Exec("INSERT OR REPLACE INTO settings VALUES (?, ?)", key, string(value)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// Connections is the number that worked best with a server, or 0.
+func (s *Store) Connections(host string) (count int, err error) {
+	err = s.db.QueryRow("SELECT connections FROM hosts WHERE host = ?", host).Scan(&count)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return count, err
+}
+
+func (s *Store) SaveConnections(host string, count int) error {
+	_, err := s.db.Exec("INSERT OR REPLACE INTO hosts VALUES (?, ?)", host, count)
+	return err
+}
+
+func (s *Store) AddFile(f model.FileRecord) error {
+	_, err := s.db.Exec("INSERT INTO files (name, url, kind, size, seconds, peak_speed, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		f.Name, f.URL, f.Kind, f.Size, f.Seconds, f.PeakSpeed, f.FinishedAt)
+	return err
+}
+
+// AddHour adds to what is already known about the hour.
+func (s *Store) AddHour(h model.HourRecord) error {
+	_, err := s.db.Exec(`INSERT INTO hours VALUES (?, ?, ?, ?) ON CONFLICT (at) DO UPDATE SET
+		bytes = bytes + excluded.bytes, seconds = seconds + excluded.seconds, peak_speed = max(peak_speed, excluded.peak_speed)`,
+		h.At, h.Bytes, h.Seconds, h.PeakSpeed)
+	return err
+}
+
+// History returns the statistics since a time.
+func (s *Store) History(since int64) (model.History, error) {
+	history := model.History{Files: []model.FileRecord{}, Hours: []model.HourRecord{}}
+	files, err := s.db.Query("SELECT name, url, kind, size, seconds, peak_speed, finished_at FROM files WHERE finished_at >= ? ORDER BY finished_at", since)
+	if err != nil {
+		return history, err
+	}
+	defer files.Close()
+	for files.Next() {
+		var f model.FileRecord
+		if err := files.Scan(&f.Name, &f.URL, &f.Kind, &f.Size, &f.Seconds, &f.PeakSpeed, &f.FinishedAt); err != nil {
+			return history, err
+		}
+		history.Files = append(history.Files, f)
+	}
+	if err := files.Err(); err != nil {
+		return history, err
+	}
+	hours, err := s.db.Query("SELECT at, bytes, seconds, peak_speed FROM hours WHERE at >= ? ORDER BY at", since)
+	if err != nil {
+		return history, err
+	}
+	defer hours.Close()
+	for hours.Next() {
+		var h model.HourRecord
+		if err := hours.Scan(&h.At, &h.Bytes, &h.Seconds, &h.PeakSpeed); err != nil {
+			return history, err
+		}
+		history.Hours = append(history.Hours, h)
+	}
+	return history, hours.Err()
+}
+
+func (s *Store) ClearHistory() error {
+	return s.change(func(tx *sql.Tx) error {
+		_, err := tx.Exec("DELETE FROM files; DELETE FROM hours")
+		return err
+	})
+}
