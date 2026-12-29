@@ -4,16 +4,18 @@ import { Popover } from './Popover'
 interface Props<Value> {
   label: string
   value: Value
-  choices: { value: Value; name: string }[]
+  /** With short names, they are in one row instead of a list. */
+  choices: { value: Value; name: string; short?: string }[]
   onChange: (value: Value) => void
 }
 
 /** Shows the current choice, and opens the others in the same kind of menu as the rest of the app. */
 export function Select<Value extends string | number>({ label, value, choices, onChange }: Props<Value>) {
+  const inRow = choices.some(({ short }) => short)
   return (
     <Popover
       className="select"
-      panelClassName="menu choices"
+      panelClassName={inRow ? 'menu choices choices-row' : 'menu choices'}
       label={label}
       title={label}
       role="listbox"
@@ -31,12 +33,18 @@ export function Select<Value extends string | number>({ label, value, choices, o
             type="button"
             role="option"
             aria-selected={choice.value === value}
+            aria-label={choice.short && choice.name}
+            title={choice.short && choice.name}
             onClick={() => {
               close()
               if (choice.value !== value) onChange(choice.value)
             }}
           >
-            <Check size={15} aria-hidden /> {choice.name}
+            {choice.short ?? (
+              <>
+                <Check size={15} aria-hidden /> {choice.name}
+              </>
+            )}
           </button>
         ))
       }

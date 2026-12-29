@@ -2424,6 +2424,27 @@ button.speed-note:hover {
   border-top: 1px solid var(--border);
 }
 
+/* All in one row, for places that are too low for a list. */
+.choices-row:popover-open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.menu.choices-row button {
+  justify-content: center;
+  width: auto;
+  min-width: 46px;
+  padding-inline: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.menu.choices-row [aria-selected='true'] {
+  background: var(--accent-wash);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
 .filters {
   width: 340px;
   max-height: min(560px, calc(100vh - 110px));

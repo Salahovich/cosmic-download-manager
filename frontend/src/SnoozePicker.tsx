@@ -32,7 +32,10 @@ function goAlong(event: KeyboardEvent): void {
       : event.key === 'ArrowLeft'
         ? activeElement?.previousElementSibling
         : undefined
-  if (next instanceof HTMLElement) next.focus()
+  if (!(next instanceof HTMLElement)) return
+  // The panel around it knows these keys, too.
+  event.preventDefault()
+  next.focus()
 }
 
 /** Times to start at: a few that are one click away, or any other one from a calendar. */

@@ -30,9 +30,9 @@ export function Popover({ trigger, className, panelClassName, label, title, role
     const at = controls.indexOf(document.activeElement as HTMLButtonElement)
     const after = [...controls.slice(at + 1), ...controls.slice(0, at + 1)]
     const next =
-      key === 'ArrowDown'
+      key === 'ArrowDown' || key === 'ArrowRight'
         ? after[0]
-        : key === 'ArrowUp'
+        : key === 'ArrowUp' || key === 'ArrowLeft'
           ? controls.at(at < 0 ? -1 : at - 1)
           : key === 'Home'
             ? controls[0]
