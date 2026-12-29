@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { Download, DownloadChanges } from './backend/types'
-import { ConnectionsSelect } from './ConnectionsSelect'
+import { ConnectionsField } from './ConnectionsField'
 import { Dialog } from './Dialog'
 import { LimitField } from './LimitField'
 import { findLinks } from './links'
@@ -109,7 +109,7 @@ export function EditDialog({ download, globalLimit, run, onClose }: Props) {
               </div>
               <div className="field">
                 Connections
-                <ConnectionsSelect value={connections} onChange={(connections) => change({ connections })} />
+                <ConnectionsField value={connections} onChange={(connections) => change({ connections })} />
               </div>
             </>
           )}

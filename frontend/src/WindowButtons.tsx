@@ -1,8 +1,13 @@
 import { Events, Window } from '@wailsio/runtime'
 import { useEffect, useState } from 'react'
 
-/** Minimise, maximise and close, drawn like the ones Windows draws. A window with a fixed size has no maximise. */
-export function WindowButtons({ fixed }: { fixed?: boolean }) {
+interface Props {
+  /** For a window with a fixed size: what the button does that is there instead of the one to maximise. */
+  onOpen?: () => void
+}
+
+/** Minimise, maximise and close, drawn like the ones Windows draws. */
+export function WindowButtons({ onOpen }: Props) {
   const [maximised, setMaximised] = useState(false)
   useEffect(() => {
     const check = (): void => void Window.IsMaximised().then(setMaximised)
@@ -21,7 +26,9 @@ export function WindowButtons({ fixed }: { fixed?: boolean }) {
           <path d="M0 5.5h10" />
         </svg>
       </button>
-      {!fixed && (
+      {onOpen ? (
+        <OpenButton onClick={onOpen} />
+      ) : (
         <button
           aria-label={maximised ? 'Restore' : 'Maximise'}
           tabIndex={-1}
@@ -40,3 +47,12 @@ export function WindowButtons({ fixed }: { fixed?: boolean }) {
     </div>
   )
 }
+
+/** Goes on in the window of Cosmic, which has room for everything. */
+export const OpenButton = ({ onClick }: { onClick: () => void }) => (
+  <button className="small-open" aria-label="Open in Cosmic" title="Open in Cosmic" onClick={onClick}>
+    <svg width="12" height="12" aria-hidden>
+      <path d="M.5 4V.5H4M8 .5h3.5V4M11.5 8v3.5H8M4 11.5H.5V8" />
+    </svg>
+  </button>
+)

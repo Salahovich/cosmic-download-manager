@@ -38,9 +38,9 @@ test('names the days that are near', () => {
   expect(formatSoon(at(40, 8), now)).not.toMatch(/day, /)
 })
 
-test('suggests tonight only while it is not night yet', () => {
-  expect(suggestTimes(at(29, 15)).map(({ name }) => name)).toContain('Tonight')
-  expect(suggestTimes(at(29, 21, 30)).map(({ name }) => name)).not.toContain('Tonight')
+test('suggests times that are still to come', () => {
+  expect(suggestTimes(at(29, 15)).map(({ name }) => name)).toEqual(['1h', '2h', '4h', '8h', 'Tomorrow'])
+  expect(suggestTimes(at(29, 15))[1]!.at).toBe(at(29, 17))
   for (const now of [at(29, 15), at(29, 23, 59)]) {
     expect(suggestTimes(now).every((time) => time.at > now)).toBe(true)
     expect(suggestTimes(now).at(-1)!.at).toBe(dayAfter(now, 1) + 8 * 3_600_000)

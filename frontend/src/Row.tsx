@@ -39,6 +39,14 @@ export function stateOf(download: Download): string {
   }
 }
 
+/** What goes under the state: when it starts, or how long it still takes. */
+export const beneathOf = (download: Download): string =>
+  isSnoozed(download)
+    ? formatSoon(download.startAt!)
+    : download.status === 'active'
+      ? timeLeftOf(download)
+      : ''
+
 /** The state, with an icon while it waits for a time or for its turn. */
 export function StateLabel({ download }: { download: Download }) {
   const Icon = isSnoozed(download)
@@ -77,7 +85,7 @@ export const Row = memo(function Row(props: ItemProps) {
   if (open && !detailed) setDetailed(true)
   const forget = useCallback(() => setDetailed(false), [])
   const snoozed = isSnoozed(download)
-  const beneath = snoozed ? formatSoon(download.startAt!) : status === 'active' ? timeLeftOf(download) : ''
+  const beneath = beneathOf(download)
   const site = siteOf(download.url).name
   const amount = formatAmount(download)
   const average = finished ? averageOf(download) : 0

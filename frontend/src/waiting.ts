@@ -38,21 +38,11 @@ function dayName(time: number, now: number): string {
 export const formatSoon = (time: number, now = Date.now()): string =>
   `${dayName(time, now)}, ${clockOf(time)}`
 
-export interface Suggestion {
-  name: 'In 1 hour' | 'In 3 hours' | 'Tonight' | 'Tomorrow morning'
-  at: number
-}
-
-/** Times that most people want. */
-export function suggestTimes(now: number): Suggestion[] {
-  const tonight = new Date(now).setHours(22, 0, 0, 0)
-  return [
-    { name: 'In 1 hour', at: now + HOUR },
-    { name: 'In 3 hours', at: now + 3 * HOUR },
-    ...(tonight - now >= HOUR ? [{ name: 'Tonight', at: tonight } as const] : []),
-    { name: 'Tomorrow morning', at: new Date(dayAfter(now, 1)).setHours(8, 0, 0, 0) },
-  ]
-}
+/** Times that most people want: in some hours, or in the morning of the next day. */
+export const suggestTimes = (now: number): { name: string; at: number }[] => [
+  ...[1, 2, 4, 8].map((hours) => ({ name: `${hours}h`, at: now + hours * HOUR })),
+  { name: 'Tomorrow', at: new Date(dayAfter(now, 1)).setHours(8, 0, 0, 0) },
+]
 
 /** Midnight of the first day of the month that is this many months later. */
 export function monthAfter(time: number, months: number): number {

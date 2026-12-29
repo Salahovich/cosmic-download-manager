@@ -1,6 +1,6 @@
 import { Folder, Gauge, type LucideIcon, MonitorPlay, Network } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { ConnectionsSelect } from './ConnectionsSelect'
+import { ConnectionsField } from './ConnectionsField'
 import { LimitField } from './LimitField'
 import type { Quality } from './backend/types'
 import { fitQuality } from './quality'
@@ -53,10 +53,7 @@ export function OptionFields({ options, globalLimit, qualities, onChange, onPick
         </button>
       </Field>
       <Field name="Connections" icon={Network}>
-        <ConnectionsSelect
-          value={options.connections}
-          onChange={(connections) => onChange({ connections })}
-        />
+        <ConnectionsField value={options.connections} onChange={(connections) => onChange({ connections })} />
       </Field>
       <Field name="Speed limit" icon={Gauge}>
         <LimitField

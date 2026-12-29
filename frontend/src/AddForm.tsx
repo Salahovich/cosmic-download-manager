@@ -122,6 +122,8 @@ export function AddForm(props: AddProps) {
   const total = sizes.every((size) => size !== undefined)
     ? sizes.reduce<number>((sum, size) => sum + size!, 0)
     : 0
+  /** One file has nothing to wait for. */
+  const inTurn = queued && chosen.length > 1
 
   const write = (value: string): void => {
     setText(value)
@@ -153,7 +155,7 @@ export function AddForm(props: AddProps) {
     setSending(true)
     const [added] = await Promise.all([
       props.onDownload(
-        chosen.map((link) => ({ ...toDownload(link, common), startAt, oneByOne: queued })),
+        chosen.map((link) => ({ ...toDownload(link, common), startAt, oneByOne: inTurn })),
         grouped ? group : undefined,
       ),
       wait(still.matches ? 0 : DROP),
@@ -249,7 +251,7 @@ export function AddForm(props: AddProps) {
     </span>
   )
 
-  const verb = startAt ? 'Snooze' : queued ? 'Queue' : 'Download'
+  const verb = startAt ? 'Snooze' : inTurn ? 'Queue' : 'Download'
   const ButtonIcon = startAt ? AlarmClock : ArrowDown
   const button = text.trim()
     ? 'Add link'
@@ -275,8 +277,13 @@ export function AddForm(props: AddProps) {
                 <SiteIcon url={only.url} size={14} />
                 {siteOf(only.url).name}
               </span>
-              <span>{noteFor(only, downloads, optionsOf(only, common).quality)}</span>
+              <span>{noteFor(only, downloads)}</span>
             </p>
+            {total > 0 && (
+              <span className="add-size">
+                {only.info?.video && <small>About</small>} {formatBytes(total)}
+              </span>
+            )}
           </div>
           {!only.problem && !only.info?.needsTools && fields(only)}
         </>
@@ -298,6 +305,7 @@ export function AddForm(props: AddProps) {
             />
             <span>
               {chosen.length} of {staged.length} selected
+              {total > 0 && `, ${videos.length ? 'about ' : ''}${formatBytes(total)}`}
             </span>
             <span className="add-notice" title={notice}>
               {notice}
@@ -358,7 +366,9 @@ export function AddForm(props: AddProps) {
                         {titleFor(link) ?? link.name}
                       </button>
                     )}
-                    <span className="add-note">{noteFor(link, downloads, common.quality)}</span>
+                    <span className="add-note">
+                      {[noteFor(link, downloads), sizeNote(link, common.quality)].filter(Boolean).join(', ')}
+                    </span>
                     {own && usable && (
                       <button
                         type="button"
@@ -457,16 +467,24 @@ export function AddForm(props: AddProps) {
               placeholder="Paste another link"
               {...linkField}
             />
-            <button
-              type="button"
-              className="icon-button add-queue"
-              aria-label="Download one after another"
-              title="Queue: one after another, when nothing else runs"
-              aria-pressed={queued}
-              onClick={() => setQueued(!queued)}
+            <span
+              title={
+                chosen.length > 1
+                  ? 'Queue: one after another, when nothing else runs'
+                  : 'A queue needs two or more files'
+              }
             >
-              {queued ? <ListChecks key="on" size={17} className="pop" /> : <ListOrdered size={17} />}
-            </button>
+              <button
+                type="button"
+                className="icon-button add-queue"
+                aria-label="Download one after another"
+                aria-pressed={inTurn}
+                disabled={chosen.length < 2}
+                onClick={() => setQueued(!queued)}
+              >
+                {inTurn ? <ListChecks key="on" size={17} className="pop" /> : <ListOrdered size={17} />}
+              </button>
+            </span>
             {/* The time makes room for the field of another link. */}
             <div
               className="swipe-field add-snooze"
@@ -505,14 +523,6 @@ export function AddForm(props: AddProps) {
                 </>
               )}
             </div>
-            {total > 0 && (
-              <span className="add-total">
-                <span>
-                  {videos.length ? 'About ' : ''}
-                  {formatBytes(total)}
-                </span>
-              </span>
-            )}
           </div>
         )}
         <button type="button" className="button" onClick={props.onCancel}>
@@ -537,14 +547,18 @@ export function AddForm(props: AddProps) {
   )
 }
 
-function noteFor(link: StagedLink, downloads: Download[], quality: QualityId): string {
+/** What there is to say about a link, other than its size. */
+function noteFor(link: StagedLink, downloads: Download[]): string {
   if (link.problem) return link.problem
   if (!link.name.trim()) return 'Give the file a name'
   if (downloads.some((download) => download.url === link.url)) return 'Already in your list'
   if (!link.info) return 'Checking'
   if (link.info.needsTools) return 'Waiting for the setup'
+  if (link.info.video) return link.info.seconds ? formatClock(link.info.seconds) : ''
+  return link.info.size ? '' : 'Size unknown'
+}
+
+function sizeNote(link: StagedLink, quality: QualityId): string {
   const size = sizeOf(link, quality)
-  if (!link.info.video) return size ? formatBytes(size) : 'Size unknown'
-  const { seconds } = link.info
-  return [seconds && formatClock(seconds), size && `about ${formatBytes(size)}`].filter(Boolean).join(', ')
+  return size ? `${link.info?.video ? 'about ' : ''}${formatBytes(size)}` : ''
 }

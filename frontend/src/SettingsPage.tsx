@@ -14,20 +14,28 @@ import {
 import { type ReactNode, useEffect, useState } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
-import type { AppState, Density, Download, Layout, Settings, Theme, ToolsStatus } from './backend/types'
+import type {
+  AppState,
+  Density,
+  Download,
+  Layout,
+  OwnLimit,
+  Settings,
+  Theme,
+  ToolsStatus,
+} from './backend/types'
 import { BrowsersSection } from './BrowsersSection'
-import { ConnectionsSelect } from './ConnectionsSelect'
+import { ConnectionsField } from './ConnectionsField'
 import { Dialog } from './Dialog'
 import { FileIcon } from './FileIcon'
 import { formatBytes, formatLimit, formatWhen } from './format'
-import { LimitField, SMALLEST, SpeedInput } from './LimitField'
+import { LimitField, MB, SpeedInput } from './LimitField'
 import { Logo } from './Logo'
 import { QualitySelect } from './QualitySelect'
 import { RemoveDialog } from './RemoveDialog'
 import { Select } from './Select'
 import { Titlebar } from './Titlebar'
 
-const MB = 1024 * 1024
 /** Five years, for everything that was ever counted. */
 const ALL_DAYS = 5 * 365
 
@@ -263,7 +271,7 @@ function DownloadsSection({ settings, save }: SectionProps) {
         title="Connections for each file"
         note="Automatic picks a number that suits the size and the server."
       >
-        <ConnectionsSelect value={settings.connections} onChange={(connections) => save({ connections })} />
+        <ConnectionsField value={settings.connections} onChange={(connections) => save({ connections })} />
       </Setting>
       <Setting
         title="Before a download fails"
@@ -348,29 +356,29 @@ function toolsNote(tools: ToolsStatus): string {
 }
 
 function SpeedSection({ settings, downloads, save, run }: SectionProps) {
-  const [text, setText] = useState(String(settings.speedLimit ? settings.speedLimit / MB : 5))
+  /** Empty for a moment while the person types another one. */
+  const [limit, setLimit] = useState<OwnLimit>(settings.speedLimit || 5 * MB)
   const limited = settings.speedLimit > 0
   const own = downloads.filter((download) => download.speedLimit !== null && download.status !== 'finished')
-  const bytes = (amount: string): number => Math.round((Number(amount) || 5) * MB)
 
   return (
     <>
       <Setting title="Global limit" note="Shared by all downloads that have no limit of their own.">
-        <div className="limit">
+        <div className="limit" onBlur={() => limit || setLimit(settings.speedLimit || 5 * MB)}>
           {limited && (
             <SpeedInput
               label="Global speed limit"
-              text={text}
-              onText={(next) => {
-                setText(next)
-                if (Number(next) >= SMALLEST) save({ speedLimit: bytes(next) })
+              value={limit}
+              onChange={(next) => {
+                setLimit(next)
+                if (next) save({ speedLimit: next })
               }}
             />
           )}
           <Switch
             label="Global limit"
             checked={limited}
-            onChange={(checked) => save({ speedLimit: checked ? bytes(text) : 0 })}
+            onChange={(checked) => save({ speedLimit: checked ? limit || 5 * MB : 0 })}
           />
         </div>
       </Setting>
@@ -383,17 +391,12 @@ function SpeedSection({ settings, downloads, save, run }: SectionProps) {
         {own.length > 0 ? (
           <ul className="own-limits">
             {own.map((download) => (
-              <li key={download.id}>
-                <FileIcon name={download.name} kind={download.kind} size={26} />
-                <span className="own-limit-name" title={download.name}>
-                  {download.name}
-                </span>
-                <LimitField
-                  value={download.speedLimit}
-                  globalLimit={settings.speedLimit}
-                  onChange={(speedLimit) => run(() => backend.edit([download.id], { speedLimit }))}
-                />
-              </li>
+              <OwnLimitLine
+                key={download.id}
+                download={download}
+                globalLimit={settings.speedLimit}
+                onSave={(speedLimit) => run(() => backend.edit([download.id], { speedLimit }))}
+              />
             ))}
           </ul>
         ) : (
@@ -403,6 +406,24 @@ function SpeedSection({ settings, downloads, save, run }: SectionProps) {
         )}
       </div>
     </>
+  )
+}
+
+/** Saves when the person is done, because a download without a limit of its own leaves the list. */
+function OwnLimitLine(props: { download: Download; globalLimit: number; onSave: (limit: OwnLimit) => void }) {
+  const { download, globalLimit, onSave } = props
+  const [limit, setLimit] = useState(download.speedLimit)
+  return (
+    <li
+      onBlur={() => limit !== download.speedLimit && onSave(limit)}
+      onKeyDown={(event) => event.key === 'Enter' && (event.target as HTMLElement).blur()}
+    >
+      <FileIcon name={download.name} kind={download.kind} size={26} />
+      <span className="own-limit-name" title={download.name}>
+        {download.name}
+      </span>
+      <LimitField value={limit} globalLimit={globalLimit} onChange={setLimit} />
+    </li>
   )
 }
 
