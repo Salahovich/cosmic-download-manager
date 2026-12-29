@@ -272,9 +272,14 @@ which finds all files on a page. They open in the New download window.
 one link from a browser without opening the rest of Cosmic. It has three states with the same place and size:
 
 1. New download, with the very form of the popup in Cosmic ([AddForm.tsx](../frontend/src/AddForm.tsx)).
-2. Its progress, with Pause and Cancel. The taskbar shows the percentage. Closing it only hides it.
+2. Its progress, with Pause and Delete. The taskbar shows the percentage. Closing it only hides it.
 3. Finished, or failed. The window comes back on top, also when it was closed or minimised, but it does not take the
    keyboard. It replaces the notification.
+
+It is never seen empty or half done. What the server said when Cosmic checked the link goes along to the form
+(`BrowserLink.info`), so nobody asks twice. The page of a hidden window draws nothing, so Cosmic shows the window
+cloaked, which means that Windows keeps it invisible, tells the page (event `smallVisible`), and takes the cloak away
+once the page has drawn itself (`SmallPainted`) or after 0.4 seconds.
 
 It follows only its own download (event `small`), never the whole list. The calendar to snooze fits in it too. The
 button to open Cosmic moves on to the main window (event `reveal`), which opens the section and the group that the
@@ -349,7 +354,7 @@ Links can contain secret tokens. They are stored for resuming, but never written
 | `installTools` | `InstallTools()` | Returns at once, the progress comes with the changes |
 | `siteIcon` | `SiteIcon(ctx, link, ask) string` | See website icons below |
 | `onLinks` | event `links`, `TakeLinks() []BrowserLink` | Links from the [browser extension](#browser-extension) |
-| `small`, `onSmall`, `smallReady`, `addFromSmall`, `openInCosmic` | `Small(key)`, event `small`, `SmallReady(key)`, `AddFromSmall(key, NewDownload)`, `OpenInCosmic(key, links)` | For one small window |
+| `small`, `onSmall`, `smallReady`, `onSmallVisible`, `addFromSmall`, `openInCosmic` | `Small(key)`, event `small`, `SmallReady(key)`, event `smallVisible` and `SmallPainted(key)`, `AddFromSmall(key, NewDownload)`, `OpenInCosmic(key, links)` | For one small window |
 | `onReveal` | event `reveal` | The main window shows this download |
 | `browsers`, `onBrowsers` | `Browsers() []Browser`, event `browsers` | The event comes when an extension speaks |
 | `setUpBrowser`, `disconnectBrowser`, `showExtension` | `SetUpBrowser(id)`, `DisconnectBrowser(id)`, `ShowExtension(id)` | |
@@ -395,7 +400,7 @@ no error, when a name has characters outside the code page of the computer, such
 `/favicon.ico`, and then tries the main domain, because servers that only hold files often have none. It asks
 only the site itself, never an icon service that would learn what is downloaded. The answer stays in
 `%LOCALAPPDATA%\Cosmic\icons`, an icon for 60 days and "has none" for 7, so showing a list again asks nobody.
-Without an icon, the site gets a tile with its first letter. A link that was only copied, not added, never
+Without an icon, the site gets a globe, as in a browser. A link that was only copied, not added, never
 makes Cosmic contact the site. Addresses without a name, such as a router at home, are not asked.
 
 `frontend/src/backend/index.ts` takes the engine in the desktop app and the simulator in a browser.
