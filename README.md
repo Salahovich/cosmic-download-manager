@@ -36,6 +36,11 @@ what the browser is about to download, also files behind a sign-in. A right clic
 a video sends it to Cosmic, and the button in the toolbar lists all files on a page. If Cosmic cannot get a file, the
 browser downloads it as always.
 
+![The small window: a new download, its progress, and the finished file](docs/small-window.png)
+
+Such a download gets a small window of its own, so Cosmic itself stays in the tray. Close it and it comes back when the
+file is there. Both that and the question before each download can be turned off.
+
 The extension is not in the stores yet, so you load it from a folder that Cosmic shows you. Firefox forgets such an
 extension when it closes.
 

@@ -268,9 +268,23 @@ catching off for everything or for one website.
 **Links the person sends** come from the menu of a link, a picture, a video, a selection or a page, and from the panel,
 which finds all files on a page. They open in the New download window.
 
-**In the window**, links wait in `app` until the page takes them, because Cosmic may have just been started. The
-next keys are ignored until the person stops typing ([holdKeys.ts](../frontend/src/holdKeys.ts)), because they were
-meant for the browser. With Ask before downloading turned off, one file starts at once and a notification says so.
+**The small window** ([small.go](../internal/app/small.go), [SmallWindow.tsx](../frontend/src/SmallWindow.tsx)) shows
+one link from a browser without opening the rest of Cosmic. It has three states with the same place and size:
+
+1. New download, with the very form of the popup in Cosmic ([AddForm.tsx](../frontend/src/AddForm.tsx)).
+2. Its progress, with Pause and Cancel. The taskbar shows the percentage. Closing it only hides it.
+3. Finished, or failed. The window comes back on top, also when it was closed or minimised, but it does not take the
+   keyboard. It replaces the notification.
+
+It follows only its own download (event `small`), never the whole list. Open in Cosmic moves on to the main window.
+That also happens by itself when there is more than one file to choose from, or when the video tools are missing. At
+most 8 are open at once. In Settings, Browsers it can be turned off, and then links open the main window.
+
+**In the main window**, links wait in `app` until the page takes them, because Cosmic may have just been started.
+
+In both, the next keys are ignored until the person stops typing ([holdKeys.ts](../frontend/src/holdKeys.ts)), because they were
+meant for the browser. With Ask before downloading turned off, one file starts at once: the small window begins with
+its progress, or a notification says so.
 
 **Cookies** can hold a login. The extension only sends those of the website of the link. They stay in memory until the
 download is added. Then they are saved with it, locked with DPAPI so that only this Windows user can open them, and
@@ -333,6 +347,8 @@ Links can contain secret tokens. They are stored for resuming, but never written
 | `installTools` | `InstallTools()` | Returns at once, the progress comes with the changes |
 | `siteIcon` | `SiteIcon(ctx, link, ask) string` | See website icons below |
 | `onLinks` | event `links`, `TakeLinks() []BrowserLink` | Links from the [browser extension](#browser-extension) |
+| `small`, `onSmall`, `smallReady`, `addFromSmall`, `openInCosmic` | `Small(key)`, event `small`, `SmallReady(key)`, `AddFromSmall(key, NewDownload)`, `OpenInCosmic(key, links)` | For one small window |
+| `onReveal` | event `reveal` | The main window shows this download |
 | `browsers`, `onBrowsers` | `Browsers() []Browser`, event `browsers` | The event comes when an extension speaks |
 | `setUpBrowser`, `disconnectBrowser`, `showExtension` | `SetUpBrowser(id)`, `DisconnectBrowser(id)`, `ShowExtension(id)` | |
 
