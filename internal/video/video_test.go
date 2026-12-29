@@ -34,6 +34,7 @@ func TestIsPage(t *testing.T) {
 		"https://x.com/a/status/1": true, "https://vm.tiktok.com/abc/": true, "https://WWW.Instagram.com/reel/x/": true,
 		"https://notyoutube.com/watch": false, "https://youtube.com.evil.org/watch": false, "https://i.redd.it/x": false,
 		"https://www.youtube.com/s/logo.png": false, "https://example.com/film.mp4": false, "": false,
+		"https://www.tiktok.com/@someone.ai": true,
 	} {
 		if IsPage(link) != want {
 			t.Errorf("%s: %v", link, !want)
@@ -149,6 +150,8 @@ type site struct {
 	sent           atomic.Int64
 	arguments      atomic.Value
 	change         func(page map[string]any)
+	// opens is from when the files are sent, in milliseconds. Refused counts who came before.
+	opens, refused atomic.Int64
 }
 
 func newSite(t *testing.T) *site {
@@ -169,6 +172,11 @@ func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Query().Get("token") != fmt.Sprint(s.token.Load()) || r.Header.Get("Cookie") != "key=1" {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	if time.Now().UnixMilli() < s.opens.Load() {
+		s.refused.Add(1)
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
@@ -380,6 +388,29 @@ func TestStaysWithTheFormatsItBegan(t *testing.T) {
 	}
 	if picture, _ := (record{}).keep(&page{Formats: []format{{ID: "a", URL: "x", Protocol: "https"}}}, Best); picture == nil {
 		t.Error("chose nothing without an earlier run")
+	}
+}
+
+func TestWaitsUntilTheSiteSendsTheVideo(t *testing.T) {
+	t.Parallel()
+	s := newSite(t)
+	s.change = func(page map[string]any) {
+		s.opens.Store(time.Now().UnixMilli() + 700)
+		for _, f := range page["formats"].([]any) {
+			f.(map[string]any)["available_at"] = float64(s.opens.Load()) / 1000
+		}
+	}
+	if _, err := s.start(t, t.TempDir(), Best).Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if s.refused.Load() > 0 || s.reads.Load() != 1 {
+		t.Errorf("came too early %d times and read the page %d times", s.refused.Load(), s.reads.Load())
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	later := &format{AvailableAt: float64(time.Now().Unix() + 30)}
+	if err := waitFor(ctx, []*stream{{format: later}}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a pause while waiting gave %v", err)
 	}
 }
 

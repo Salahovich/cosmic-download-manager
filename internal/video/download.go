@@ -161,6 +161,9 @@ func (d *Download) run(ctx context.Context, page *page) (string, error) {
 		}
 		d.closeFiles()
 	}()
+	if err := waitFor(ctx, streams); err != nil {
+		return "", err
+	}
 	d.mu.Lock()
 	d.streams, d.step = streams, ""
 	d.mu.Unlock()
@@ -184,6 +187,28 @@ func (d *Download) run(ctx context.Context, page *page) (string, error) {
 		return from, nil
 	}
 	return d.join(ctx, streams, extension)
+}
+
+// longestWait is for a clock that was changed meanwhile, or a site that is not worth it.
+const longestWait = time.Minute
+
+// waitFor returns when the site sends all the streams that are still missing.
+func waitFor(ctx context.Context, streams []*stream) error {
+	wait := time.Duration(0)
+	for _, s := range streams {
+		if !s.saved.Complete {
+			wait = max(wait, time.Until(time.UnixMilli(int64(s.format.AvailableAt*1000))))
+		}
+	}
+	if wait <= 0 {
+		return ctx.Err()
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(min(wait, longestWait)):
+		return nil
+	}
 }
 
 // complete tells whether a file is fine as it came from the site.

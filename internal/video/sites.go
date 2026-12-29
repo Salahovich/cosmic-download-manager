@@ -34,8 +34,10 @@ func IsPage(link string) bool {
 			return false
 		}
 	}
-	// Such as the logo of a site. A page can also end like this, but not in a known type.
-	if model.KindOf(path.Base(parsed.Path)) != model.Other && !on(host, "soundcloud.com") {
+	// Such as the logo of a site. A page can also end like this, but not in a known
+	// type, except for people such as @someone.ai.
+	last := path.Base(parsed.Path)
+	if model.KindOf(last) != model.Other && !strings.HasPrefix(last, "@") && !on(host, "soundcloud.com") {
 		return false
 	}
 	for _, site := range hosts {

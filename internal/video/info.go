@@ -59,7 +59,10 @@ type format struct {
 	Cookies   string            `json:"cookies"`
 	Base      string            `json:"fragment_base_url"`
 	Fragments []fragment        `json:"fragments"`
-	Options   struct {
+	// AvailableAt is from when the site sends the file, in seconds since 1970.
+	// YouTube refuses for about as long as an advertisement would take.
+	AvailableAt float64 `json:"available_at"`
+	Options     struct {
 		Most int64 `json:"http_chunk_size"`
 	} `json:"downloader_options"`
 }
