@@ -77,6 +77,9 @@ CREATE TABLE groups (
 	name TEXT NOT NULL,
 	collapsed INTEGER NOT NULL
 ) STRICT, WITHOUT ROWID;
+`, `
+ALTER TABLE downloads ADD COLUMN start_at INTEGER;
+ALTER TABLE downloads ADD COLUMN one_by_one INTEGER NOT NULL DEFAULT 0;
 `}
 
 type Store struct{ db *sql.DB }
@@ -136,8 +139,8 @@ func (s *Store) change(work func(*sql.Tx) error) error {
 // Downloads returns the whole list, oldest first.
 func (s *Store) Downloads() ([]*model.Download, error) {
 	rows, err := s.db.Query(`SELECT id, url, name, folder, path, status, size, received, resumable, etag,
-		last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, finished_at, quality, group_id
-		FROM downloads ORDER BY added_at, id`)
+		last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, finished_at, quality, group_id,
+		start_at, one_by_one FROM downloads ORDER BY added_at, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +152,7 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 		var failure model.Failure
 		if err := rows.Scan(&d.ID, &d.URL, &d.Name, &d.Folder, &d.Path, &d.Status, &d.Size, &d.Received, &d.Resumable, &d.ETag,
 			&d.LastModified, &d.Connections, &d.SpeedLimit, &d.Seconds, &d.PeakSpeed, &failure.Message, &failure.Advice,
-			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group); err != nil {
+			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group, &d.StartAt, &d.OneByOne); err != nil {
 			return nil, err
 		}
 		if failure.Message != "" {
@@ -189,9 +192,11 @@ func (s *Store) Add(downloads []*model.Download) error {
 	return s.change(func(tx *sql.Tx) error {
 		for _, d := range downloads {
 			result, err := tx.Exec(`INSERT INTO downloads (url, name, folder, path, status, received, resumable, etag,
-				last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, quality, group_id)
-				VALUES (?, ?, ?, '', ?, 0, ?, '', '', ?, ?, 0, 0, '', '', ?, ?, ?)`,
-				d.URL, d.Name, d.Folder, d.Status, d.Resumable, d.Connections, d.SpeedLimit, d.AddedAt, d.Quality, d.Group)
+				last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, quality, group_id,
+				start_at, one_by_one)
+				VALUES (?, ?, ?, '', ?, 0, ?, '', '', ?, ?, 0, 0, '', '', ?, ?, ?, ?, ?)`,
+				d.URL, d.Name, d.Folder, d.Status, d.Resumable, d.Connections, d.SpeedLimit, d.AddedAt, d.Quality, d.Group,
+				d.StartAt, d.OneByOne)
 			if err != nil {
 				return err
 			}
@@ -216,9 +221,11 @@ func (s *Store) Save(downloads ...model.Download) error {
 			}
 			result, err := tx.Exec(`UPDATE downloads SET url = ?, name = ?, folder = ?, path = ?, status = ?, size = ?,
 				received = ?, resumable = ?, etag = ?, last_modified = ?, connections = ?, speed_limit = ?, seconds = ?,
-				peak_speed = ?, failure = ?, advice = ?, finished_at = ?, quality = ?, group_id = ? WHERE id = ?`,
+				peak_speed = ?, failure = ?, advice = ?, finished_at = ?, quality = ?, group_id = ?,
+				start_at = ?, one_by_one = ? WHERE id = ?`,
 				d.URL, d.Name, d.Folder, d.Path, d.Status, d.Size, d.Received, d.Resumable, d.ETag, d.LastModified,
-				d.Connections, d.SpeedLimit, d.Seconds, d.PeakSpeed, failure.Message, failure.Advice, d.FinishedAt, d.Quality, d.Group, d.ID)
+				d.Connections, d.SpeedLimit, d.Seconds, d.PeakSpeed, failure.Message, failure.Advice, d.FinishedAt, d.Quality, d.Group,
+				d.StartAt, d.OneByOne, d.ID)
 			if err != nil {
 				return err
 			}

@@ -69,6 +69,10 @@ type Download struct {
 	Quality string `json:"quality,omitempty"`
 	// Group is the id of the group it belongs to. Empty for most downloads.
 	Group string `json:"group,omitempty"`
+	// StartAt is when a snoozed download starts, in milliseconds. It waits as Queued.
+	StartAt *int64 `json:"startAt,omitempty"`
+	// OneByOne waits until nothing else runs.
+	OneByOne bool `json:"oneByOne,omitempty"`
 	// Step is what an active video is busy with when it is not downloading.
 	Step Step `json:"step,omitempty"`
 
@@ -119,6 +123,9 @@ type NewDownload struct {
 	SpeedLimit  *int64 `json:"speedLimit"`
 	// Quality is only set for a video from a page.
 	Quality string `json:"quality"`
+	// StartAt and OneByOne are the same as in Download.
+	StartAt  *int64 `json:"startAt"`
+	OneByOne bool   `json:"oneByOne"`
 }
 
 type Settings struct {

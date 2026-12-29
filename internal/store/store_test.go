@@ -30,12 +30,13 @@ func TestEverythingComesBack(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "a #1 & 100% ü.db")
 	s := open(t, path)
 	d := &model.Download{URL: "https://a.com/b.mp4", Name: "b.mp4", Folder: `C:\x`, Status: model.Queued, AddedAt: 5, SpeedLimit: new(int64(0))}
-	other := &model.Download{URL: "https://a.com/c.zip", Name: "c.zip", Folder: `C:\x`, Status: model.Queued, AddedAt: 4}
+	other := &model.Download{URL: "https://a.com/c.zip", Name: "c.zip", Folder: `C:\x`, Status: model.Queued, AddedAt: 4, StartAt: new(int64(99)), OneByOne: true}
 	check(t, s.Add([]*model.Download{d, other}))
 	d.Status, d.Size, d.Received, d.Resumable = model.Failed, new(int64(100)), 30, true
 	d.ETag, d.LastModified, d.Path, d.Connections, d.Seconds, d.PeakSpeed = `"x"`, "now", `C:\x\b.mp4.cosmic`, 3, 1.5, 9.5
 	d.Failure = &model.Failure{Message: "No", Advice: "Yes"}
 	d.Parts = []model.Part{{ID: 0, Start: 0, Length: 50, Received: 30}, {ID: 1, Start: 50, Length: 50}}
+	d.StartAt, d.OneByOne = new(int64(77)), true
 	d.Kind, other.Kind = "video", "archive"
 	check(t, s.Save(*d))
 	check(t, s.Close())

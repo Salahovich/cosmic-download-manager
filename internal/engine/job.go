@@ -47,34 +47,11 @@ type job struct {
 	startOver bool
 }
 
-// schedule starts waiting downloads while there is a free place. Call it with the lock.
-func (e *Engine) schedule() {
-	if e.closing {
-		return
-	}
-	free := e.settings.Simultaneous
-	for _, d := range e.list {
-		if d.Status == model.Active {
-			free--
-		}
-	}
-	for _, d := range e.list {
-		if free <= 0 {
-			return
-		}
-		// A job that is still stopping has the file open. It calls schedule at its end.
-		if d.Status == model.Queued && e.jobs[d.ID] == nil {
-			e.start(d)
-			free--
-		}
-	}
-}
-
 func (e *Engine) start(d *model.Download) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	j := &job{cancel: cancel, done: make(chan struct{}), counted: d.Received}
 	j.safe = fetch.Progress{Received: d.Received, Parts: d.Parts}
-	d.Status, d.Failure = model.Active, nil
+	d.Status, d.Failure, d.StartAt = model.Active, nil, nil
 	if d.Quality == "" && d.Path == "" && video.IsPage(d.URL) {
 		// It was added by a Cosmic that did not know video sites, or got a new link.
 		d.Quality = video.CleanQuality(e.settings.VideoQuality)

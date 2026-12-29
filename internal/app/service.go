@@ -109,6 +109,11 @@ func (s *Service) Pause(ids []string) error { return s.engine.Pause(ids) }
 
 func (s *Service) Resume(ids []string) error { return s.engine.Resume(ids) }
 
+// Snooze takes the time in milliseconds since 1970.
+func (s *Service) Snooze(ids []string, at int64) error { return s.engine.Snooze(ids, at) }
+
+func (s *Service) StartNow(ids []string) error { return s.engine.StartNow(ids) }
+
 func (s *Service) Remove(ids []string, deleteFiles bool) error {
 	return s.engine.Remove(ids, deleteFiles)
 }

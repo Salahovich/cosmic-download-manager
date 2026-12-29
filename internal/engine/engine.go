@@ -87,6 +87,8 @@ type Engine struct {
 	// global is the limit shared by all downloads without their own.
 	global  *fetch.Limiter
 	closing bool
+	// watching is true while something looks at the clock for snoozed downloads.
+	watching bool
 
 	number          int64
 	changed         map[string]bool
@@ -348,6 +350,7 @@ func (e *Engine) Add(entries []model.NewDownload, group string) error {
 			URL: entry.URL, Name: name, Kind: model.KindOf(name), Folder: cmp.Or(entry.Folder, settings.Folder),
 			Status: model.Queued, Parts: []model.Part{}, Connections: clampConnections(entry.Connections),
 			SpeedLimit: entry.SpeedLimit, Quality: quality, Resumable: true, AddedAt: now + int64(index),
+			StartAt: entry.StartAt, OneByOne: entry.OneByOne,
 		}
 		if settings.SortByKind {
 			d.Folder = filepath.Join(d.Folder, d.Kind.Folder())
@@ -398,6 +401,7 @@ func (e *Engine) Pause(ids []string) error {
 			continue
 		}
 		e.stop(d, model.Paused)
+		d.StartAt = nil
 		changed = append(changed, d.ID)
 	}
 	e.schedule()
