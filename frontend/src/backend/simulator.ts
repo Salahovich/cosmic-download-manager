@@ -1,0 +1,439 @@
+import { kindOf, nameFromLink } from '../links'
+import { averageSpeed } from '../shift'
+import { sampleHistory } from './history'
+import { startOfHour, summarise } from './stats'
+import type {
+  AppState,
+  Backend,
+  Download,
+  DownloadChanges,
+  FileRecord,
+  HourRecord,
+  LinkInfo,
+  NewDownload,
+  Part,
+  Settings,
+  Stats,
+} from './types'
+
+// Stands in for the Go engine while the interface is being built.
+// It follows the rules the engine will follow: a queue with a limit, files split
+// into parts, and a free connection taking over half of the part that would finish last.
+
+const KB = 1024
+const MB = 1024 * KB
+const GB = 1024 * MB
+const TICK = 250
+const FOLDER = 'C:\\Users\\You\\Downloads'
+const SMALLEST_SPLIT = 4 * MB
+
+const DEFAULTS: Settings = {
+  folder: FOLDER,
+  sortByKind: false,
+  simultaneous: 3,
+  connections: 0,
+  tries: 5,
+  speedLimit: 0,
+  theme: 'system',
+  density: 'comfortable',
+  startWithSystem: false,
+  offerCopiedLinks: true,
+  notifyWhenFinished: true,
+  notifyWhenFailed: true,
+}
+
+let lastId = 0
+const nextId = (): string => `d${++lastId}`
+const random = (from: number, to: number): number => from + Math.random() * (to - from)
+
+function split(size: number, count: number, progress = 0): Part[] {
+  const length = Math.ceil(size / count)
+  return Array.from({ length: count }, (_, id) => {
+    const start = id * length
+    const own = Math.min(length, size - start)
+    return {
+      id,
+      start,
+      length: own,
+      received: Math.floor(own * Math.min(1, progress * random(0.7, 1.3))),
+      speed: 0,
+    }
+  })
+}
+
+const sum = (parts: Part[], key: 'received' | 'speed'): number =>
+  parts.reduce((total, part) => total + part[key], 0)
+
+function sample(
+  url: string,
+  minutesAgo: number,
+  rest: Partial<Download> & { progress?: number; split?: number },
+): Download {
+  const { progress = 0, split: count = 0, ...own } = rest
+  const name = own.name ?? nameFromLink(url)
+  const parts = count && own.size ? split(own.size, count, progress) : []
+  return {
+    id: nextId(),
+    url,
+    name,
+    kind: kindOf(name),
+    folder: FOLDER,
+    status: 'queued',
+    received: parts.length ? sum(parts, 'received') : 0,
+    speed: 0,
+    parts,
+    connections: 0,
+    speedLimit: null,
+    seconds: 0,
+    peakSpeed: 0,
+    resumable: true,
+    addedAt: Date.now() - minutesAgo * 60_000,
+    ...own,
+  }
+}
+
+function samples(): Download[] {
+  const done = (url: string, minutesAgo: number, size: number, speed: number, name?: string): Download =>
+    sample(url, minutesAgo, {
+      ...(name && { name }),
+      size,
+      received: size,
+      status: 'finished',
+      seconds: size / (speed * MB),
+      peakSpeed: speed * 1.6 * MB,
+      finishedAt: Date.now() - minutesAgo * 60_000 + (size / (speed * MB)) * 1000,
+    })
+  return [
+    sample('https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso', 30, {
+      size: 6.1 * GB,
+      status: 'active',
+      split: 8,
+      progress: 0.38,
+    }),
+    sample('https://www.youtube.com/watch?v=aurora-4k', 28, {
+      name: 'Aurora over Tromsø 4K.mp4',
+      size: 1.3 * GB,
+      status: 'active',
+      split: 4,
+      progress: 0.3,
+      speedLimit: 6 * MB,
+    }),
+    sample('https://reports.example.com/export?format=csv', 27, {
+      name: 'orders-2026.csv',
+      status: 'active',
+      received: 18 * MB,
+      resumable: false,
+    }),
+    sample('https://drive.google.com/file/d/lecture-12', 9, {
+      name: 'lecture-12-stellar-spectra.mp4',
+      size: 1.8 * GB,
+      status: 'paused',
+      split: 6,
+      progress: 0.62,
+    }),
+    sample('https://archive.org/download/sky-survey/plates-1998.tar.zst', 1, { size: 14.2 * GB }),
+    sample('https://mirror.example.net/maps/europe-latest.zip', 26, {
+      size: 3.4 * GB,
+      status: 'failed',
+      split: 6,
+      progress: 0.71,
+      failure: {
+        message: 'The server closed the connection 5 times.',
+        advice: 'Try again to continue from where it stopped.',
+      },
+    }),
+    sample('https://www.dropbox.com/s/contract/site-photos.zip', 190, {
+      size: 640 * MB,
+      status: 'failed',
+      failure: {
+        message: 'Dropbox says this link has expired (403).',
+        advice: 'Get a new link, then choose Edit and paste it in.',
+      },
+    }),
+    done('https://www.instagram.com/reel/observatory', 34, 48 * MB, 9, 'Observatory reel.mp4'),
+    done('https://x.com/nasa/status/rover-landing', 48, 26 * MB, 12, 'Rover landing.mp4'),
+    done('https://music.example.com/albums/night-drive.flac', 95, 312 * MB, 21, 'Night Drive.flac'),
+    done('https://www.facebook.com/events/meteor-shower', 160, 84 * MB, 14, 'Meteor shower live.mp4'),
+    done('https://github.com/git-for-windows/git/releases/download/Git-64-bit.exe', 1500, 68 * MB, 30),
+    done('https://ftp.example.org/papers/redshift-survey-2026.pdf', 1720, 8.4 * MB, 8),
+    done('https://www.reddit.com/r/space/comments/nebula', 2900, 11 * MB, 10, 'Orion nebula.png'),
+    done('https://wetransfer.com/downloads/iceland', 4400, 2.2 * GB, 17, 'Iceland 2026.zip'),
+  ]
+}
+
+export class Simulator implements Backend {
+  simulated = true
+  private state: AppState
+  private inspected = new Map<string, LinkInfo>()
+  private listeners = new Set<(state: AppState) => void>()
+  private files: FileRecord[]
+  private hours: HourRecord[]
+
+  constructor(downloads = samples(), settings: Partial<Settings> = {}) {
+    this.state = { downloads, settings: { ...DEFAULTS, ...settings } }
+    const finished = downloads.filter((download) => download.status === 'finished')
+    const past = downloads.length ? sampleHistory(Date.now()) : { files: [], hours: [] }
+    this.files = [...past.files, ...finished.map(recordOf)]
+    this.hours = past.hours
+  }
+
+  /** Starts the clock. Tests call tick themselves. */
+  start(): () => void {
+    const timer = setInterval(() => this.tick(TICK / 1000), TICK)
+    return () => clearInterval(timer)
+  }
+
+  async getState(): Promise<AppState> {
+    return this.state
+  }
+
+  onState(listener: (state: AppState) => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  async inspect(url: string): Promise<LinkInfo> {
+    await new Promise((resolve) => setTimeout(resolve, random(250, 900)))
+    if (url.includes('404')) throw new Error('There is no file at this link (404).')
+    const name = nameFromLink(url)
+    const size = Math.round(random(40 * MB, 3 * GB))
+    const info = { url, name, kind: kindOf(name), size, resumable: true }
+    this.inspected.set(url, info)
+    return info
+  }
+
+  async add(downloads: NewDownload[]): Promise<void> {
+    const now = Date.now()
+    const added = downloads.map((entry, index): Download => {
+      const name = entry.name || nameFromLink(entry.url)
+      return {
+        id: nextId(),
+        url: entry.url,
+        name,
+        kind: kindOf(name),
+        folder: entry.folder,
+        status: 'queued',
+        size: this.inspected.get(entry.url)?.size,
+        received: 0,
+        speed: 0,
+        parts: [],
+        connections: entry.connections,
+        speedLimit: entry.speedLimit,
+        seconds: 0,
+        peakSpeed: 0,
+        resumable: true,
+        addedAt: now + index,
+      }
+    })
+    this.publish({ downloads: [...this.state.downloads, ...added] })
+  }
+
+  async edit(ids: string[], changes: DownloadChanges): Promise<void> {
+    this.change(ids, (download) => ({
+      ...download,
+      ...changes,
+      ...(changes.name && { kind: kindOf(changes.name) }),
+    }))
+  }
+
+  async pause(ids: string[]): Promise<void> {
+    this.change(ids, (download) => {
+      if (download.status !== 'active' && download.status !== 'queued') return download
+      const kept = download.resumable ? {} : { received: 0 }
+      return { ...stopped(download), ...kept, status: 'paused' }
+    })
+  }
+
+  async resume(ids: string[]): Promise<void> {
+    this.change(ids, (download) =>
+      download.status === 'paused' || download.status === 'failed'
+        ? { ...download, status: 'queued', failure: undefined }
+        : download,
+    )
+  }
+
+  async remove(ids: string[]): Promise<void> {
+    this.publish({ downloads: this.state.downloads.filter((download) => !ids.includes(download.id)) })
+  }
+
+  async open(): Promise<void> {
+    throw new Error('This is sample data, so there is no file to open yet.')
+  }
+
+  async showInFolder(): Promise<void> {
+    throw new Error('This is sample data, so there is no file to show yet.')
+  }
+
+  async pickFolder(current: string): Promise<string | undefined> {
+    return current
+  }
+
+  async updateSettings(changes: Partial<Settings>): Promise<void> {
+    this.publish({ settings: { ...this.state.settings, ...changes } })
+  }
+
+  async getStats(days: number): Promise<Stats> {
+    return summarise(this.files, this.hours, days, Date.now())
+  }
+
+  async clearStats(): Promise<void> {
+    this.files = []
+    this.hours = []
+  }
+
+  /** Moves every running download forward, then fills free places from the queue. */
+  tick(seconds: number): void {
+    const { downloads, settings } = this.state
+    const active = downloads.filter((download) => download.status === 'active')
+    const running = active.length
+    let free = settings.simultaneous - running
+    const waiting = downloads
+      .filter((download) => download.status === 'queued')
+      .toSorted((a, b) => a.addedAt - b.addedAt)
+      .slice(0, Math.max(0, free))
+    if (running === 0 && waiting.length === 0) return
+
+    // The global limit is shared by the downloads that have no limit of their own.
+    const sharing = active.filter((download) => download.speedLimit === null).length
+    const share = settings.speedLimit ? settings.speedLimit / Math.max(1, sharing) : Infinity
+    const next = downloads.map((download) => {
+      if (download.status === 'active') {
+        return advance(download, seconds, download.speedLimit === null ? share : download.speedLimit || Infinity)
+      }
+      if (free > 0 && waiting.includes(download)) {
+        free--
+        return begin(download, settings)
+      }
+      return download
+    })
+    if (running > 0) this.remember(downloads, next, seconds)
+    this.publish({ downloads: next })
+  }
+
+  /** Adds this step to the statistics. */
+  private remember(before: Download[], after: Download[], seconds: number): void {
+    const bytes = after.reduce((total, { received }, at) => total + received - before[at]!.received, 0)
+    const at = startOfHour(Date.now())
+    const last = this.hours.at(-1)
+    const hour = last?.at === at ? last : { at, bytes: 0, seconds: 0, peakSpeed: 0 }
+    this.hours = [
+      ...(hour === last ? this.hours.slice(0, -1) : this.hours),
+      {
+        at,
+        bytes: hour.bytes + bytes,
+        seconds: hour.seconds + seconds,
+        peakSpeed: Math.max(hour.peakSpeed, bytes / seconds),
+      },
+    ]
+    const finished = after.filter(
+      (download, index) => download.status === 'finished' && before[index]!.status !== 'finished',
+    )
+    if (finished.length) this.files = [...this.files, ...finished.map(recordOf)]
+  }
+
+  private change(ids: string[], update: (download: Download) => Download): void {
+    this.publish({
+      downloads: this.state.downloads.map((download) =>
+        ids.includes(download.id) ? update(download) : download,
+      ),
+    })
+  }
+
+  private publish(changes: Partial<AppState>): void {
+    this.state = { ...this.state, ...changes }
+    for (const listener of this.listeners) listener(this.state)
+  }
+}
+
+const recordOf = (download: Download): FileRecord => ({
+  name: download.name,
+  url: download.url,
+  kind: download.kind,
+  size: download.size ?? download.received,
+  seconds: download.seconds,
+  peakSpeed: download.peakSpeed,
+  finishedAt: download.finishedAt!,
+})
+
+const stopped = (download: Download): Download => ({
+  ...download,
+  speed: 0,
+  parts: download.parts.map((part) => ({ ...part, speed: 0 })),
+})
+
+function begin(download: Download, settings: Settings): Download {
+  if (!download.resumable) return { ...download, status: 'active' }
+  const size = download.size ?? Math.round(random(60 * MB, 2 * GB))
+  const count = download.connections || settings.connections || (size > GB ? 8 : 4)
+  const parts = download.parts.length ? download.parts : split(size, count)
+  return { ...download, size, parts, status: 'active' }
+}
+
+function advance(download: Download, seconds: number, limit: number): Download {
+  const next = move(download, seconds, limit)
+  return {
+    ...next,
+    seconds: download.seconds + seconds,
+    peakSpeed: Math.max(download.peakSpeed, next.speed),
+  }
+}
+
+function move(download: Download, seconds: number, limit: number): Download {
+  if (!download.size) {
+    const speed = Math.min(limit, wander(download.speed, 2.5 * MB))
+    return { ...download, speed, received: download.received + speed * seconds }
+  }
+
+  const wanted = download.parts.map((part) =>
+    part.received < part.length ? wander(part.speed, 3.2 * MB) : 0,
+  )
+  const scale = Math.min(1, limit / Math.max(1, wanted.reduce((total, speed) => total + speed, 0)))
+  const parts = download.parts.map((part, index): Part => {
+    if (part.received >= part.length) return part.speed ? { ...part, speed: 0 } : part
+    const speed = wanted[index]! * scale
+    return { ...part, speed, received: Math.min(part.length, part.received + speed * seconds) }
+  })
+  const freed = parts.filter(
+    (part, index) => part.received >= part.length && download.parts[index]!.received < part.length,
+  ).length
+  for (let index = 0; index < freed; index++) takeOver(parts)
+
+  const received = sum(parts, 'received')
+  if (received >= download.size) {
+    return {
+      ...download,
+      status: 'finished',
+      received: download.size,
+      speed: 0,
+      parts: [],
+      finishedAt: Date.now(),
+    }
+  }
+  return { ...download, parts, received, speed: sum(parts, 'speed') }
+}
+
+/** Gives a free connection the second half of the stretch that would finish last. */
+function takeOver(parts: Part[]): void {
+  const left = (part: Part): number => part.length - part.received
+  const average = averageSpeed(parts) || 1
+  const wait = (part: Part): number => left(part) / (part.speed || average)
+  const index = parts.reduce((best, part, at) => (wait(part) > wait(parts[best]!) ? at : best), 0)
+  const slow = parts[index]!
+  if (left(slow) < SMALLEST_SPLIT) return
+  const taken = Math.floor(left(slow) / 2)
+  parts[index] = { ...slow, length: slow.length - taken }
+  parts.push({
+    id: Math.max(...parts.map((part) => part.id)) + 1,
+    start: slow.start + slow.length - taken,
+    length: taken,
+    received: 0,
+    speed: 0,
+  })
+}
+
+/** Drifts a speed the way a real connection does. */
+function wander(speed: number, usual: number): number {
+  if (speed === 0) return usual * random(0.3, 1.7)
+  const pulled = speed + (usual - speed) * 0.02
+  return Math.max(usual * 0.15, pulled * random(0.9, 1.11))
+}

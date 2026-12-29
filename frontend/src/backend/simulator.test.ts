@@ -1,0 +1,96 @@
+import { expect, test } from 'vitest'
+import { Simulator } from './simulator'
+import type { Download } from './types'
+
+const link = (name: string, connections = 4) => ({
+  url: `https://example.com/${name}`,
+  folder: 'C:\\Downloads',
+  connections,
+  speedLimit: null,
+})
+
+async function only(simulator: Simulator): Promise<Download> {
+  return (await simulator.getState()).downloads[0]!
+}
+
+test('runs no more downloads than the settings allow, oldest first', async () => {
+  const simulator = new Simulator([], { simultaneous: 2 })
+  await simulator.add([link('a.zip'), link('b.zip'), link('c.zip')])
+  simulator.tick(0.25)
+  const { downloads } = await simulator.getState()
+  expect(downloads.map((download) => download.status)).toEqual(['active', 'active', 'queued'])
+})
+
+test('parts always cover the whole file exactly, through to the end', async () => {
+  const simulator = new Simulator([])
+  await simulator.add([link('a.zip', 8)])
+  simulator.tick(0.25)
+  let most = 0
+  for (let step = 0; step < 5000; step++) {
+    const download = await only(simulator)
+    if (download.status === 'finished') break
+    const parts = download.parts.toSorted((a, b) => a.start - b.start)
+    let next = 0
+    for (const part of parts) {
+      expect(part.start).toBe(next)
+      expect(part.received).toBeLessThanOrEqual(part.length)
+      next += part.length
+    }
+    expect(next).toBe(download.size)
+    expect(parts.filter((part) => part.received < part.length).length).toBeLessThanOrEqual(8)
+    most = Math.max(most, parts.length)
+    simulator.tick(1)
+  }
+  const download = await only(simulator)
+  expect(download.status).toBe('finished')
+  expect(download.received).toBe(download.size)
+  expect(most).toBeGreaterThan(8)
+})
+
+test('pausing keeps progress, and resuming queues it again', async () => {
+  const simulator = new Simulator([])
+  await simulator.add([link('a.zip')])
+  for (let step = 0; step < 4; step++) simulator.tick(0.25)
+  const { id, received } = await only(simulator)
+  await simulator.pause([id])
+  simulator.tick(1)
+  expect(await only(simulator)).toMatchObject({ status: 'paused', received, speed: 0 })
+  await simulator.resume([id])
+  expect(await only(simulator)).toMatchObject({ status: 'queued', received })
+})
+
+test('stays under the speed limit', async () => {
+  const simulator = new Simulator([], { speedLimit: 1_000_000 })
+  await simulator.add([link('a.zip'), link('b.zip')])
+  for (let step = 0; step < 4; step++) simulator.tick(0.25)
+  const { downloads } = await simulator.getState()
+  const total = downloads.reduce((sum, download) => sum + download.speed, 0)
+  expect(total).toBeGreaterThan(0)
+  expect(total).toBeLessThanOrEqual(1_000_001)
+})
+
+test('a limit of its own replaces the global limit, in both directions', async () => {
+  const simulator = new Simulator([], { speedLimit: 1_000_000 })
+  await simulator.add([
+    link('shares.zip'),
+    { ...link('slower.zip'), speedLimit: 200_000 },
+    { ...link('free.zip'), speedLimit: 0 },
+  ])
+  for (let step = 0; step < 4; step++) simulator.tick(0.25)
+  const [shares, slower, free] = (await simulator.getState()).downloads
+  expect(shares!.speed).toBeCloseTo(1_000_000, -1)
+  expect(slower!.speed).toBeCloseTo(200_000, -1)
+  expect(free!.speed).toBeGreaterThan(1_000_000)
+})
+
+test('a finished download enters the statistics and stays there after it leaves the list', async () => {
+  const simulator = new Simulator([])
+  await simulator.add([link('a.zip')])
+  for (let step = 0; step < 5000 && (await only(simulator)).status !== 'finished'; step++) simulator.tick(1)
+  const { id, size } = await only(simulator)
+  await simulator.remove([id])
+  const stats = await simulator.getStats(7)
+  expect(stats.files).toBe(1)
+  expect(stats.largest?.size).toBe(size)
+  expect(stats.bytes).toBeCloseTo(size!, -2)
+})

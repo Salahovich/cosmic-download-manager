@@ -1,0 +1,60 @@
+import type { Download } from './backend/types'
+
+const UNITS = ['bytes', 'KB', 'MB', 'GB', 'TB']
+
+/** Counts in steps of 1024, so sizes match Windows Explorer. */
+export function formatBytes(bytes: number): string {
+  let value = bytes
+  let unit = 0
+  while (value >= 1000 && unit < UNITS.length - 1) {
+    value /= 1024
+    unit++
+  }
+  if (unit === 0) return bytes === 1 ? '1 byte' : `${Math.round(bytes)} bytes`
+  return `${value < 10 ? value.toFixed(2) : value < 100 ? value.toFixed(1) : Math.round(value)} ${UNITS[unit]}`
+}
+
+export const formatSpeed = (bytesPerSecond: number): string => `${formatBytes(bytesPerSecond)}/s`
+
+/** For limits, which people type themselves: 6 MB/s, not 6.00 MB/s. */
+export const formatLimit = (bytesPerSecond: number): string =>
+  `${Number((bytesPerSecond / 1024 ** 2).toFixed(2))} MB/s`
+
+export const formatTimeLeft = (seconds: number): string =>
+  Number.isFinite(seconds) ? `${formatDuration(seconds)} left` : ''
+
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} sec`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 48) return minutes % 60 ? `${hours} hr ${minutes % 60} min` : `${hours} hr`
+  return `${Math.round(hours / 24)} days`
+}
+
+export function formatWhen(time: number, now = Date.now()): string {
+  const then = new Date(time)
+  const clock = then.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  const days = Math.round((startOfDay(now) - startOfDay(time)) / 86_400_000)
+  if (days === 0) return clock
+  if (days === 1) return `Yesterday, ${clock}`
+  const sameYear = then.getFullYear() === new Date(now).getFullYear()
+  return then.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: sameYear ? undefined : 'numeric',
+  })
+}
+
+const startOfDay = (time: number): number => new Date(time).setHours(0, 0, 0, 0)
+
+/** From 0 to 1, or undefined when the size is not known. */
+export function progressOf(download: Download): number | undefined {
+  if (download.status === 'finished') return 1
+  if (!download.size) return undefined
+  return Math.min(1, download.received / download.size)
+}
+
+export function timeLeftOf({ size, received, speed }: Download): string {
+  return size && speed > 0 ? formatTimeLeft((size - received) / speed) : ''
+}
