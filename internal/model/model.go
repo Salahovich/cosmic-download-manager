@@ -132,12 +132,16 @@ type Settings struct {
 	Density      string `json:"density"`
 	// Layout is "list" or "cards".
 	Layout string `json:"layout"`
-	// ShowSpeed puts the total speed next to the list.
-	ShowSpeed          bool `json:"showSpeed"`
-	StartWithSystem    bool `json:"startWithSystem"`
-	OfferCopiedLinks   bool `json:"offerCopiedLinks"`
-	NotifyWhenFinished bool `json:"notifyWhenFinished"`
-	NotifyWhenFailed   bool `json:"notifyWhenFailed"`
+	// ShowSpeed puts the total speed above the list.
+	ShowSpeed bool `json:"showSpeed"`
+	// NarrowSidebar leaves only the icons of the sidebar.
+	NarrowSidebar bool `json:"narrowSidebar"`
+	// ClosedSections are the closed parts of the list, such as "failed finished".
+	ClosedSections     string `json:"closedSections"`
+	StartWithSystem    bool   `json:"startWithSystem"`
+	OfferCopiedLinks   bool   `json:"offerCopiedLinks"`
+	NotifyWhenFinished bool   `json:"notifyWhenFinished"`
+	NotifyWhenFailed   bool   `json:"notifyWhenFailed"`
 	// VideoQuality is chosen until the person picks another one.
 	VideoQuality string `json:"videoQuality"`
 	// SignIn is where the person is signed in to video sites: empty for nowhere,
