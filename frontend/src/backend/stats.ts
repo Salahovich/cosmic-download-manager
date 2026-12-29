@@ -1,7 +1,7 @@
 import type { DayStats, FileRecord, HourRecord, Stats } from './types'
 import { siteOf } from '../sites'
 
-// The Go engine will answer the same questions with SQL over the same two tables.
+// The engine and the simulator both keep these records; the sums are made here.
 
 export const startOfHour = (time: number): number => new Date(time).setMinutes(0, 0, 0)
 const startOfDay = (time: number): number => new Date(time).setHours(0, 0, 0, 0)

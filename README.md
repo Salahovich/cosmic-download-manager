@@ -4,8 +4,8 @@
 
 A fast download manager for Windows, written in Go with [Wails](https://wails.io) and React.
 
-**Status:** the interface is built and runs on sample data. It does not download anything yet. The
-engine is planned in [docs/architecture.md](docs/architecture.md).
+**Status:** downloads direct `http` and `https` links. Videos from pages such as YouTube do not work
+yet. [docs/architecture.md](docs/architecture.md) explains how it works and what is missing.
 
 ![Cosmic with several downloads, one opened to show its connections](docs/cosmic.png)
 
@@ -26,15 +26,17 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | --- | --- |
 | `wails3 dev` | Runs the app and reloads on changes |
 | `wails3 build` | Builds `bin/cosmic-download-manager.exe` |
-| `npm run dev` in `frontend` | Runs only the interface, in a browser |
-| `npm test` in `frontend` | Runs the tests |
+| `npm run dev` in `frontend` | Runs only the interface, in a browser, with sample downloads |
+| `go test ./internal/...` | Tests the engine |
+| `npm test` in `frontend` | Tests the interface |
 | `npm run site-icons` in `frontend` | Rebuilds the website icons after a change in `scripts/site-icons.mjs` |
 
 | Folder | Holds |
 | --- | --- |
 | `main.go` | Window and tray icon |
+| `internal` | Download engine |
 | `frontend/src` | Interface |
-| `frontend/src/backend` | Contract with the engine, and the simulator |
+| `frontend/src/backend` | Connection to the engine, and the simulator |
 | `docs` | Architecture and its diagrams |
 | `build` | Icons, app details and build steps |
 

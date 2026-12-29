@@ -1,5 +1,5 @@
 // The contract between the interface and the download engine.
-// The Go engine will implement the same shapes; see docs/architecture.md.
+// internal/model/model.go has the same shapes in Go.
 
 export type Kind = 'video' | 'audio' | 'image' | 'document' | 'archive' | 'program' | 'other'
 export type Status = 'queued' | 'active' | 'paused' | 'finished' | 'failed'

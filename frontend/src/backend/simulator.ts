@@ -16,8 +16,8 @@ import type {
   Stats,
 } from './types'
 
-// Stands in for the Go engine while the interface is being built.
-// It follows the rules the engine will follow: a queue with a limit, files split
+// Stands in for the Go engine when the interface runs in a browser.
+// It follows the same rules as the engine: a queue with a limit, files split
 // into parts, and a free connection taking over half of the part that would finish last.
 
 const KB = 1024

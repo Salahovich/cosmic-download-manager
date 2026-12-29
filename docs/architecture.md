@@ -1,7 +1,8 @@
 # Architecture of the download engine
 
-Status: a plan. The interface exists and runs on a simulator
-([simulator.ts](../frontend/src/backend/simulator.ts)). None of the Go packages below exist yet.
+Status: built, for direct links. [Not done yet](#not-done-yet) lists what is missing. In a browser the
+interface still runs on a simulator ([simulator.ts](../frontend/src/backend/simulator.ts)), so it can
+be worked on without the engine.
 
 ## What v1 does
 
@@ -14,7 +15,7 @@ Not in v1: video sites, streams (HLS and DASH), torrents, FTP and SFTP, a browse
 
 The interface already shows downloads from YouTube, X, Instagram and Facebook. A link to a page on
 those sites is not a link to a file, so real downloads from them only work once the video sites step
-is done. If they matter most, move that step forward in the [order of work](#order-of-work).
+is done. If they matter most, move that step forward in the [list](#not-done-yet).
 
 "Fastest" means we use all the speed the line and the server allow. Several connections help when
 the server limits each connection, or when the server is far away. When one connection already fills
@@ -25,7 +26,7 @@ the line, more connections win nothing, and the engine must notice that.
 The engine knows nothing about Wails or the interface, so it can be tested alone and could later run
 from a command line.
 
-![Packages of the planned engine and what each one uses](diagrams/engine-parts.svg)
+![Packages of the engine and what each one uses](diagrams/engine-parts.svg)
 
 | Package | Job | Must not |
 | --- | --- | --- |
@@ -35,6 +36,7 @@ from a command line.
 | `internal/fetch` | Asks servers, splits files, runs connections, retries, limits speed | Know about the queue |
 | `internal/disk` | Creates, writes, checks and renames files, cleans file names | Know about HTTP |
 | `internal/store` | Reads and writes SQLite | Hold state of its own |
+| `internal/model` | The shapes all of them share, with the JSON of `types.ts` | Do anything |
 
 ## States
 
@@ -72,9 +74,12 @@ transport for parts therefore allows HTTP/1.1 only (`http.Transport.Protocols`).
 request sends `Accept-Encoding: identity`.
 
 **The file must stay the same.** Every later request sends `If-Range` with the strong `ETag`, or with
-`Last-Modified` when there is none. If the server answers `200`, the file has changed: parts from two
-versions must never be mixed, so the download starts again. Without either header, the engine compares
-the size only.
+`Last-Modified` when there is none. If the server answers `200` three times, the file has changed:
+parts from two versions must never be mixed, so the download starts again. Without either header, the
+engine compares the size only.
+
+Some addresses lead to several servers that disagree about the `ETag`. After two new starts, the
+engine uses one connection from beginning to end, which always fits together.
 
 ### Splitting
 
@@ -84,16 +89,21 @@ This is the part that decides how fast Cosmic is.
 2. When a connection finishes its part, it takes over the second half of the part that **would finish
    last**, judged by bytes left and current speed. No connection stands idle, and the end does not
    wait for the slowest one.
-3. With automatic connections, add 2 every 2 seconds while the total speed grows by at least 10 %.
+3. The other connections start only after the server has accepted the first one.
+4. With automatic connections, add 2 every 2 seconds while the total speed grows by at least 10 %.
    Stop at 16, or at the first sign that the server refuses. The number that worked is kept per
    server in `hosts` and used next time.
-4. A connection slower than a fifth of the average for 10 seconds is closed and opened again.
+5. When a server refuses a connection while others are running, that connection ends and the others
+   take over its part. Servers refuse in many ways: `429`, `403`, a dropped connection, or a page
+   instead of the file. The last connection never gives up its place, it waits and tries again.
+6. A connection slower than a fifth of the average for 10 seconds is closed and opened again.
 
 A split moves the end of a part while its connection is still running. Each part has a lock. A
 connection claims the next bytes under that lock before it writes them, and a split under the same
 lock can only take bytes that nobody has claimed. When the connection reaches the new end, it stops.
 
-The numbers 4, 16, 10 % and 2 seconds are first guesses. The [benchmarks](#tests) decide.
+The numbers 4, 16, 10 % and 2 seconds are first guesses. Benchmarks against other download managers
+have to decide.
 
 ### Writing to disk
 
@@ -120,8 +130,7 @@ randomness, and continues where it stopped. The count returns to zero as soon as
 `tries` attempts without a single byte (5 unless changed in the settings), the download fails, and
 everything received is kept.
 
-A connection that sends nothing for 30 seconds counts as dropped. If the computer has no network at
-all, downloads wait and do not fail.
+A connection that sends nothing for 30 seconds counts as dropped.
 
 Every failure has a sentence saying what happened and one saying what to do, as `Failure` in
 [types.ts](../frontend/src/backend/types.ts) asks.
@@ -149,9 +158,8 @@ at once, without a new connection.
 - **Name and folder.** While a download is running, only the final name and place change, and the
   `.cosmic` file moves at the end. When it is finished, the file on disk is renamed or moved. Moving
   to another drive is a copy followed by a delete, and the delete waits until the copy is complete.
-- **Link.** For links that have expired. The engine asks the new link first. It keeps the received
-  parts only when the size and the strong `ETag` are the same. Otherwise it says that this is a
-  different file and starts again.
+- **Link.** For links that have expired. The download continues at once, and `If-Range` proves that
+  it is the same file. If it is another file, or the server cannot prove it, it starts again.
 - **Connections.** Fewer: connections stop when they reach the end of their part. More: running parts
   are split.
 - **Speed limit.** The connections of the download move to the other bucket.
@@ -181,8 +189,9 @@ Links can contain secret tokens. They are stored for resuming, but never written
 
 ## Between the interface and the engine
 
-[types.ts](../frontend/src/backend/types.ts) is the contract. The Go service offers the same calls,
-and Wails generates the TypeScript for them.
+[types.ts](../frontend/src/backend/types.ts) is the contract. The Go service in
+[service.go](../internal/app/service.go) offers the calls, and
+[engine.ts](../frontend/src/backend/engine.ts) makes them.
 
 | Interface | Go service | Note |
 | --- | --- | --- |
@@ -195,13 +204,14 @@ and Wails generates the TypeScript for them.
 | `remove` | `Remove(ids, deleteFiles)` | Waits until the file is closed |
 | `open`, `showInFolder` | `Open(id)`, `ShowInFolder(id)` | Take an id, never a path |
 | `updateSettings` | `UpdateSettings(changes)` | Applies to running downloads |
-| `getStats` | `Stats(days) Stats` | Summed up in SQL when the page asks |
-| `clearStats` | `ClearStats() error` | |
+| `getStats` | `History(days) History` | The rows of `files` and `hours`. [stats.ts](../frontend/src/backend/stats.ts) sums them up |
+| `clearStats` | `ClearHistory() error` | |
 
 The engine reports changes as they happen. `app` collects them and sends at most 4 events a second,
 each with only the downloads that changed and a running number. A small adapter in the interface
-merges them into the state it already has. If a number is missing, it asks for the whole state. While
-the window is hidden, nothing is sent.
+([changes.ts](../frontend/src/backend/changes.ts)) merges them into the state it already has. If a
+number is missing, it asks for the whole state. While the window is hidden, nothing is sent, and when
+it opens it asks once.
 
 Selecting, sorting and filtering happen in the interface alone. The engine only gets the ids.
 
@@ -209,8 +219,7 @@ Selecting, sorting and filtering happen in the interface alone. The engine only 
 ([sites.ts](../frontend/src/sites.ts)), so showing a list never asks the internet for anything. Other
 sites get a tile with their first letter.
 
-To switch over, `frontend/src/backend/index.ts` exports the adapter instead of the simulator. No
-component changes.
+`frontend/src/backend/index.ts` takes the engine in the desktop app and the simulator in a browser.
 
 ## Safety
 
@@ -224,17 +233,18 @@ component changes.
 
 ## Tests
 
-- **A bad server on purpose.** A local test server that ignores ranges, reports a wrong size, drops
-  connections, stalls, changes the file halfway, or answers `429`. Every download must end with the
-  right SHA-256, or with a clear failure.
-- **Kill test.** Start a download in a separate process, kill it at a random moment, start again,
-  compare the hash. Many rounds.
-- **Race detector** on all engine tests, because splitting is where the risk is.
-- **Benchmarks** against aria2 and IDM with the same files, from a server with a limit per
-  connection, a far server, and a fast local one.
+`go test ./internal/...` runs everything. It covers:
 
-Goals, not results: on every benchmark at least as fast as the best of the others; a full 1 Gbit/s
-line with less than one processor core; engine memory below 100 MB with 5 downloads of 16 connections.
+- **A bad server on purpose.** It ignores ranges, drops connections, stalls, refuses extra
+  connections in four ways, changes the file halfway, or gives every connection another `ETag`. Every
+  download must end with the right SHA-256, or with a clear failure.
+- **Kill test.** A separate process downloads and is killed at random moments, again and again. The
+  finished file must be right.
+- **Race detector** (`-race`, needs gcc), because splitting is where the risk is.
+
+`go test -run xxx -bench . ./internal/fetch` downloads 512 MB from the same computer. On the development
+computer that reached 1,440 MB/s with one connection and 2,230 MB/s with four, so the internet is the
+limit and not Cosmic. In the window, 40 MB/s over 8 connections used about 5 % of one processor core.
 
 ## Later sources
 
@@ -243,11 +253,10 @@ range of a file. Video sites and torrents do not work that way: yt-dlp and a tor
 their own pieces. They plug in one level higher, beside `fetch`, and report the same progress to
 `engine`. The interface for that is written when the second kind of source arrives, not before.
 
-## Order of work
+## Not done yet
 
-1. `disk`, `store`, and `fetch` with one connection. Kill test passes.
-2. Parts and splitting. Bad server tests and first benchmarks.
-3. Queue, retries, both kinds of speed limit, failures, editing, statistics.
-4. `app` and the adapter. The simulator stays for interface work.
-5. Windows: notifications, start with Windows, "from the internet" mark, installer.
-6. After v1: browser extension, then video sites, then torrents.
+1. Benchmarks against aria2 and IDM, on a server with a limit per connection and on a far one. The
+   goal is to be at least as fast as the best of them everywhere.
+2. Waiting without failing while the computer has no network at all.
+3. An installer.
+4. Video sites, then a browser extension, then torrents.

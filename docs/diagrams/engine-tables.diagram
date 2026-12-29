@@ -1,20 +1,24 @@
 type erd
-title Cosmic database, planned
+title Cosmic database
 accent #1b4ed8
 table downloads @0 accent
   id PK integer
   url text
   name text
   folder text
+  path text "file on the disk"
   status text
   size integer "null if unknown"
+  received integer
+  resumable integer
   etag text
   last_modified text
   connections integer "0 is automatic"
   speed_limit integer "null is global"
-  seconds integer
-  peak_speed integer
+  seconds real
+  peak_speed real
   failure text
+  advice text
   added_at integer
   finished_at integer
 table parts @1
@@ -24,8 +28,7 @@ table parts @1
   received integer "safe on disk"
 table hosts @2
   host PK text
-  max_connections integer "learned"
-  ranges integer
+  connections integer "worked best"
 table settings @2
   key PK text
   value text "JSON"
@@ -35,12 +38,12 @@ table files @1
   url text
   kind text
   size integer
-  seconds integer
-  peak_speed integer
+  seconds real
+  peak_speed real
   finished_at integer
 table hours @2
   at PK integer "start of the hour"
   bytes integer
-  seconds integer
-  peak_speed integer
+  seconds real
+  peak_speed real
 downloads 1--* parts "split into"

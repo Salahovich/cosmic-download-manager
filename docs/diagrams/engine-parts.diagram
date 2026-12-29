@@ -1,4 +1,4 @@
-title Cosmic engine, planned
+title Cosmic engine
 accent #1b4ed8
 gap 62 40
 node ui @0,0 app-window "Interface" "React, built"
