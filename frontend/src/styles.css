@@ -1870,6 +1870,7 @@ kbd {
 
   .composer-actions .quality-select {
     flex: none;
+    field-sizing: content;
   }
 
   .composer-actions:has(.speed-input, .quality-select) .folder-name {
