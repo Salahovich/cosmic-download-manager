@@ -39,6 +39,7 @@ import { RemoveDialog } from './RemoveDialog'
 import { Select } from './Select'
 import { Titlebar } from './Titlebar'
 import { TorrentsSection } from './TorrentsSection'
+import { noteOf, titleOf, useUpdates } from './updates'
 
 /** Five years, for everything that was ever counted. */
 const ALL_DAYS = 5 * 365
@@ -614,7 +615,9 @@ const SHORTCUTS: [keys: string, does: string][] = [
   ['Esc', 'Clear the selection'],
 ]
 
-function AboutSection() {
+function AboutSection({ settings, save, run }: SectionProps) {
+  const update = useUpdates()
+  const [licences, setLicences] = useState<string>()
   return (
     <>
       <div className="about">
@@ -626,6 +629,38 @@ function AboutSection() {
           </p>
         </div>
       </div>
+      {update?.possible && (
+        <>
+          <Setting title={titleOf(update)} note={noteOf(update, settings.autoUpdate)}>
+            {update.ready ? (
+              <button
+                className="button button-primary"
+                onClick={() => void run(() => backend.installUpdate())}
+              >
+                Restart now
+              </button>
+            ) : (
+              <button
+                className="button"
+                disabled={update.looking}
+                onClick={() => void run(() => backend.lookForUpdate())}
+              >
+                Check now
+              </button>
+            )}
+          </Setting>
+          <Setting
+            title="Update by itself"
+            note="Looks twice a day, and installs a new version when you quit Cosmic."
+          >
+            <Switch
+              label="Update by itself"
+              checked={settings.autoUpdate}
+              onChange={(autoUpdate) => save({ autoUpdate })}
+            />
+          </Setting>
+        </>
+      )}
       <div className="settings-group">
         <h3>Keyboard</h3>
         <dl className="shortcuts">
@@ -641,6 +676,24 @@ function AboutSection() {
           ))}
         </dl>
       </div>
+      <Setting title="Licences" note="Cosmic contains free software by many people.">
+        <button
+          className="button"
+          onClick={() => void run(async () => setLicences(await (await fetch('/licenses.txt')).text()))}
+        >
+          Show
+        </button>
+      </Setting>
+      {licences && (
+        <Dialog title="Licences" className="licences" onClose={() => setLicences(undefined)}>
+          {() => (
+            // The keyboard can scroll it.
+            <pre tabIndex={0} data-focus>
+              {licences}
+            </pre>
+          )}
+        </Dialog>
+      )}
     </>
   )
 }

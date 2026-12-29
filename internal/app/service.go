@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -17,6 +18,7 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/icons"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
 	"github.com/Salahovich/cosmic-download-manager/internal/power"
+	"github.com/Salahovich/cosmic-download-manager/internal/update"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
@@ -44,13 +46,24 @@ type Service struct {
 	smalls map[string]*small
 	// opened counts the small windows there have been.
 	opened int
+
+	updater *update.Updater
+	// updates ends when Cosmic does.
+	updates context.Context
+	stop    context.CancelFunc
+	// announced is the version that the person was told about.
+	announced atomic.Value
 }
 
 // New keeps its data in the folder. What can be fetched again goes into cache:
-// the programs for video sites, and the icons of websites.
-func New(folder, cache string, notifier *notifications.NotificationService, bridge *browser.Bridge) *Service {
+// the programs for video sites, the icons of websites, and newer versions of Cosmic.
+func New(folder, cache, version string, notifier *notifications.NotificationService, bridge *browser.Bridge) *Service {
 	s := &Service{folder: folder, cache: cache, notifier: notifier, bridge: bridge, smalls: map[string]*small{}}
-	s.icons = icons.New(filepath.Join(cache, "icons"), func(request *http.Request) (*url.URL, error) { return s.engine.Proxy(request) })
+	proxy := func(request *http.Request) (*url.URL, error) { return s.engine.Proxy(request) }
+	s.icons = icons.New(filepath.Join(cache, "icons"), proxy)
+	s.updates, s.stop = context.WithCancel(context.Background())
+	program, _ := os.Executable()
+	s.updater = update.New(filepath.Join(cache, "update"), version, update.BuiltIn(), update.Installed(program), proxy, s.updated)
 	return s
 }
 
@@ -63,11 +76,16 @@ func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) er
 	s.engine, err = engine.Open(filepath.Join(s.folder, "cosmic.db"), downloads, filepath.Join(s.cache, "tools"), engine.Events{
 		Changed: s.changed, Ended: s.ended, Busy: power.KeepAwake, Done: s.done,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	go s.updater.Run(s.updates, func() bool { return s.engine.Settings().AutoUpdate })
+	return nil
 }
 
 // ServiceShutdown is called by Wails when the app quits.
 func (s *Service) ServiceShutdown() error {
+	s.stop()
 	if s.listener != nil {
 		_ = s.listener.Close()
 	}

@@ -1,119 +1,179 @@
+# The installer of Cosmic. `wails3 package` makes it: bin\Cosmic-<version>-setup.exe.
+#
+# It is for one person, so it never asks for an administrator, and Cosmic can
+# replace itself later. Two options are for that:
+#   /S     asks nothing
+#   /OPEN  opens Cosmic afterwards
+#
+# What is defined here can be given with -D, to try it without touching a real Cosmic.
 Unicode true
+SetCompressor /SOLID lzma
 
-####
-## Please note: Template replacements don't work in this file. They are provided with default defines like
-## mentioned underneath.
-## If the keyword is not defined, "wails_tools.nsh" will populate them.
-## If they are defined here, "wails_tools.nsh" will not touch them. This allows you to use this project.nsi manually
-## from outside of Wails for debugging and development of the installer.
-## 
-## For development first make a wails nsis build to populate the "wails_tools.nsh":
-## > wails build --target windows/amd64 --nsis
-## Then you can call makensis on this file with specifying the path to your binary:
-## For a AMD64 only installer:
-## > makensis -DARG_WAILS_AMD64_BINARY=..\..\bin\app.exe
-## For a ARM64 only installer:
-## > makensis -DARG_WAILS_ARM64_BINARY=..\..\bin\app.exe
-## For a installer with both architectures:
-## > makensis -DARG_WAILS_AMD64_BINARY=..\..\bin\app-amd64.exe -DARG_WAILS_ARM64_BINARY=..\..\bin\app-arm64.exe
-####
-## The following information is taken from the wails_tools.nsh file, but they can be overwritten here.
-####
-## !define INFO_PROJECTNAME    "my-project" # Default "cosmic"
-## !define INFO_COMPANYNAME    "My Company" # Default "My Company"
-## !define INFO_PRODUCTNAME    "My Product Name" # Default "My Product"
-## !define INFO_PRODUCTVERSION "1.0.0"     # Default "0.1.0"
-## !define INFO_COPYRIGHT      "(c) Now, My Company" # Default "© 2026, My Company"
-###
-## !define PRODUCT_EXECUTABLE  "Application.exe"      # Default "${INFO_PROJECTNAME}.exe"
-## !define UNINST_KEY_NAME     "UninstKeyInRegistry"  # Default "${INFO_COMPANYNAME}${INFO_PRODUCTNAME}"
-####
-## !define REQUEST_EXECUTION_LEVEL "admin"            # Default "admin"  see also https://nsis.sourceforge.io/Docs/Chapter4.html
-## !define WAILS_INSTALL_SCOPE     "user"             # Default "machine" - set to "user" for per-user install ($LOCALAPPDATA) without UAC prompt
-####
-## Include the wails tools
-####
+!define WAILS_INSTALL_SCOPE "user"
 !include "wails_tools.nsh"
+!include "MUI2.nsh"
+!include "nsDialogs.nsh"
 
-# The version information for this two must consist of 4 parts
+!ifndef DATA_NAME
+    !define DATA_NAME "Cosmic" # The folder with the list and the settings.
+!endif
+!ifndef OUTPUT
+    !define OUTPUT "..\..\..\bin\Cosmic-${INFO_PRODUCTVERSION}-setup.exe"
+!endif
+
+Name "${INFO_PRODUCTNAME}"
+OutFile "${OUTPUT}"
+InstallDir "$LOCALAPPDATA\Programs\${INFO_PRODUCTNAME}"
+InstallDirRegKey HKCU "${UNINST_KEY}" "InstallLocation"
+SetFont "Segoe UI" 9
+BrandingText "${INFO_PRODUCTNAME} ${INFO_PRODUCTVERSION}"
+ManifestDPIAware true
+ManifestSupportedOS Win10
+
 VIProductVersion "${INFO_PRODUCTVERSION}.0"
 VIFileVersion    "${INFO_PRODUCTVERSION}.0"
-
 VIAddVersionKey "CompanyName"     "${INFO_COMPANYNAME}"
-VIAddVersionKey "FileDescription" "${INFO_PRODUCTNAME} Installer"
+VIAddVersionKey "FileDescription" "${INFO_PRODUCTNAME} Setup"
 VIAddVersionKey "ProductVersion"  "${INFO_PRODUCTVERSION}"
 VIAddVersionKey "FileVersion"     "${INFO_PRODUCTVERSION}"
 VIAddVersionKey "LegalCopyright"  "${INFO_COPYRIGHT}"
 VIAddVersionKey "ProductName"     "${INFO_PRODUCTNAME}"
 
-# Enable HiDPI support. https://nsis.sourceforge.io/Reference/ManifestDPIAware
-ManifestDPIAware true
-
-!include "MUI.nsh"
-
 !define MUI_ICON "..\icon.ico"
 !define MUI_UNICON "..\icon.ico"
-# !define MUI_WELCOMEFINISHPAGE_BITMAP "resources\leftimage.bmp" #Include this to add a bitmap on the left side of the Welcome Page. Must be a size of 164x314
-!define MUI_FINISHPAGE_NOAUTOCLOSE # Wait on the INSTFILES page so the user can take a look into the details of the installation steps
-!define MUI_ABORTWARNING # This will warn the user if they exit from the installer.
+!define MUI_ABORTWARNING
+!define MUI_WELCOMEFINISHPAGE_BITMAP "side.bmp"
 
-!insertmacro MUI_PAGE_WELCOME # Welcome to the installer page.
-# !insertmacro MUI_PAGE_LICENSE "resources\eula.txt" # Adds a EULA page to the installer
-!insertmacro MUI_PAGE_DIRECTORY # In which folder install page.
-!insertmacro MUI_PAGE_INSTFILES # Installing page.
-!insertmacro MUI_PAGE_FINISH # Finished installation page.
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_TITLE "${INFO_PRODUCTNAME} is ready"
+!define MUI_FINISHPAGE_TEXT "You find it in the Start menu."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_EXECUTABLE}"
+!define MUI_FINISHPAGE_RUN_TEXT "Open ${INFO_PRODUCTNAME}"
+# The page has room for a second question, which is meant for a text file.
+!define MUI_FINISHPAGE_SHOWREADME ""
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Put an icon on the desktop"
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION desktopIcon
+!insertmacro MUI_PAGE_FINISH
 
-!insertmacro MUI_UNPAGE_INSTFILES # Uninstalling page
+UninstPage custom un.askData un.answerData
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
 
-!insertmacro MUI_LANGUAGE "English" # Set the Language of the installer
+Var askData
+Var deleteData
 
-## The following two statements can be used to sign the installer and the uninstaller. The path to the binaries are provided in %1
-#!uninstfinalize 'signtool --file "%1"'
-#!finalize 'signtool --file "%1"'
-
-Name "${INFO_PRODUCTNAME}"
-OutFile "..\..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe" # Name of the installer's file.
-!if "${WAILS_INSTALL_SCOPE}" == "user"
-    InstallDir "$LOCALAPPDATA\Programs\${INFO_PRODUCTNAME}"
-!else
-    InstallDir "$PROGRAMFILES64\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}"
-!endif
-ShowInstDetails show # This will always show the installation details.
+# Ends the Cosmic that is open, and waits until its file is free.
+!macro quit PREFIX
+Function ${PREFIX}quit
+    IfFileExists "$INSTDIR\${PRODUCT_EXECUTABLE}" 0 free
+    again:
+    DetailPrint "Closing ${INFO_PRODUCTNAME}"
+    ExecWait '"$INSTDIR\${PRODUCT_EXECUTABLE}" --quit'
+    StrCpy $1 0
+    try:
+        ClearErrors
+        FileOpen $0 "$INSTDIR\${PRODUCT_EXECUTABLE}" a
+        IfErrors 0 opened
+        IntOp $1 $1 + 1
+        Sleep 250
+        IntCmp $1 120 0 try
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "${INFO_PRODUCTNAME} is still open. Quit it in its menu next to the clock, then try again." /SD IDCANCEL IDRETRY again
+    SetErrorLevel 2
+    Abort "${INFO_PRODUCTNAME} is still open."
+    opened:
+    FileClose $0
+    free:
+FunctionEnd
+!macroend
+!insertmacro quit ""
+!insertmacro quit "un."
 
 Function .onInit
-   !insertmacro wails.checkArchitecture
+    !insertmacro wails.checkArchitecture
+    SetShellVarContext current
+FunctionEnd
+
+Function desktopIcon
+    CreateShortcut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
 FunctionEnd
 
 Section
-    !insertmacro wails.setShellContext
-
     !insertmacro wails.webview2runtime
 
+    Call quit
+    # The old one stays until the new one is complete.
     SetOutPath $INSTDIR
-    
-    !insertmacro wails.files
+    ClearErrors
+    File "/oname=${PRODUCT_EXECUTABLE}.new" "${ARG_WAILS_AMD64_BINARY}"
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    Rename "$INSTDIR\${PRODUCT_EXECUTABLE}.new" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    IfErrors 0 written
+        Delete "$INSTDIR\${PRODUCT_EXECUTABLE}.new"
+        SetErrorLevel 2
+        Abort "The files could not be written."
+    written:
 
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
-    CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
-
-    !insertmacro wails.associateFiles
-    !insertmacro wails.associateCustomProtocols
-    
     !insertmacro wails.writeUninstaller
+    WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
+    WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
+    WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
 SectionEnd
 
-Section "uninstall" 
-    !insertmacro wails.setShellContext
+# Also after a failure, so that the person is not left without Cosmic.
+!macro openAgain
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/OPEN" $1
+    ${IfNot} ${Errors}
+        Exec '"$INSTDIR\${PRODUCT_EXECUTABLE}"'
+    ${EndIf}
+!macroend
 
-    RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
+Function .onInstSuccess
+    !insertmacro openAgain
+FunctionEnd
 
-    RMDir /r $INSTDIR
+Function .onInstFailed
+    !insertmacro openAgain
+FunctionEnd
 
+Section "uninstall"
+    SetShellVarContext current
+    Call un.quit
+    # Takes Cosmic out of the browsers, the start of Windows and the programs for torrents.
+    ExecWait '"$INSTDIR\${PRODUCT_EXECUTABLE}" --uninstall'
+
+    # Only what the installer has put there: the person may keep other files in this folder.
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
-
-    !insertmacro wails.unassociateFiles
-    !insertmacro wails.unassociateCustomProtocols
-
+    # What Windows needs for notifications.
+    DeleteRegKey HKCU "Software\Classes\AppUserModelId\${INFO_PRODUCTNAME}"
+    DeleteRegKey HKCU "Software\${INFO_PRODUCTNAME}\NotificationCategories"
+    DeleteRegKey /ifempty HKCU "Software\${INFO_PRODUCTNAME}"
     !insertmacro wails.deleteUninstaller
+    SetOutPath $TEMP
+    RMDir "$INSTDIR"
+
+    ${If} $deleteData == ${BST_CHECKED}
+        RMDir /r "$APPDATA\${DATA_NAME}"
+        RMDir /r "$LOCALAPPDATA\${DATA_NAME}"
+        RMDir /r "$APPDATA\${PRODUCT_EXECUTABLE}" # What the window has kept.
+    ${EndIf}
 SectionEnd
+
+# Nobody sees this page with /S, and then the list stays.
+Function un.askData
+    !insertmacro MUI_HEADER_TEXT "Uninstall ${INFO_PRODUCTNAME}" "The files that you have downloaded stay where they are."
+    nsDialogs::Create 1018
+    Pop $0
+    ${NSD_CreateCheckbox} 0 0 100% 12u "Also delete my list, my settings and my history"
+    Pop $askData
+    nsDialogs::Show
+FunctionEnd
+
+Function un.answerData
+    ${NSD_GetState} $askData $deleteData
+FunctionEnd

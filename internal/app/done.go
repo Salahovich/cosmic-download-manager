@@ -6,7 +6,6 @@ import (
 
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
 	"github.com/Salahovich/cosmic-download-manager/internal/power"
-	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
@@ -39,7 +38,7 @@ func (s *Service) done(action string) {
 	var err error
 	switch action {
 	case model.QuitWhenDone:
-		application.Get().Quit()
+		Quit(s)
 	case model.SleepWhenDone:
 		err = power.Sleep()
 	case model.ShutDownWhenDone:

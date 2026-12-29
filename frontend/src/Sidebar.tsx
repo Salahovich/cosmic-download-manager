@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ChartLine, CircleAlert, CircleCheck, List, Settings } from 'lucide-react'
+import { ArrowDownToLine, ChartLine, CircleAlert, CircleCheck, List, Settings, Sparkles } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'
 import type { Download } from './backend/types'
 import { KindIcon } from './KindIcon'
@@ -10,9 +10,12 @@ interface Props {
   downloads: Download[]
   page: Page
   onPage: (page: Page) => void
+  /** A newer Cosmic that is ready to be installed. */
+  update?: string
+  onUpdate: () => void
 }
 
-export function Sidebar({ downloads, page, onPage }: Props) {
+export function Sidebar({ downloads, page, onPage, update, onUpdate }: Props) {
   const sidebar = useRef<HTMLElement>(null)
   useSlidingMark(sidebar, page)
   const count = (of: View): number =>
@@ -52,6 +55,13 @@ export function Sidebar({ downloads, page, onPage }: Props) {
           <div data-marks>{KINDS.map((kind) => view(kind, <KindIcon kind={kind} />))}</div>
         </nav>
         <nav className="sidebar-end" aria-label="Application" data-marks>
+          {update && (
+            <button className="view view-update" data-name="Update ready" onClick={onUpdate}>
+              <Sparkles size={16} aria-hidden />
+              <span className="view-name">Update ready</span>
+              <span className="view-count">{update}</span>
+            </button>
+          )}
           {entry('stats', 'Statistics', <ChartLine size={16} aria-hidden />)}
           {entry('settings', 'Settings', <Settings size={16} aria-hidden />)}
         </nav>

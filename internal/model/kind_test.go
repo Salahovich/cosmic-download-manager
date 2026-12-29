@@ -11,8 +11,10 @@ func TestKindsMatchTheInterface(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The formatter may put a long list on its own line.
+	text := strings.Join(strings.Fields(string(source)), " ")
 	for kind, list := range extensions {
-		if !strings.Contains(string(source), string(kind)+": '"+list+"'") {
+		if !strings.Contains(text, string(kind)+": '"+list+"'") {
 			t.Errorf("links.ts has another list for %s", kind)
 		}
 	}

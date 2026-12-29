@@ -76,6 +76,8 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | --- | --- |
 | `wails3 dev` | Runs the app and reloads on changes |
 | `wails3 build` | Builds `bin/cosmic-download-manager.exe` |
+| `wails3 package` | Also makes the installer, `bin/Cosmic-<version>-setup.exe`. It needs [NSIS](https://nsis.sourceforge.io) 3: put `makensis` in the PATH, or add `MAKENSIS=<its path>` |
+| `go run ./cmd/licenses` | Writes the licences that **Settings › About** shows, after a change of dependencies |
 | `npm run dev` in `frontend` | Runs only the interface, in a browser, with sample downloads |
 | `go run ./cmd/testfiles` | Serves files from this computer to try Cosmic with, see below |
 | `go test ./internal/...` | Tests the engine |
@@ -95,6 +97,17 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | `frontend/src/backend` | Connection to the engine, and the simulator |
 | `docs` | Architecture and its diagrams |
 | `build` | Icons, app details and build steps |
+
+### A new version
+
+1. `go run ./cmd/release version 0.2.0` writes the version everywhere.
+2. `wails3 package` makes the installer.
+3. `go run ./cmd/release feed -key <key file> -url <folder on the web> "What is new."` writes `bin/latest.json`.
+4. Upload the installer, and then `latest.json`. Every installed Cosmic finds them within half a day.
+
+Once, before the first of them: `go run ./cmd/release key <file outside of the project>` makes the key, and the address of
+`latest.json` goes into `internal/update/feed.json`. Until then, Cosmic does not look for updates. Keep a copy of the key in a
+safe place: nobody gets updates without it, and whoever has it can replace Cosmic everywhere.
 
 ### Test files
 

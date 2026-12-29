@@ -4,6 +4,7 @@ package main
 
 import (
 	"embed"
+	"encoding/json"
 	"log"
 	"os"
 	"path/filepath"
@@ -21,6 +22,11 @@ const id = "com.salahovich.cosmic"
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+// The version is only written there, and cmd/release brings the rest up to date.
+//
+//go:embed frontend/package.json
+var details []byte
 
 //go:embed assets/tray.png
 var trayIcon []byte
@@ -43,8 +49,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	var project struct{ Version string }
+	if err := json.Unmarshal(details, &project); err != nil {
+		log.Fatal(err)
+	}
 	notifier := notifications.New()
-	service := app.New(filepath.Join(settings, "Cosmic"), folder, notifier, bridge)
+	service := app.New(filepath.Join(settings, "Cosmic"), folder, project.Version, notifier, bridge)
 
 	var window *application.WebviewWindow
 	show := func() {
@@ -67,6 +77,10 @@ func main() {
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: id,
 			OnSecondInstanceLaunch: func(second application.SecondInstanceData) {
+				if slices.Contains(second.Args, app.QuitFlag) {
+					application.Get().Quit()
+					return
+				}
 				if !slices.Contains(second.Args, app.HiddenFlag) {
 					show()
 				}
@@ -74,6 +88,15 @@ func main() {
 			},
 		},
 	})
+
+	// The one that was running has got the message already, and this one was only started for that.
+	if slices.Contains(os.Args[1:], app.QuitFlag) {
+		return
+	}
+	if slices.Contains(os.Args[1:], app.UninstallFlag) {
+		app.Uninstall(bridge)
+		return
+	}
 
 	hidden := slices.Contains(os.Args[1:], app.HiddenFlag)
 	if hidden {
@@ -106,7 +129,7 @@ func main() {
 	menu := cosmic.NewMenu()
 	menu.Add("Open Cosmic").OnClick(func(*application.Context) { show() })
 	menu.AddSeparator()
-	menu.Add("Quit").OnClick(func(*application.Context) { cosmic.Quit() })
+	menu.Add("Quit").OnClick(func(*application.Context) { app.Quit(service) })
 
 	tray := cosmic.SystemTray.New()
 	tray.SetIcon(trayIcon)

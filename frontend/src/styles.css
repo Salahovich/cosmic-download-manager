@@ -2957,6 +2957,35 @@ dialog[data-closing] {
   font-size: 13px;
 }
 
+.update-notes {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.licences {
+  width: min(760px, calc(100vw - 48px));
+}
+
+.licences pre {
+  max-height: min(560px, calc(100vh - 160px));
+  padding: 12px 14px;
+  border-radius: 12px;
+  outline: 0;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow: auto;
+  user-select: text;
+}
+
+.view-update {
+  color: var(--accent-text);
+}
+
 /* New downloads */
 
 .add {

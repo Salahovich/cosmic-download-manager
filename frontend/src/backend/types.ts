@@ -252,6 +252,27 @@ export interface Settings {
   share: 'even' | 'always' | 'never'
   /** True once the person has read how torrents work. */
   knowsTorrents: boolean
+  /** Looks for a newer Cosmic from time to time, and installs it when the person quits. */
+  autoUpdate: boolean
+}
+
+/** What is known about a newer version of Cosmic. */
+export interface UpdateStatus {
+  current: string
+  /** False for a copy that was not installed. */
+  possible: boolean
+  looking: boolean
+  /** When it last got an answer. */
+  checked?: number
+  /** The newer version. Left out when there is none. */
+  version?: string
+  /** What is new, one sentence each. */
+  notes: string[]
+  size: number
+  received: number
+  /** Its installer is on the disk. */
+  ready: boolean
+  problem?: string
 }
 
 /** Whether Windows opens torrents with Cosmic. */
@@ -472,4 +493,11 @@ export interface Backend {
   setTorrentApp(on: boolean): Promise<TorrentApp>
   /** Opens the settings of Windows, where the person chooses the program for torrents. */
   chooseTorrentApp(): Promise<void>
+  updates(): Promise<UpdateStatus>
+  /** Calls back when something changes about updates. Returns a function that stops it. */
+  onUpdates(listener: (status: UpdateStatus) => void): () => void
+  /** Looks now, and downloads what it finds. The status says how that goes. */
+  lookForUpdate(): Promise<void>
+  /** Closes Cosmic and opens the new one. */
+  installUpdate(): Promise<void>
 }

@@ -20,6 +20,7 @@ import type {
   Stats,
   Swarm,
   TorrentApp,
+  UpdateStatus,
 } from './types'
 
 const SERVICE = 'github.com/Salahovich/cosmic-download-manager/internal/app.Service'
@@ -246,6 +247,22 @@ export class GoEngine implements Backend {
 
   chooseTorrentApp(): Promise<void> {
     return call('ChooseTorrentApp')
+  }
+
+  updates(): Promise<UpdateStatus> {
+    return call('Updates')
+  }
+
+  onUpdates(listener: (status: UpdateStatus) => void): () => void {
+    return Events.On('update', ({ data }: { data: UpdateStatus }) => listener(data))
+  }
+
+  lookForUpdate(): Promise<void> {
+    return call('LookForUpdate')
+  }
+
+  installUpdate(): Promise<void> {
+    return call('InstallUpdate')
   }
 
   /** The new state is there when the action resolves. */

@@ -18,6 +18,7 @@ import { useStaged } from './useStaged'
 import { SidebarControl } from './Titlebar'
 import { complain, Toast } from './Toast'
 import { readTorrents } from './torrentFile'
+import { UpdateDialog, useUpdates } from './updates'
 import type { Page } from './views'
 
 /** Runs an action and shows its error, if any. Resolves to whether it worked. */
@@ -53,6 +54,8 @@ export function App() {
   /** Links that came while the dialog was closing. They open it again. */
   const late = useRef<(string | BrowserLink)[]>([])
   const [dropping, setDropping] = useState(false)
+  const update = useUpdates()
+  const [updating, setUpdating] = useState(false)
   const links = useStaged(
     (url) => state?.downloads.some((download) => isSameLink(download.url, url)) ?? false,
   )
@@ -252,7 +255,13 @@ export function App() {
   return (
     <SidebarControl value={sidebar}>
       <div className="app" data-density={settings.density} data-narrow={narrow || undefined}>
-        <Sidebar downloads={downloads} page={page} onPage={setPage} />
+        <Sidebar
+          downloads={downloads}
+          page={page}
+          onPage={setPage}
+          update={update?.ready ? update.version : undefined}
+          onUpdate={() => setUpdating(true)}
+        />
         <main className="main">
           {page === 'stats' ? (
             <StatsPage downloads={downloads} />
@@ -301,6 +310,7 @@ export function App() {
           )}
         </main>
         <Toast />
+        {updating && update && <UpdateDialog status={update} run={run} onClose={() => setUpdating(false)} />}
         {state.whenDone.at !== undefined && <LastMinute whenDone={state.whenDone} run={run} />}
         {adding && (
           <AddDialog

@@ -301,6 +301,8 @@ type Settings struct {
 	Share string `json:"share"`
 	// KnowsTorrents is true once the person has read how torrents work.
 	KnowsTorrents bool `json:"knowsTorrents"`
+	// AutoUpdate looks for a newer Cosmic from time to time.
+	AutoUpdate bool `json:"autoUpdate"`
 }
 
 func DefaultSettings(folder string) Settings {
@@ -321,6 +323,7 @@ func DefaultSettings(folder string) Settings {
 		KeepAwake:          true,
 		Proxy:              "system",
 		Share:              ShareEven,
+		AutoUpdate:         true,
 	}
 }
 

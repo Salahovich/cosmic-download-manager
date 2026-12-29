@@ -29,6 +29,7 @@ import type {
   Torrent,
   TorrentApp,
   TorrentFile,
+  UpdateStatus,
 } from './types'
 
 // Stands in for the Go engine when the interface runs in a browser.
@@ -71,6 +72,7 @@ const DEFAULTS: Settings = {
   uploadLimit: 0,
   share: 'even',
   knowsTorrents: false,
+  autoUpdate: true,
 }
 
 const EXTENSION = 'C:\\Users\\You\\AppData\\Local\\Cosmic\\browser\\'
@@ -728,6 +730,52 @@ export class Simulator implements Backend {
   async chooseTorrentApp(): Promise<void> {
     this.torrentStatus = { on: true, files: true, links: true }
     window.dispatchEvent(new Event('focus'))
+  }
+
+  private update: UpdateStatus = {
+    current: __APP_VERSION__,
+    possible: true,
+    looking: false,
+    notes: [],
+    size: 0,
+    received: 0,
+    ready: false,
+  }
+  private updateListeners = new Set<(status: UpdateStatus) => void>()
+
+  async updates(): Promise<UpdateStatus> {
+    return this.update
+  }
+
+  onUpdates(listener: (status: UpdateStatus) => void): () => void {
+    this.updateListeners.add(listener)
+    return () => this.updateListeners.delete(listener)
+  }
+
+  private changeUpdate(changes: Partial<UpdateStatus>): void {
+    this.update = { ...this.update, ...changes }
+    for (const listener of this.updateListeners) listener(this.update)
+  }
+
+  async lookForUpdate(): Promise<void> {
+    const wait = (): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, 400))
+    this.changeUpdate({ looking: true })
+    await wait()
+    const size = 14 * MB
+    const notes = [
+      'Downloads torrents, with only the files you choose.',
+      'Waits for the internet and goes on by itself.',
+      'Compares a file with its checksum.',
+    ]
+    for (const part of [0, 0.4, 0.8]) {
+      this.changeUpdate({ version: '9.9.0', notes, size, received: size * part, checked: Date.now() })
+      await wait()
+    }
+    this.changeUpdate({ looking: false, received: size, ready: true })
+  }
+
+  async installUpdate(): Promise<void> {
+    location.reload()
   }
 
   private busy(): boolean {

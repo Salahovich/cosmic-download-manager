@@ -517,6 +517,35 @@ makes Cosmic contact the site. Addresses without a name, such as a router at hom
 computer that reached 1,440 MB/s with one connection and 2,230 MB/s with four, so the internet is the
 limit and not Cosmic. In the window, 40 MB/s over 8 connections used about 5 % of one processor core.
 
+## Installer and updates
+
+`wails3 package` makes `bin/Cosmic-<version>-setup.exe` from `build/windows/nsis/project.nsi`. It installs for one
+person, in `%LOCALAPPDATA%\Programs\Cosmic`, so it never asks for an administrator. That is also why Cosmic can
+replace itself.
+
+**Installing over a running Cosmic.** The installer starts `cosmic … --quit`. The Cosmic that is open gets that
+message, saves its work and ends. The installer waits until the file is free, writes the new program next to the old
+one, and only then swaps them.
+
+**Uninstalling.** `--uninstall` takes Cosmic out of the browsers, out of the start of Windows and out of the programs
+for torrents. The list, the settings and the history stay unless the person ticks a box. Downloaded files always stay,
+and so does everything in the folder of the program that the installer did not put there.
+
+**Updates** (`internal/update`). An installed Cosmic reads one small file, `latest.json`, half a minute after its start
+and then twice a day. The request says which version asks, and nothing else.
+
+- The file has the version, the address, the size, the SHA-256 and what is new, and an ed25519 signature of exactly
+  that text. Cosmic only believes the key that was built into it. Someone who gets into the server or the connection
+  cannot replace the program.
+- The installer is downloaded to `%LOCALAPPDATA%\Cosmic\update`, compared with the SHA-256, and compared again just
+  before it starts.
+- It is installed when the person quits Cosmic in the menu next to the clock, or at once with **Restart now**. A
+  shutdown of Windows leaves it for later.
+- A copy that was not installed never looks for updates. It has no `uninstall.exe` next to it.
+
+The private key is a file outside of the project. Whoever has it can replace Cosmic on every computer, and without it
+nobody gets updates any more.
+
 ## Later sources
 
 FTP and SFTP can read from any offset. They fit below the splitting code, as another way to open a
@@ -526,6 +555,7 @@ range of a file.
 
 1. Benchmarks against aria2 and IDM, on a server with a limit per connection and on a far one. The
    goal is to be at least as fast as the best of them everywhere.
-2. An installer.
-3. A sign-in window for video sites, so that nobody needs Firefox or a `cookies.txt` file.
-4. The browser extension in the stores of Chrome, Edge and Firefox, and its cookies for video pages.
+2. A certificate for the installer. Without one, Windows warns about it the first time.
+3. A place for the updates. Until `internal/update/feed.json` has an address and a key, Cosmic does not look for any.
+4. A sign-in window for video sites, so that nobody needs Firefox or a `cookies.txt` file.
+5. The browser extension in the stores of Chrome, Edge and Firefox, and its cookies for video pages.
