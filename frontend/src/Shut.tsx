@@ -16,10 +16,3 @@ export function Shut({ open, children }: { open: boolean; children: () => ReactN
     </div>
   )
 }
-
-/** Opens to the left, for a field next to the button that shows it. */
-export const Swipe = ({ open, children }: { open: boolean; children: ReactNode }) => (
-  <div className="swipe" data-open={open || undefined} inert={!open}>
-    {children}
-  </div>
-)

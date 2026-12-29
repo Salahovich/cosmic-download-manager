@@ -2,13 +2,21 @@ import {
   ArrowDown,
   Group as GroupIcon,
   Link2,
+  ListPlus,
   LoaderCircle,
-  Plus,
   RotateCcw,
   SlidersHorizontal,
   X,
 } from 'lucide-react'
-import { type ClipboardEvent, type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import {
+  type ChangeEvent,
+  type ClipboardEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { Download, NewDownload, QualityId, Settings, ToolsStatus } from './backend/types'
 import { Checkbox } from './Checkbox'
 import { Dialog, type DialogControl } from './Dialog'
@@ -17,8 +25,8 @@ import { formatBytes, formatClock } from './format'
 import { findLinks } from './links'
 import { MOVE, still } from './motion'
 import { OptionFields } from './OptionFields'
-import { qualitiesOf, qualityName } from './quality'
-import { Shut, Swipe } from './Shut'
+import { qualitiesOf } from './quality'
+import { Shut } from './Shut'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
 import {
@@ -32,6 +40,7 @@ import {
   suggestGroup,
   toDownload,
 } from './staged'
+import { SwipeField } from './SwipeField'
 import { complain, forgive } from './Toast'
 import { VideoSetup } from './VideoSetup'
 
@@ -106,7 +115,6 @@ export function AddDialog(props: Props) {
   }, [ready, adding])
 
   const linkBox = useRef<HTMLInputElement>(null)
-  const nameBox = useRef<HTMLInputElement>(null)
   const grouped = together && chosen.length > 1
   const total = sizes.every((size) => size !== undefined)
     ? sizes.reduce<number>((sum, size) => sum + size!, 0)
@@ -116,16 +124,10 @@ export function AddDialog(props: Props) {
     setText(value)
     setBadText(false)
   }
-  const toggleLinking = (): void => {
+  const setLinking = (open: boolean): void => {
     write('')
-    setAdding(!adding)
-    if (adding) linkBox.current?.blur()
-    // It cannot have the focus before it is there.
-    else setTimeout(() => linkBox.current?.focus({ preventScroll: true }))
-  }
-  const toggleGroup = (): void => {
-    setTogether(!grouped)
-    if (!grouped) setTimeout(() => nameBox.current?.select())
+    if (!open) linkBox.current?.blur()
+    setAdding(open)
   }
 
   const stageText = (value: string): boolean => {
@@ -137,9 +139,7 @@ export function AddDialog(props: Props) {
     }
     if (badText) forgive()
     props.onStage(links)
-    write('')
-    linkBox.current?.blur()
-    setAdding(false)
+    setLinking(false)
     return true
   }
 
@@ -170,7 +170,7 @@ export function AddDialog(props: Props) {
     if (event.key === 'Escape' && staged.length > 0) {
       // Closes only the box, not the dialog.
       event.preventDefault()
-      toggleLinking()
+      setLinking(false)
       return
     }
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
@@ -202,23 +202,15 @@ export function AddDialog(props: Props) {
     requestAnimationFrame(follow)
   }
 
-  const linkField = (first: boolean) => (
-    <input
-      ref={linkBox}
-      type="text"
-      className="add-links"
-      aria-label={first ? 'Links to download' : 'Another link'}
-      value={text}
-      data-focus={first || undefined}
-      aria-invalid={badText || undefined}
-      autoComplete="off"
-      spellCheck={false}
-      placeholder={first ? 'Paste one or more links' : 'Paste another link'}
-      onChange={(event) => write(event.target.value)}
-      onPaste={paste}
-      onKeyDown={keyDown}
-    />
-  )
+  /** For the field of the first links, and for the one of more links. */
+  const linkField = {
+    ref: linkBox,
+    value: text,
+    'aria-invalid': badText || undefined,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => write(event.target.value),
+    onPaste: paste,
+    onKeyDown: keyDown,
+  }
 
   const fields = (link: StagedLink) => (
     <OptionFields
@@ -244,13 +236,13 @@ export function AddDialog(props: Props) {
   const titleFor = (link: StagedLink): string | undefined =>
     isWaiting(link) || link.info?.needsTools ? siteOf(link.url).name : undefined
 
-  const icon = (link: StagedLink, size: number) => (
+  const icon = (link: StagedLink, size: number, quality: QualityId) => (
     <span
       className="add-icon"
       data-flies={chosen.includes(link) || undefined}
       data-waiting={(!link.info && !link.problem) || undefined}
     >
-      <FileIcon {...fileOf(link, optionsOf(link, common).quality)} size={size} />
+      <FileIcon {...fileOf(link, quality)} size={size} />
     </span>
   )
 
@@ -267,23 +259,6 @@ export function AddDialog(props: Props) {
       title={titleOf(staged)}
       className={staged.length > 1 ? 'add add-many' : 'add'}
       control={dialog}
-      tools={
-        staged.length > 0 && (
-          <div className="add-tools">
-            <Swipe open={adding}>{linkField(false)}</Swipe>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Add another link"
-              title="Add another link"
-              aria-expanded={adding}
-              onClick={toggleLinking}
-            >
-              <Plus size={17} />
-            </button>
-          </div>
-        )
-      }
       // A long list that was sorted out by hand should not vanish with one stray click.
       dismissable={staged.length < 2}
       onClose={props.onClose}
@@ -297,7 +272,7 @@ export function AddDialog(props: Props) {
           {only && (
             <>
               <div className="add-one" data-problem={Boolean(only.problem) || undefined}>
-                {icon(only, 52)}
+                {icon(only, 52, optionsOf(only, common).quality)}
                 {titleFor(only) ? <h3>{titleFor(only)}</h3> : nameField(only)}
                 <p className="add-facts">
                   <span title={only.url}>
@@ -331,26 +306,19 @@ export function AddDialog(props: Props) {
                 <span className="add-notice" title={notice}>
                   {notice}
                 </span>
-                <Swipe open={grouped}>
-                  <input
-                    ref={nameBox}
-                    aria-label="Name of the group"
-                    value={group}
-                    spellCheck={false}
-                    onChange={(event) => setGroupName(event.target.value)}
-                  />
-                </Swipe>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label="Keep together as a group"
-                  title={chosen.length > 1 ? 'Keep together as a group' : 'A group needs two or more files'}
-                  aria-pressed={grouped}
+                <SwipeField
+                  className="add-group"
+                  label="Name of the group"
+                  action="Keep together as a group"
+                  hint={chosen.length > 1 ? 'Keep together as a group' : 'A group needs two or more files'}
+                  icon={<GroupIcon size={16} />}
+                  setting
+                  open={grouped}
                   disabled={chosen.length < 2}
-                  onClick={toggleGroup}
-                >
-                  <GroupIcon size={16} />
-                </button>
+                  onOpen={setTogether}
+                  value={group}
+                  onChange={(event) => setGroupName(event.target.value)}
+                />
               </div>
               {/* The height does not follow what is open in it, so that the dialog stays where it is. */}
               <ul
@@ -380,7 +348,8 @@ export function AddDialog(props: Props) {
                         ) : (
                           <span />
                         )}
-                        {icon(link, 30)}
+                        {/* Options of its own only show in its fields. */}
+                        {icon(link, 30, common.quality)}
                         {isOpen ? (
                           nameField(link)
                         ) : (
@@ -393,10 +362,7 @@ export function AddDialog(props: Props) {
                             {titleFor(link) ?? link.name}
                           </button>
                         )}
-                        <span className="add-note">
-                          {own && link.own.quality && !link.problem && <b>{qualityName(link.own.quality)}</b>}
-                          {noteFor(link, downloads, optionsOf(link, common).quality)}
-                        </span>
+                        <span className="add-note">{noteFor(link, downloads, common.quality)}</span>
                         {own && usable && (
                           <button
                             type="button"
@@ -415,7 +381,6 @@ export function AddDialog(props: Props) {
                             aria-label={`Options for ${link.name}`}
                             title="Options for this one"
                             aria-expanded={isOpen}
-                            data-own={own || undefined}
                             onClick={(event) => open(link, event.currentTarget.closest('li'))}
                           >
                             <SlidersHorizontal size={15} />
@@ -465,7 +430,15 @@ export function AddDialog(props: Props) {
             <>
               <label className="link-box">
                 <Link2 size={17} aria-hidden />
-                {linkField(true)}
+                <input
+                  type="text"
+                  aria-label="Links to download"
+                  data-focus
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder="Paste one or more links"
+                  {...linkField}
+                />
               </label>
               {badText && text.trim() ? (
                 <p className="field-error">{NOT_A_LINK}</p>
@@ -478,11 +451,25 @@ export function AddDialog(props: Props) {
           )}
 
           <div className="dialog-actions">
-            {total > 0 && (
-              <span className="add-total">
-                {videos.length ? 'About ' : ''}
-                {formatBytes(total)}
-              </span>
+            {staged.length > 0 && (
+              <div className="add-start">
+                <SwipeField
+                  className="add-more"
+                  label="Another link"
+                  action="Add another link"
+                  icon={<ListPlus size={17} />}
+                  open={adding}
+                  onOpen={setLinking}
+                  placeholder="Paste another link"
+                  {...linkField}
+                />
+                {total > 0 && (
+                  <span className="add-total">
+                    {videos.length ? 'About ' : ''}
+                    {formatBytes(total)}
+                  </span>
+                )}
+              </div>
             )}
             <button type="button" className="button" onClick={close}>
               Cancel

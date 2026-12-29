@@ -96,32 +96,30 @@ export const Row = memo(function Row(props: ItemProps) {
                 {amount && <HardDrive size={13} aria-hidden />}
                 {amount}
               </span>
-              <span className="row-more">
-                {average > 0 && (
-                  <>
-                    <span className="row-speed" title="Average speed">
-                      <Zap size={13} aria-hidden />
-                      {formatSpeed(average)}
-                    </span>
-                    <span className="row-took" title="How long it took">
-                      <Timer size={13} aria-hidden />
-                      {formatDuration(download.seconds)}
-                    </span>
-                  </>
-                )}
-                {showsQuality && (
-                  <span title="Quality">
-                    <MonitorPlay size={13} aria-hidden />
-                    {qualityName(quality)}
+              {average > 0 && (
+                <>
+                  <span title="Average speed">
+                    <Zap size={13} aria-hidden />
+                    {formatSpeed(average)}
                   </span>
-                )}
-                {showsLimit && (
-                  <span title="This download has its own speed limit">
-                    <Gauge size={13} aria-hidden />
-                    {speedLimit ? `Max ${formatLimit(speedLimit)}` : 'No limit'}
+                  <span title="How long it took">
+                    <Timer size={13} aria-hidden />
+                    {formatDuration(download.seconds)}
                   </span>
-                )}
-              </span>
+                </>
+              )}
+              {showsQuality && (
+                <span title="Quality">
+                  <MonitorPlay size={13} aria-hidden />
+                  {qualityName(quality)}
+                </span>
+              )}
+              {showsLimit && (
+                <span title="This download has its own speed limit">
+                  <Gauge size={13} aria-hidden />
+                  {speedLimit ? `Max ${formatLimit(speedLimit)}` : 'No limit'}
+                </span>
+              )}
             </span>
           </span>
           <span className="row-side">

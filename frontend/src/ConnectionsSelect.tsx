@@ -1,26 +1,13 @@
-const CHOICES = [1, 2, 4, 8, 16, 32]
+import { Select } from './Select'
 
-interface Props {
-  value: number
-  onChange: (value: number) => void
-  className?: string
-}
+const CHOICES = [
+  { value: 0, name: 'Automatic' },
+  ...[1, 2, 4, 8, 16, 32].map((value) => ({
+    value,
+    name: value === 1 ? '1 connection' : `${value} connections`,
+  })),
+]
 
-export function ConnectionsSelect({ value, onChange, className }: Props) {
-  return (
-    <select
-      className={className}
-      aria-label="Connections for each file"
-      title="Connections for each file"
-      value={value}
-      onChange={(event) => onChange(Number(event.target.value))}
-    >
-      <option value={0}>Automatic</option>
-      {CHOICES.map((count) => (
-        <option key={count} value={count}>
-          {count === 1 ? '1 connection' : `${count} connections`}
-        </option>
-      ))}
-    </select>
-  )
-}
+export const ConnectionsSelect = (props: { value: number; onChange: (value: number) => void }) => (
+  <Select label="Connections for each file" choices={CHOICES} {...props} />
+)

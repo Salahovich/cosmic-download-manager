@@ -1,5 +1,6 @@
 import { Activity, ChevronRight, Search, X } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { ItemProps } from './actions'
 import type { Run } from './App'
 import { countFilters, type Filters, NO_FILTERS, passes, type Sort, sorted } from './arrange'
@@ -16,6 +17,7 @@ import { Pager } from './Pager'
 import { RemoveDialog } from './RemoveDialog'
 import { Row } from './Row'
 import { suggestGroup } from './staged'
+import { SwipeField } from './SwipeField'
 import { Titlebar } from './Titlebar'
 import { Toolbar } from './Toolbar'
 import { useListMotion } from './useListMotion'
@@ -55,7 +57,6 @@ const PLAIN_VIEWS: View[] = ['unfinished', 'failed', 'finished']
 /** Keys such as Delete belong to a text field, unless it is an empty one. */
 const isEditing = (target: EventTarget | null): boolean =>
   (target instanceof HTMLInputElement && target.type !== 'checkbox') ||
-  target instanceof HTMLSelectElement ||
   (target instanceof HTMLTextAreaElement && target.value !== '')
 
 export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run, children }: Props) {
@@ -68,6 +69,8 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
   const [grouping, setGrouping] = useState<GroupTask>()
   // Another view or another order starts at the first page again.
   const [paging, setPaging] = useState({ view, arrangement, page: 0 })
+  /** It also stays open while there is something in it. */
+  const [searching, setSearching] = useState(false)
   const searchBox = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
 
@@ -147,6 +150,7 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
       const command = event.ctrlKey || event.metaKey
       if (command && event.key.toLowerCase() === 'f') {
         event.preventDefault()
+        flushSync(() => setSearching(true))
         searchBox.current?.focus()
         return
       }
@@ -264,27 +268,46 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
             <Activity size={16} />
           </button>
         )}
-        <label className="search">
-          <Search size={15} aria-hidden />
-          <input
-            ref={searchBox}
-            type="search"
-            aria-label="Search downloads"
-            placeholder="Search"
-            value={search}
-            onChange={(event) => onArrange({ search: event.target.value })}
-            onKeyDown={(event) => event.key === 'Escape' && onArrange({ search: '' })}
-          />
+        <SwipeField
+          ref={searchBox}
+          className="search"
+          label="Search downloads"
+          action="Search"
+          hint="Search (Ctrl+F)"
+          icon={<Search size={16} />}
+          open={searching || search !== ''}
+          onOpen={(open) => {
+            setSearching(open)
+            if (!open) onArrange({ search: '' })
+          }}
+          type="search"
+          placeholder="Search"
+          value={search}
+          onChange={(event) => onArrange({ search: event.target.value })}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return
+            onArrange({ search: '' })
+            event.currentTarget.blur()
+          }}
+          // Not when the whole window loses the focus.
+          onBlur={() => document.hasFocus() && setSearching(false)}
+        >
           {search && (
             <button
+              type="button"
               className="icon-button"
               aria-label="Clear search"
-              onClick={() => onArrange({ search: '' })}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setSearching(true)
+                onArrange({ search: '' })
+                searchBox.current?.focus()
+              }}
             >
               <X size={14} />
             </button>
           )}
-        </label>
+        </SwipeField>
       </Titlebar>
       <div className="top" data-alone={downloads.length === 0 || undefined}>
         {children}

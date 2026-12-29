@@ -31,6 +31,7 @@ import type { Download, Layout } from './backend/types'
 import { Checkbox } from './Checkbox'
 import { KindIcon } from './KindIcon'
 import { Popover } from './Popover'
+import { Select } from './Select'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
 import { copy } from './Toast'
@@ -362,14 +363,18 @@ function FilterPanel({ all, filters, onFilters }: FilterProps) {
         ))}
       </div>
       <div className="filter-row">
-        <label>
-          Size
-          <Choice options={SIZES} value={filters.size} onChange={(size) => onFilters({ ...filters, size })} />
-        </label>
-        <label>
-          Added
-          <Choice options={AGES} value={filters.age} onChange={(age) => onFilters({ ...filters, age })} />
-        </label>
+        <Choice
+          label="Size"
+          options={SIZES}
+          value={filters.size}
+          onChange={(size) => onFilters({ ...filters, size })}
+        />
+        <Choice
+          label="Added"
+          options={AGES}
+          value={filters.age}
+          onChange={(age) => onFilters({ ...filters, age })}
+        />
       </div>
       <button
         className="button filter-reset"
@@ -383,17 +388,19 @@ function FilterPanel({ all, filters, onFilters }: FilterProps) {
 }
 
 function Choice<Key extends string>(props: {
+  label: string
   options: Record<Key, string>
   value: Key
   onChange: (value: Key) => void
 }) {
+  const choices = (Object.keys(props.options) as Key[]).map((value) => ({
+    value,
+    name: props.options[value],
+  }))
   return (
-    <select value={props.value} onChange={(event) => props.onChange(event.target.value as Key)}>
-      {(Object.keys(props.options) as Key[]).map((key) => (
-        <option key={key} value={key}>
-          {props.options[key]}
-        </option>
-      ))}
-    </select>
+    <div>
+      {props.label}
+      <Select label={props.label} value={props.value} choices={choices} onChange={props.onChange} />
+    </div>
   )
 }

@@ -20,7 +20,7 @@ import type { Page } from './views'
 export type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
 const isTyping = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement && target.matches('input:not([type=checkbox]), textarea, select')
+  target instanceof HTMLElement && target.matches('input:not([type=checkbox]), textarea')
 
 const carriesLink = (event: DragEvent): boolean =>
   event.dataTransfer?.types.some((type) => type === 'text/uri-list' || type === 'text/plain') ?? false

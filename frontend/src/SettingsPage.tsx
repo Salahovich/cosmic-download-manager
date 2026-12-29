@@ -22,6 +22,7 @@ import { LimitField, SMALLEST, SpeedInput } from './LimitField'
 import { Logo } from './Logo'
 import { QualitySelect } from './QualitySelect'
 import { RemoveDialog } from './RemoveDialog'
+import { Select } from './Select'
 import { Titlebar } from './Titlebar'
 
 const MB = 1024 * 1024
@@ -78,27 +79,29 @@ export function SettingsPage({ state, section, onSection, run }: PageProps) {
   return (
     <>
       <Titlebar title="Settings" />
-      <div className="settings">
-        <nav className="settings-nav" aria-label="Settings">
-          {(Object.keys(SECTIONS) as Section[]).map((key) => {
-            const { name, icon: Icon } = SECTIONS[key]
-            return (
-              <button
-                key={key}
-                className="view"
-                aria-current={key === section || undefined}
-                onClick={() => onSection(key)}
-              >
-                <Icon size={16} aria-hidden />
-                <span>{name}</span>
-              </button>
-            )
-          })}
-        </nav>
-        <div className="settings-content">
-          <div className="settings-column">
-            <h2>{SECTIONS[section].name}</h2>
-            <Content {...props} />
+      <div className="list">
+        <div className="settings">
+          <nav className="settings-nav" aria-label="Settings">
+            {(Object.keys(SECTIONS) as Section[]).map((key) => {
+              const { name, icon: Icon } = SECTIONS[key]
+              return (
+                <button
+                  key={key}
+                  className="view"
+                  aria-current={key === section || undefined}
+                  onClick={() => onSection(key)}
+                >
+                  <Icon size={16} aria-hidden />
+                  <span>{name}</span>
+                </button>
+              )
+            })}
+          </nav>
+          <div className="settings-content">
+            <div className="settings-column">
+              <h2>{SECTIONS[section].name}</h2>
+              <Content {...props} />
+            </div>
           </div>
         </div>
       </div>
@@ -236,15 +239,12 @@ function DownloadsSection({ settings, save }: SectionProps) {
   return (
     <>
       <Setting title="Downloads at the same time" note="The rest wait their turn.">
-        <select
-          aria-label="Downloads at the same time"
+        <Select
+          label="Downloads at the same time"
           value={settings.simultaneous}
-          onChange={(event) => save({ simultaneous: Number(event.target.value) })}
-        >
-          {[1, 2, 3, 4, 5, 6, 8, 10].map((count) => (
-            <option key={count}>{count}</option>
-          ))}
-        </select>
+          choices={[1, 2, 3, 4, 5, 6, 8, 10].map((value) => ({ value, name: String(value) }))}
+          onChange={(simultaneous) => save({ simultaneous })}
+        />
       </Setting>
       <Setting
         title="Connections for each file"
@@ -256,17 +256,15 @@ function DownloadsSection({ settings, save }: SectionProps) {
         title="Before a download fails"
         note="Tries in a row that bring nothing. Each one waits a little longer."
       >
-        <select
-          aria-label="Tries before a download fails"
+        <Select
+          label="Tries before a download fails"
           value={settings.tries}
-          onChange={(event) => save({ tries: Number(event.target.value) })}
-        >
-          {[1, 3, 5, 10, 20].map((count) => (
-            <option key={count} value={count}>
-              {count === 1 ? '1 try' : `${count} tries`}
-            </option>
-          ))}
-        </select>
+          choices={[1, 3, 5, 10, 20].map((value) => ({
+            value,
+            name: value === 1 ? '1 try' : `${value} tries`,
+          }))}
+          onChange={(tries) => save({ tries })}
+        />
       </Setting>
     </>
   )
@@ -295,17 +293,16 @@ function VideosSection({ settings, tools, save, run }: SectionProps) {
           </>
         }
       >
-        <select
-          aria-label="Your sign-in"
+        <Select
+          label="Your sign-in"
           value={file ? 'file' : signIn}
-          onChange={({ target }) =>
-            target.value === 'file' ? void pickFile() : save({ signIn: target.value })
-          }
-        >
-          <option value="">Not used</option>
-          <option value="firefox">From Firefox</option>
-          <option value="file">From a cookies.txt file</option>
-        </select>
+          choices={[
+            { value: '', name: 'Not used' },
+            { value: 'firefox', name: 'From Firefox' },
+            { value: 'file', name: 'From a cookies.txt file' },
+          ]}
+          onChange={(value) => (value === 'file' ? void pickFile() : save({ signIn: value }))}
+        />
       </Setting>
       <Setting title="Video tools" note={toolsNote(tools)}>
         <button

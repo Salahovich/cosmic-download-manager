@@ -77,9 +77,7 @@ export function GroupHead({ group, members, all, open, selected, onSelect, onRen
                 {total.finished} of {total.files} finished
               </span>
               <span className="row-size">{total.size ? formatBytes(total.size) : ''}</span>
-              <span className="row-more">
-                {total.failed > 0 && <span className="group-failed">{total.failed} failed</span>}
-              </span>
+              {total.failed > 0 && <span className="group-failed">{total.failed} failed</span>}
             </span>
           </span>
           <span className="row-side">

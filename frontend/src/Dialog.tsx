@@ -23,8 +23,6 @@ interface Props {
   /** False keeps a click next to the dialog from closing it. */
   dismissable?: boolean
   control?: Ref<DialogControl>
-  /** Buttons next to the title. */
-  tools?: ReactNode
   /** Gets the function that closes the dialog with its animation. */
   children: (close: () => void) => ReactNode
 }
@@ -89,7 +87,7 @@ function useSmoothSize(ref: RefObject<HTMLElement | null>): void {
   }, [ref])
 }
 
-export function Dialog({ title, onClose, className, dismissable = true, control, tools, children }: Props) {
+export function Dialog({ title, onClose, className, dismissable = true, control, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     ref.current?.showModal()
@@ -132,7 +130,6 @@ export function Dialog({ title, onClose, className, dismissable = true, control,
       <div className="dialog-body">
         <header>
           <h2>{title}</h2>
-          {tools}
           <button type="button" className="icon-button" aria-label="Close" onClick={() => void close()}>
             <X size={16} />
           </button>

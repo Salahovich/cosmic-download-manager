@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Select } from './Select'
 
 interface Props {
   page: number
@@ -17,17 +18,16 @@ export function Pager({ page, pages, onPage }: Props) {
       >
         <ChevronLeft size={17} />
       </button>
-      <label>
-        Page{' '}
-        <select value={page} onChange={(event) => onPage(Number(event.target.value))}>
-          {Array.from({ length: pages }, (_, index) => (
-            <option key={index} value={index}>
-              {index + 1}
-            </option>
-          ))}
-        </select>{' '}
+      <span className="pager-page">
+        Page
+        <Select
+          label="Page"
+          value={page}
+          choices={Array.from({ length: pages }, (_, index) => ({ value: index, name: String(index + 1) }))}
+          onChange={onPage}
+        />
         of {pages}
-      </label>
+      </span>
       <button
         className="icon-button"
         aria-label="Next page"
