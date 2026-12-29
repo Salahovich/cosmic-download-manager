@@ -33,7 +33,9 @@ export function LineChart(props: ChartProps) {
     <Plot {...props} place={(index, count, width) => LEFT + (index / Math.max(1, count - 1)) * (width - LEFT - RIGHT)}>
       {({ x, y }) =>
         props.series.map(({ name, color, values }) => {
-          const points = values.flatMap((value, index) => (value === undefined ? [] : [`${x(index)},${y(value)}`]))
+          const points = values.flatMap((value, index) => (value === undefined ? [] : [[x(index), y(value)]]))
+          // A line needs two points. The first day of use has only one.
+          if (points.length === 1) return <circle key={name} fill={color} cx={points[0]![0]} cy={points[0]![1]} r={4} />
           return <polyline key={name} className="chart-line" stroke={color} points={points.join(' ')} />
         })
       }
