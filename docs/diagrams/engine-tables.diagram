@@ -21,6 +21,7 @@ table downloads @0 accent
   advice text
   added_at integer
   finished_at integer
+  quality text "empty for a file"
 table parts @1
   download_id PK FK integer
   start PK integer

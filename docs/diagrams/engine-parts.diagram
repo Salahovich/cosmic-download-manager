@@ -4,13 +4,18 @@ gap 62 40
 node ui @0,0 app-window "Interface" "React, built"
 node app @1,0 plug "app" "Wails service"
 node engine @2,0 stack-2 "engine" "queue and jobs" accent
-node fetch @3,0 download "fetch" "parts, retries"
+node fetch @3,0 download "fetch" "parts, streams"
 node web @4,0 world "Servers"
-node store @2,1 database "store" "SQLite" store
+node store @1,1 database "store" "SQLite" store
+node video @2,1 movie "video" "pages, qualities"
 node disk @3,1 file-download "disk" "writes, renames"
+node tools @2,2 tool "tools" "yt-dlp, FFmpeg"
 ui <-> app "commands"
 app <-> engine "changes"
-engine -> fetch "jobs"
+engine -> fetch "files"
 fetch -> web "ranges"
 engine -> store "progress"
+engine -> video "videos"
+video -> fetch "addresses"
+video -> tools "runs"
 fetch -> disk "bytes"

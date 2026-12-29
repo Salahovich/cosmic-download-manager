@@ -1,0 +1,22 @@
+type sequence
+title One video from a page
+accent #1b4ed8
+actor engine stack-2 "engine"
+actor video movie "video" accent
+actor tools tool "yt-dlp, FFmpeg"
+actor fetch download "fetch"
+actor server world "Video site"
+engine -> video "link, quality"
+video -> tools "read this page"
+tools -> server "page, scripts"
+server --> tools "formats, addresses"
+tools --> video "JSON"
+video -> fetch "picture, then sound"
+fetch -> server "many parts at once"
+server --> fetch "bytes"
+alt "address expired"
+video -> tools "read it again"
+video -> fetch "go on"
+end
+video -> tools "join, convert nothing"
+video --> engine "one .mp4"

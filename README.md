@@ -4,8 +4,8 @@
 
 A fast download manager for Windows, written in Go with [Wails](https://wails.io) and React.
 
-**Status:** downloads direct `http` and `https` links. Videos from pages such as YouTube do not work
-yet. [docs/architecture.md](docs/architecture.md) explains how it works and what is missing.
+**Status:** downloads direct `http` and `https` links, and videos from YouTube, X, Instagram, Facebook,
+TikTok and many other sites. [docs/architecture.md](docs/architecture.md) explains how it works and what is missing.
 
 ![Cosmic with several downloads, one opened to show its connections](docs/cosmic.png)
 
@@ -13,6 +13,13 @@ Each bar is the whole file, and each connection fills its own stretch. The faste
 blue and the slowest is red.
 
 ![Statistics page with speed for each day](docs/statistics.png)
+
+## Video sites
+
+Paste a link to a video or a playlist and choose a quality. The first time, Cosmic asks to download
+[yt-dlp](https://github.com/yt-dlp/yt-dlp), [Deno](https://deno.com) and [FFmpeg](https://ffmpeg.org), which
+read the pages and join picture and sound. Videos that need an account work with your sign-in from
+Firefox or a `cookies.txt` file, see Settings, Video sites. Videos protected with DRM never work.
 
 ## Develop
 

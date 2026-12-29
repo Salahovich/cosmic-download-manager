@@ -1,21 +1,17 @@
 # Architecture of the download engine
 
-Status: built, for direct links. [Not done yet](#not-done-yet) lists what is missing. In a browser the
+Status: built, for direct links and video sites. [Not done yet](#not-done-yet) lists what is missing. In a browser the
 interface still runs on a simulator ([simulator.ts](../frontend/src/backend/simulator.ts)), so it can
 be worked on without the engine.
 
 ## What v1 does
 
-Downloads files from `http` and `https` links: several files at once, several connections per file,
-pause and resume, a queue, a global speed limit and one per download, a history, and statistics.
-Everything survives a restart or a crash.
+Downloads files from `http` and `https` links, and [videos from pages](#video-sites) such as YouTube:
+several files at once, several connections per file, pause and resume, a queue, a global speed limit
+and one per download, a history, and statistics. Everything survives a restart or a crash.
 
-Not in v1: video sites, streams (HLS and DASH), torrents, FTP and SFTP, a browser extension.
-[Later sources](#later-sources) says where they fit. DRM-protected video is never supported.
-
-The interface already shows downloads from YouTube, X, Instagram and Facebook. A link to a page on
-those sites is not a link to a file, so real downloads from them only work once the video sites step
-is done. If they matter most, move that step forward in the [list](#not-done-yet).
+Not in v1: live streams, torrents, FTP and SFTP, a browser extension. [Later sources](#later-sources)
+says where they fit. DRM-protected video is never supported.
 
 "Fastest" means we use all the speed the line and the server allow. Several connections help when
 the server limits each connection, or when the server is far away. When one connection already fills
@@ -33,7 +29,9 @@ from a command line.
 | `main.go` | Opens the window and tray icon | Hold any download logic |
 | `internal/app` | Wails service. Turns interface calls into engine calls and engine changes into events | Decide anything about downloads |
 | `internal/engine` | Owns the list, the queue, the settings and the state of every download | Import Wails, or read from the network |
-| `internal/fetch` | Asks servers, splits files, runs connections, retries, limits speed | Know about the queue |
+| `internal/fetch` | Asks servers, splits files, reads streams, runs connections, retries, limits speed | Know about the queue |
+| `internal/video` | Turns a page into streams, picks a quality, joins picture and sound | Know about the queue |
+| `internal/tools` | Installs, updates and runs yt-dlp, Deno and FFmpeg | Know about videos |
 | `internal/disk` | Creates, writes, checks and renames files, cleans file names | Know about HTTP |
 | `internal/store` | Reads and writes SQLite | Hold state of its own |
 | `internal/model` | The shapes all of them share, with the JSON of `types.ts` | Do anything |
@@ -163,9 +161,58 @@ at once, without a new connection.
 - **Connections.** Fewer: connections stop when they reach the end of their part. More: running parts
   are split.
 - **Speed limit.** The connections of the download move to the other bucket.
+- **Quality**, for videos. It is another file, so the download starts again.
 
 With `sortByKind`, `Add` puts a file in a folder for its type, such as `Downloads/Video`. Files that
 are already in the list stay where they are.
+
+## Video sites
+
+![From a link to one file: reading the page, downloading, joining](diagrams/engine-video.svg)
+
+**yt-dlp reads the page, Cosmic downloads.** Sites change all the time, and yt-dlp follows them for
+over a thousand sites. Cosmic only asks it where the files are (`--dump-single-json`). The bytes go
+through `fetch`, so videos get the same connections, limits, retries and statistics as other files.
+
+| The site offers | `fetch` uses |
+| --- | --- |
+| One file, or one each for picture and sound | `Transfer`, with parts like any file |
+| HLS or DASH, many small pieces | `Pieces`: 8 at once, written in order, AES-128 unlocked |
+
+- **YouTube sends large ranges slowly.** Measured: 0.9 MB/s for an open range, 3.1 MB/s for 10 MB at a
+  time. yt-dlp reports this limit, and `Options.Most` keeps every request below it.
+- **Some servers want to see the page's cookies and headers**, TikTok for example. yt-dlp gives them
+  for each file, and they go to that server only.
+- **Addresses expire.** On `403`, the page is read again and the download goes on with the new
+  addresses. It stays with the formats it began, because YouTube does not offer the same every time.
+- **Joining** copies picture and sound into one `.mp4` with FFmpeg. Nothing is converted, so nothing
+  gets worse. It needs the space of the video a second time.
+- **Quality** is the shorter side of the picture, so an upright video has the same names. If a video
+  does not have the chosen one, the next lower one is taken. H.264 and AAC win over others at the same
+  quality, and HEVC is only used when there is nothing else, because Windows does not play it as it is.
+- **Lists** open into their videos, at most 500. These are only read when each download starts.
+- **An unfinished video is a folder**, `name.cosmic`, with one file for each stream and
+  `progress.json`. That note is written after the files are flushed, as for [crashes](#crashes-and-lost-power).
+  A pause loses the pieces of a stream that are still on their way.
+
+Links to well-known sites go straight to yt-dlp. For any other link that turns out to be a web page,
+Cosmic asks yt-dlp too, and downloads the page itself when there is no video in it.
+
+**The tools are not part of Cosmic.** On the first video link, the interface offers to get them from
+their releases on GitHub: yt-dlp 24 MB, Deno 44 MB (yt-dlp needs it for YouTube) and FFmpeg 95 MB, unless
+it is on the computer already. They go to `%LOCALAPPDATA%\Cosmic\tools`. The SHA-256 from the same
+release must match. That finds damaged files, but would not help if a release itself was replaced.
+yt-dlp is checked for a new version once a day when it is used, and a version that does not start never
+replaces one that does. The programs run in a Windows job object, so they end with Cosmic, also after a crash.
+
+**Signing in.** Some videos need an account, on Reddit nearly all. Cosmic never asks for a password. The
+person can let yt-dlp read the sign-in of Firefox, or choose a `cookies.txt` file. Chrome and Edge lock
+their cookies for other programs. yt-dlp writes to such a file, so it only gets a copy, which is deleted
+after each page.
+
+Checked with a real video each (`TestRealSites`, December 2026): YouTube, X, Instagram, Facebook, TikTok,
+Dailymotion, SoundCloud, Pinterest, Bluesky, Bilibili, TED, Streamable, LinkedIn, Kick. Vimeo and Rumble
+refused the connection of the development computer, and Reddit wants a sign-in.
 
 ## Storage
 
@@ -197,7 +244,7 @@ Links can contain secret tokens. They are stored for resuming, but never written
 | --- | --- | --- |
 | `getState` | `State() AppState` | Once, when the window opens |
 | `onState` | event `changes` | See below |
-| `inspect` | `Inspect(ctx, url) (LinkInfo, error)` | Stops after 15 seconds |
+| `inspect` | `Inspect(ctx, url) (LinkInfo, error)` | Stops after 15 seconds, or 90 for a video page |
 | `add` | `Add([]NewDownload) error` | |
 | `pause`, `resume` | `Pause(ids)`, `Resume(ids)` | Resume also retries failed ones |
 | `edit` | `Edit(ids, changes) error` | See [Changing a download](#changing-a-download) |
@@ -206,6 +253,7 @@ Links can contain secret tokens. They are stored for resuming, but never written
 | `updateSettings` | `UpdateSettings(changes)` | Applies to running downloads |
 | `getStats` | `History(days) History` | The rows of `files` and `hours`. [stats.ts](../frontend/src/backend/stats.ts) sums them up |
 | `clearStats` | `ClearHistory() error` | |
+| `installTools` | `InstallTools()` | Returns at once, the progress comes with the changes |
 
 The engine reports changes as they happen. `app` collects them and sends at most 4 events a second,
 each with only the downloads that changed and a running number. A small adapter in the interface
@@ -226,6 +274,8 @@ sites get a tile with their first letter.
 - Only `http` and `https`. A redirect from `https` to `http` is refused.
 - The server suggests the file name, so it is treated as hostile: no folders, no control characters,
   no names Windows reserves such as `CON`, no trailing dots, at most 200 characters.
+- What yt-dlp and FFmpeg get from strangers stays harmless: a link comes after `--`, so it cannot be an
+  option, their own settings files are ignored, and FFmpeg may only open the files it was given.
 - Finished files get the Windows "from the internet" mark (`Zone.Identifier`), so SmartScreen and
   Office protect the person as they do with a browser.
 - Certificates are always checked. There is no switch to turn that off.
@@ -240,6 +290,9 @@ sites get a tile with their first letter.
   download must end with the right SHA-256, or with a clear failure.
 - **Kill test.** A separate process downloads and is killed at random moments, again and again. The
   finished file must be right.
+- **A fake video site.** The test program plays yt-dlp and FFmpeg, and the site lets addresses expire,
+  changes its formats and streams in pieces. `COSMIC_TOOLS=<folder of the tools> go test -run RealSites -v
+  ./internal/video` downloads from the real sites.
 - **Race detector** (`-race`, needs gcc), because splitting is where the risk is.
 
 `go test -run xxx -bench . ./internal/fetch` downloads 512 MB from the same computer. On the development
@@ -249,9 +302,9 @@ limit and not Cosmic. In the window, 40 MB/s over 8 connections used about 5 % o
 ## Later sources
 
 FTP and SFTP can read from any offset. They fit below the splitting code, as another way to open a
-range of a file. Video sites and torrents do not work that way: yt-dlp and a torrent library manage
-their own pieces. They plug in one level higher, beside `fetch`, and report the same progress to
-`engine`. The interface for that is written when the second kind of source arrives, not before.
+range of a file. Torrents do not work that way: a torrent library manages its own pieces. They plug in
+where `video` does, as another `transfer` in [job.go](../internal/engine/job.go), and report the same
+progress to `engine`.
 
 ## Not done yet
 
@@ -259,4 +312,5 @@ their own pieces. They plug in one level higher, beside `fetch`, and report the 
    goal is to be at least as fast as the best of them everywhere.
 2. Waiting without failing while the computer has no network at all.
 3. An installer.
-4. Video sites, then a browser extension, then torrents.
+4. A sign-in window for video sites, so that nobody needs Firefox or a `cookies.txt` file.
+5. A browser extension, then torrents.
