@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "site-icons": "node scripts/site-icons.mjs",
+    "brand-glyphs": "node scripts/brand-glyphs.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:dev": "tsc && vite build --minify false --mode development",
