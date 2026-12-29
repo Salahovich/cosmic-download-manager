@@ -1,0 +1,16 @@
+title Cosmic engine, planned
+accent #1b4ed8
+gap 62 40
+node ui @0,0 app-window "Interface" "React, built"
+node app @1,0 plug "app" "Wails service"
+node engine @2,0 stack-2 "engine" "queue and jobs" accent
+node fetch @3,0 download "fetch" "parts, retries"
+node web @4,0 world "Servers"
+node store @2,1 database "store" "SQLite" store
+node disk @3,1 file-download "disk" "writes, renames"
+ui <-> app "commands"
+app <-> engine "changes"
+engine -> fetch "jobs"
+fetch -> web "ranges"
+engine -> store "progress"
+fetch -> disk "bytes"

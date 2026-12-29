@@ -1,0 +1,20 @@
+type sequence
+title One download, planned
+accent #1b4ed8
+actor engine stack-2 "engine"
+actor fetch download "fetch" accent
+actor server world "Server"
+actor disk file-download "disk"
+engine -> fetch "start"
+fetch -> server "GET, Range: bytes=0-"
+alt "206, ranges work"
+server --> fetch "size, first bytes"
+fetch -> disk "make sparse file"
+fetch -> server "one GET per part, If-Range"
+server --> fetch "bytes, all at once"
+fetch -> disk "write at each offset"
+else "200, one stream"
+server --> fetch "bytes in order"
+fetch -> disk "write in order"
+end
+disk --> engine "check, rename, finished"

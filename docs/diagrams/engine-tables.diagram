@@ -1,0 +1,46 @@
+type erd
+title Cosmic database, planned
+accent #1b4ed8
+table downloads @0 accent
+  id PK integer
+  url text
+  name text
+  folder text
+  status text
+  size integer "null if unknown"
+  etag text
+  last_modified text
+  connections integer "0 is automatic"
+  speed_limit integer "null is global"
+  seconds integer
+  peak_speed integer
+  failure text
+  added_at integer
+  finished_at integer
+table parts @1
+  download_id PK FK integer
+  start PK integer
+  length integer
+  received integer "safe on disk"
+table hosts @2
+  host PK text
+  max_connections integer "learned"
+  ranges integer
+table settings @2
+  key PK text
+  value text "JSON"
+table files @1
+  id PK integer
+  name text
+  url text
+  kind text
+  size integer
+  seconds integer
+  peak_speed integer
+  finished_at integer
+table hours @2
+  at PK integer "start of the hour"
+  bytes integer
+  seconds integer
+  peak_speed integer
+downloads 1--* parts "split into"

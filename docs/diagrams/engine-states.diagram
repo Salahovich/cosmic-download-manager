@@ -1,0 +1,14 @@
+title States of a download
+accent #1b4ed8
+gap 60 36
+node queued @0,1 clock "Queued"
+node paused @1,0 player-pause "Paused"
+node active @2,1 download "Active" accent
+node failed @1,2 alert-triangle "Failed" bad
+node finished @3,1 check "Finished" good
+queued -> active "place free"
+active -> finished "all bytes"
+active -> paused "pause" from:top to:right
+paused -> queued "resume" from:left to:top
+active -> failed "gives up" from:bottom to:right
+failed -> queued "try again" from:left to:bottom
