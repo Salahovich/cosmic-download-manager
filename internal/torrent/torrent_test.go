@@ -89,6 +89,13 @@ func (p memoryPiece) Completion() storage.Completion {
 // seed starts somebody else who has the torrent, and returns a magnet link that leads there.
 func seed(t *testing.T, info *metainfo.MetaInfo, all []byte, speed int64) string {
 	t.Helper()
+	_, link := friend(t, info, all, speed)
+	return link
+}
+
+// friend is a seed that can go away.
+func friend(t *testing.T, info *metainfo.MetaInfo, all []byte, speed int64) (*Client, string) {
+	t.Helper()
 	c := NewClient(t.TempDir(), nil)
 	c.Local = true
 	c.LimitUpload(speed)
@@ -105,7 +112,7 @@ func seed(t *testing.T, info *metainfo.MetaInfo, all []byte, speed int64) string
 	if _, _, err := client.AddTorrentSpec(spec); err != nil {
 		t.Fatal(err)
 	}
-	return magnet(info.HashInfoBytes().HexString(), client.LocalPort())
+	return c, magnet(info.HashInfoBytes().HexString(), client.LocalPort())
 }
 
 func magnet(hash string, port int) string {
@@ -250,12 +257,14 @@ func TestContinues(t *testing.T) {
 
 func TestSharesAndRemoves(t *testing.T) {
 	info := torrentOf(t, "album", album, order...)
-	link := seed(t, info, joined(), 0)
+	first, link := friend(t, info, joined(), 0)
 	c := local(t)
 	_, path, err := c.get(soon(t), link, t.TempDir(), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// People tell each other about the rest, and then nobody would need this share.
+	first.Close()
 	ctx, stop := context.WithCancel(soon(t))
 	share, ended := c.Share(link, path, []int{0}), make(chan error, 1)
 	go func() { ended <- share.Run(ctx) }()
@@ -353,5 +362,24 @@ func TestSameNames(t *testing.T) {
 	}
 	if want := "download|a_.txt|a_ (1).txt|A_ (2).txt|download/download/up.txt"; strings.Join(got, "|") != want {
 		t.Errorf("got %v", got)
+	}
+}
+
+func TestAsksAgainWhoWasNotReady(t *testing.T) {
+	info := torrentOf(t, "one.mp3", album)
+	friend := local(t)
+	client, err := friend.start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := magnet(info.HashInfoBytes().HexString(), client.LocalPort())
+	time.AfterFunc(time.Second, func() {
+		spec, _ := torrent.TorrentSpecFromMetaInfoErr(info)
+		spec.Storage = memory{album["one.mp3"]}
+		_, _, _ = client.AddTorrentSpec(spec)
+	})
+	folder := t.TempDir()
+	if _, _, err := local(t).get(soon(t), link, folder); err != nil {
+		t.Fatal(err)
 	}
 }

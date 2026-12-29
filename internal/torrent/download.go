@@ -143,8 +143,9 @@ func (d *Download) download(ctx context.Context, info *metainfo.MetaInfo, needed
 			file.Download()
 		}
 	}
-	ticker := time.NewTicker(lookEvery)
+	ticker, again := time.NewTicker(lookEvery), time.NewTicker(againEvery)
 	defer ticker.Stop()
+	defer again.Stop()
 	for !d.have.has(needed) {
 		select {
 		case <-ctx.Done():
@@ -157,6 +158,8 @@ func (d *Download) download(ctx context.Context, info *metainfo.MetaInfo, needed
 		case <-ticker.C:
 			s.look()
 			d.count()
+		case <-again.C:
+			s.again()
 		}
 	}
 	d.count()

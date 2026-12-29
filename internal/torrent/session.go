@@ -17,12 +17,27 @@ import (
 // lookEvery is how often the numbers of a running torrent are taken.
 const lookEvery = 250 * time.Millisecond
 
+// againEvery is how often the people in the link are asked again while nobody
+// is connected. The library asks each of them only once, and somebody can be
+// away or not ready in that moment.
+const againEvery = 3 * time.Second
+
+func peersOf(addresses []string) []torrent.PeerInfo {
+	peers := []torrent.PeerInfo{}
+	for _, address := range addresses {
+		peers = append(peers, torrent.PeerInfo{Addr: torrent.StringAddr(address), Source: torrent.PeerSourceDirect, Trusted: true})
+	}
+	return peers
+}
+
 // session is one torrent that is connected to other people.
 type session struct {
 	client *Client
 	hash   string
 	t      *torrent.Torrent
 	layout *layout
+	// known are the people in the link.
+	known []torrent.PeerInfo
 
 	mu   sync.Mutex
 	last time.Time
@@ -83,7 +98,7 @@ func (c *Client) join(link string, info *metainfo.MetaInfo, l *layout, base stri
 		return nil, err
 	}
 	t.AddPeers(c.swarm(hash))
-	return &session{client: c, hash: hash, t: t, layout: l, last: time.Now()}, nil
+	return &session{client: c, hash: hash, t: t, layout: l, known: peersOf(spec.PeerAddrs), last: time.Now()}, nil
 }
 
 func (s *session) leave() {
@@ -92,6 +107,13 @@ func (s *session) leave() {
 }
 
 func (s *session) limit(limiter *fetch.Limiter) { s.t.SetRateLimiters(limiter.Bucket(), nil) }
+
+// again asks the people in the link once more when nobody is connected.
+func (s *session) again() {
+	if s.t.Stats().ActivePeers == 0 {
+		s.t.AddPeers(s.known)
+	}
+}
 
 // look takes the numbers of now.
 func (s *session) look() {

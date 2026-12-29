@@ -263,12 +263,18 @@ func (c *Client) ask(ctx context.Context, spec *torrent.TorrentSpec, hash string
 	}
 	t.AddPeers(c.swarm(hash))
 	defer c.leave(hash, t)
-	select {
-	case <-t.GotInfo():
-	case <-t.Closed():
-		return nil, context.Canceled
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	again := time.NewTicker(againEvery)
+	defer again.Stop()
+	for t.Info() == nil {
+		select {
+		case <-t.GotInfo():
+		case <-again.C:
+			t.AddPeers(peersOf(spec.PeerAddrs))
+		case <-t.Closed():
+			return nil, context.Canceled
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	info := t.Metainfo()
 	tidy(&info)

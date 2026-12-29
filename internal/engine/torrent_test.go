@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -239,12 +240,21 @@ func TestTorrentGivesBackAndEnds(t *testing.T) {
 	defer third.Close()
 	folder := t.TempDir()
 	back := strings.Split(other.link, "&x.pe")[0] + "&x.pe=127.0.0.1:" + strconv.Itoa(f.torrents.Port())
-	_, err := third.Download(torrent.Options{
-		Link: back, Limiter: fetch.NewLimiter(0),
-		Named: func(torrent.Details) (string, error) { return folder, nil },
-	}).Run(context.Background())
-	f.check(err)
+	ctx, stop := context.WithCancel(context.Background())
+	var getting sync.WaitGroup
+	getting.Go(func() {
+		// It may miss the end, because giving stops as soon as enough was sent.
+		_, _ = third.Download(torrent.Options{
+			Link: back, Limiter: fetch.NewLimiter(0),
+			Named: func(torrent.Details) (string, error) { return folder, nil },
+		}).Run(ctx)
+	})
 	f.until("it gave enough", func() bool { return !f.get(id).Torrent.Sharing })
+	stop()
+	getting.Wait()
+	if d := f.get(id); d.Torrent.Uploaded < 2*megabyte+305_000 {
+		t.Errorf("gave %d", d.Torrent.Uploaded)
+	}
 }
 
 func TestTorrentFromAWebsite(t *testing.T) {
