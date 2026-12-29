@@ -30,8 +30,7 @@
     "cookies",
     "nativeMessaging",
     "storage",
-    "scripting",
-    "activeTab"
+    "scripting"
   ],
   "host_permissions": [
     "http://*/*",

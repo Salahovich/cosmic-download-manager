@@ -26,16 +26,15 @@ Category: Productivity. Mature content: no.
 
 **Permissions**
 
-| Permission        | Why                                                                                                      |
-| ----------------- | -------------------------------------------------------------------------------------------------------- |
-| `downloads`       | Notices a new download, asks Cosmic whether it takes it, and then cancels it in the browser.             |
-| `contextMenus`    | Adds "Download with Cosmic" to the menu of links, pictures, videos, selections and pages.                |
-| `cookies`         | Reads the cookies for the link of a download, so that Cosmic can get files behind a sign-in.             |
-| `nativeMessaging` | Talks to Cosmic on the same computer. This is the only place the extension sends anything.               |
-| `storage`         | Keeps the settings: catching on or off, the smallest size, and the websites to leave alone.              |
-| `scripting`       | Finds the links in a page when the person opens the panel or uses the menu for selected links.           |
-| `activeTab`       | Reads the address and the links of the open page when the person opens the panel or uses the menu.       |
-| Host permissions  | A download can come from any website. Cookies for its link can only be read with access to that website. |
+| Permission        | Why                                                                                                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `downloads`       | Needed to notice a new download, ask Cosmic whether it takes it over, and then cancel it in the browser, so that the file is not downloaded twice.                                                 |
+| `contextMenus`    | Adds "Download with Cosmic" to the right-click menu of links, pictures, videos, selected text and pages, so that people can send one to Cosmic.                                                    |
+| `cookies`         | Reads the cookies for the link of a download that is handed to Cosmic. Without them, files behind a sign-in cannot be downloaded. They go only to the Cosmic app on the same computer.             |
+| `nativeMessaging` | Talks to the Cosmic app on the same computer, which does the downloading. This is the core of the extension and the only place it sends data to.                                                   |
+| `storage`         | Saves the settings of the extension: catching downloads on or off, the smallest file size, and the websites to leave alone.                                                                        |
+| `scripting`       | Finds the links in the open page when the person opens the panel of the extension, or uses its menu for selected links. The script is part of the package and only reads links.                    |
+| Host permissions  | A download can start on any website, so the list cannot be shorter. The access is used to read the cookies for the link of a download, and the links of a page when the person asks for its files. |
 
 **Remote code:** No, I am not using remote code.
 

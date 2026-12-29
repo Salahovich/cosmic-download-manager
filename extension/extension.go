@@ -50,6 +50,8 @@ func Files(host string, firefox bool) (map[string][]byte, error) {
 		err = change(found, func(manifest map[string]any) {
 			delete(manifest, "key")
 			delete(manifest, "minimum_chrome_version")
+			// People can take away the access to websites there. A click on the button still gives it for one page.
+			manifest["permissions"] = append(manifest["permissions"].([]any), "activeTab")
 			manifest["background"] = map[string]any{"scripts": []string{"background.js"}, "type": "module"}
 			manifest["browser_specific_settings"] = map[string]any{"gecko": map[string]any{
 				"id": FirefoxID,
