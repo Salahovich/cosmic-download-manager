@@ -53,12 +53,17 @@ func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, erro
 			return found, nil
 		}
 	}
+	return describe(link, info), nil
+}
+
+// describe says what the server has told about a file.
+func describe(link string, info fetch.Info) model.LinkInfo {
 	name := disk.CleanName(info.Name)
 	result := model.LinkInfo{URL: link, Name: name, Kind: model.KindOf(name), Resumable: info.Resumable}
 	if info.Size >= 0 {
 		result.Size = new(info.Size)
 	}
-	return result, nil
+	return result
 }
 
 func (e *Engine) inspectVideo(ctx context.Context, link string) (model.LinkInfo, error) {

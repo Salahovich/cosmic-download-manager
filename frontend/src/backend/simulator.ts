@@ -465,6 +465,10 @@ export class Simulator implements Backend {
 
   async smallReady(): Promise<void> {}
 
+  onSmallVisible(): () => void {
+    return () => {}
+  }
+
   addFromSmall(_: string, download: NewDownload): Promise<void> {
     return this.add([download])
   }

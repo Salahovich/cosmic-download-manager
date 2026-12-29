@@ -1,6 +1,8 @@
 package app
 
 import (
+	"unsafe"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"golang.org/x/sys/windows"
 )
@@ -30,5 +32,20 @@ func raise(window *application.WebviewWindow) {
 		for _, place := range []uintptr{^uintptr(0), ^uintptr(1)} {
 			_, _, _ = setWindowPos.Call(handle, place, 0, 0, 0, 0, sizeMoveActive)
 		}
+	})
+}
+
+// cloak makes a window invisible, although it is shown and draws itself.
+func cloak(window *application.WebviewWindow, on bool) {
+	application.InvokeSync(func() {
+		handle := uintptr(window.NativeWindow())
+		if handle == 0 {
+			return
+		}
+		var value int32
+		if on {
+			value = 1
+		}
+		_ = windows.DwmSetWindowAttribute(windows.HWND(handle), windows.DWMWA_CLOAK, unsafe.Pointer(&value), uint32(unsafe.Sizeof(value)))
 	})
 }

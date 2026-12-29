@@ -21,6 +21,8 @@ const (
 	step = 30
 	// It shows itself when its page is ready, or after this time.
 	readyTime = 2 * time.Second
+	// A window that was hidden can be seen when its page has drawn itself, or after this time.
+	paintTime = 400 * time.Millisecond
 )
 
 // small is the window of one download that came from a browser. It first asks,
@@ -44,6 +46,11 @@ type SmallState struct {
 type smallChange struct {
 	Key      string         `json:"key"`
 	Download model.Download `json:"download"`
+}
+
+type smallVisible struct {
+	Key     string `json:"key"`
+	Visible bool   `json:"visible"`
 }
 
 // openSmall returns false when there are too many windows already. Id is empty
@@ -86,12 +93,13 @@ func (s *Service) openSmall(link BrowserLink, id string) bool {
 			InitialPosition:     application.WindowXY,
 			X:                   area.X + (area.Width-smallWidth)/2 + place*step,
 			Y:                   area.Y + (area.Height-smallHeight)/2 + place*step,
-			BackgroundColour:    application.NewRGB(17, 17, 17),
+			BackgroundColour:    s.surface(),
 		})
 		window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 			// It comes back when the download has ended.
 			if s.goesOn(key) {
 				window.Hide()
+				application.Get().Event.Emit("smallVisible", smallVisible{Key: key})
 				event.Cancel()
 				return
 			}
@@ -110,6 +118,15 @@ func (s *Service) openSmall(link BrowserLink, id string) bool {
 		})
 	}()
 	return true
+}
+
+// surface is the colour that the page of a small window begins with, so that it does not flash.
+func (s *Service) surface() application.RGBA {
+	theme := s.engine.Settings().Theme
+	if theme == "light" || theme == "system" && !application.Get().Env.IsDarkMode() {
+		return application.NewRGB(255, 255, 255)
+	}
+	return application.NewRGB(17, 17, 17)
 }
 
 func (s *Service) goesOn(key string) bool {
@@ -175,17 +192,18 @@ func (s *Service) changedSmall(change engine.Change) {
 // notification. It returns false when there is none.
 func (s *Service) endedSmall(d model.Download) bool {
 	s.mu.Lock()
+	var key string
 	var window *application.WebviewWindow
 	for _, w := range s.smalls {
 		if w.download == d.ID {
-			window = w.window
+			key, window = w.key, w.window
 		}
 	}
 	s.mu.Unlock()
 	if window == nil {
 		return false
 	}
-	go raise(window)
+	go s.appear(key, window, func() { raise(window) })
 	return true
 }
 
@@ -213,9 +231,33 @@ func (s *Service) SmallReady(key string) {
 	w.shown = true
 	window := w.window
 	s.mu.Unlock()
-	window.Show()
-	window.UnMinimise()
-	window.Focus()
+	s.appear(key, window, func() {
+		window.Show()
+		window.UnMinimise()
+		window.Focus()
+		// Windows may refuse the keyboard, and then it would open behind the browser.
+		raise(window)
+	})
+}
+
+// appear shows a window. The page of a hidden one draws nothing, so the window
+// would first be empty. That is why it stays invisible until its page has drawn.
+func (s *Service) appear(key string, window *application.WebviewWindow, show func()) {
+	if window.IsVisible() {
+		show()
+		return
+	}
+	cloak(window, true)
+	show()
+	application.Get().Event.Emit("smallVisible", smallVisible{Key: key, Visible: true})
+	time.AfterFunc(paintTime, func() { cloak(window, false) })
+}
+
+// SmallPainted is called by the page of a small window that has drawn itself after it was shown.
+func (s *Service) SmallPainted(key string) {
+	if w := s.small(key); w.window != nil {
+		cloak(w.window, false)
+	}
 }
 
 // AddFromSmall downloads what a small window has asked about.

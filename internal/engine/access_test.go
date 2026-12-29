@@ -35,18 +35,22 @@ func TestDownloadsAsTheBrowserWould(t *testing.T) {
 	private := members(t)
 	f := setup(t, serve(t, megabyte, 0))
 	link := private.URL + "/7.bin"
-	if err := f.Fits(context.Background(), link, "", 0, 0); err == nil {
+	if _, err := f.Fits(context.Background(), link, "", 0, 0); err == nil {
 		t.Error("it fits without a login")
 	}
 	f.Remember(link, &model.Access{Referrer: "https://shop.example/", Agent: "Browser/1", Cookies: []model.Cookie{
 		{Name: "session", Value: "abc", Domain: "127.0.0.1", Path: "/", HostOnly: true},
 		{Name: "other", Value: "secret", Domain: ".elsewhere.example", Path: "/"},
 	}})
-	f.check(f.Fits(context.Background(), link, "application/zip", 12*megabyte, megabyte))
-	if f.Fits(context.Background(), link, "application/zip", 5, 0) == nil {
+	info, err := f.Fits(context.Background(), link, "application/zip", 12*megabyte, megabyte)
+	f.check(err)
+	if info == nil || info.Name != "7.bin" || info.Size == nil || *info.Size != 12*megabyte {
+		t.Errorf("it found %+v", info)
+	}
+	if _, err := f.Fits(context.Background(), link, "application/zip", 5, 0); err == nil {
 		t.Error("a file of another size fits")
 	}
-	if f.Fits(context.Background(), link, "", 0, 13*megabyte) == nil {
+	if _, err := f.Fits(context.Background(), link, "", 0, 13*megabyte); err == nil {
 		t.Error("a small file fits")
 	}
 	f.check(f.Add([]model.NewDownload{{URL: link}}, ""))
@@ -82,7 +86,8 @@ func TestCookiesStayWithTheirWebsite(t *testing.T) {
 	defer first.Close()
 	f := setup(t, serve(t, megabyte, 0))
 	f.Remember(first.URL+"/x.bin", &model.Access{Cookies: []model.Cookie{{Name: "session", Value: "abc", Domain: "127.0.0.1", Path: "/", HostOnly: true}}})
-	f.check(f.Fits(context.Background(), first.URL+"/x.bin", "", 0, 0))
+	_, err := f.Fits(context.Background(), first.URL+"/x.bin", "", 0, 0)
+	f.check(err)
 	if a, b := <-seen, <-seen; a != "session=abc" || b != "" {
 		t.Errorf("the first got %q, the other one %q", a, b)
 	}

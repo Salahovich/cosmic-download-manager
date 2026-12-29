@@ -154,6 +154,15 @@ export class GoEngine implements Backend {
     return call('SmallReady', key)
   }
 
+  onSmallVisible(key: string, listener: (visible: boolean) => Promise<void>): () => void {
+    return Events.On('smallVisible', ({ data }: { data: { key: string; visible: boolean } }) => {
+      if (data.key !== key) return
+      void listener(data.visible).then(() => {
+        if (data.visible) void call('SmallPainted', key)
+      })
+    })
+  }
+
   addFromSmall(key: string, download: NewDownload): Promise<void> {
     return call('AddFromSmall', key, download)
   }

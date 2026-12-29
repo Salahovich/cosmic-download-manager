@@ -1,12 +1,20 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { backend } from './backend'
 import type { BrowserLink } from './backend/types'
 import { nameFromLink } from './links'
 import { answer, type StagedLink, stagedLink } from './staged'
 
-/** The links in the dialog. "has" tells whether a link is in the list of downloads already. */
-export function useStaged(has: (url: string) => boolean) {
-  const [staged, setStaged] = useState<StagedLink[]>([])
+const stagedFrom = ({ url, name, info }: BrowserLink): StagedLink[] => {
+  const links = [stagedLink(url, nameFromLink(url), name)]
+  return info ? answer(links, url, info) : links
+}
+
+/**
+ * The links in the dialog. "has" tells whether a link is in the list of
+ * downloads already. The first link is there from the beginning.
+ */
+export function useStaged(has: (url: string) => boolean, first?: BrowserLink) {
+  const [staged, setStaged] = useState<StagedLink[]>(() => (first ? stagedFrom(first) : []))
   /** Something to know about a list that was too long. */
   const [notice, setNotice] = useState<string>()
   const latest = useRef({ staged, has })
@@ -34,10 +42,15 @@ export function useStaged(has: (url: string) => boolean) {
     [change],
   )
 
+  const begin = useRef(first)
+  useEffect(() => {
+    if (begin.current && !begin.current.info) ask(begin.current.url)
+  }, [ask])
+
   const stage = useCallback(
     (links: (string | BrowserLink)[]) => {
-      const given = new Map(
-        links.map((link) => (typeof link === 'string' ? [link, ''] : [link.url, link.name])),
+      const given = new Map<string, BrowserLink>(
+        links.map((link) => (typeof link === 'string' ? [link, { url: link, name: '' }] : [link.url, link])),
       )
       const urls = [...given.keys()]
       const known = new Set(latest.current.staged.map((link) => link.url))
@@ -46,9 +59,9 @@ export function useStaged(has: (url: string) => boolean) {
         ...all,
         ...fresh
           .filter((url) => !all.some((link) => link.url === url))
-          .map((url) => stagedLink(url, nameFromLink(url), given.get(url))),
+          .flatMap((url) => stagedFrom(given.get(url)!)),
       ])
-      fresh.forEach(ask)
+      fresh.filter((url) => !given.get(url)!.info).forEach(ask)
     },
     [ask],
   )

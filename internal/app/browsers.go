@@ -14,6 +14,8 @@ import (
 type BrowserLink struct {
 	URL  string `json:"url"`
 	Name string `json:"name"`
+	// Info is there when Cosmic has asked the server already, so that nobody has to wait for it again.
+	Info *model.LinkInfo `json:"info,omitempty"`
 }
 
 // ListenToBrowsers answers the browser extension. Show brings the window to the front.
@@ -43,10 +45,11 @@ func (s *Service) answer(request browser.Request, show func()) browser.Reply {
 		// The browser goes on by itself with what Cosmic could not get.
 		link := request.Links[0]
 		s.engine.Remember(link.URL, link.Access)
-		if err := s.engine.Fits(context.Background(), link.URL, link.Type, link.Size, link.Least); err != nil {
+		info, err := s.engine.Fits(context.Background(), link.URL, link.Type, link.Size, link.Least)
+		if err != nil {
 			return browser.Reply{OK: true, Reason: err.Error()}
 		}
-		if err := s.take(link, show); err != nil {
+		if err := s.take(link, info, show); err != nil {
 			return browser.Reply{OK: true, Reason: err.Error()}
 		}
 		return browser.Reply{OK: true, Taken: true}
@@ -66,14 +69,15 @@ func (s *Service) answer(request browser.Request, show func()) browser.Reply {
 			break
 		}
 		if s.engine.Settings().AskBrowserLinks {
-			s.ask(request.Links[0], show)
+			s.ask(request.Links[0], nil, show)
 			break
 		}
 		// A page needs choices. Finding out can take a moment, and the browser does not wait for it.
 		go func() {
 			link := request.Links[0]
-			if s.engine.Fits(context.Background(), link.URL, "", 0, 0) != nil || s.take(link, show) != nil {
-				s.ask(link, show)
+			info, err := s.engine.Fits(context.Background(), link.URL, "", 0, 0)
+			if err != nil || s.take(link, info, show) != nil {
+				s.ask(link, info, show)
 			}
 		}()
 	default:
@@ -83,10 +87,10 @@ func (s *Service) answer(request browser.Request, show func()) browser.Reply {
 }
 
 // take downloads a file at once, or asks in the window, whatever the person has chosen.
-func (s *Service) take(link browser.Link, show func()) error {
+func (s *Service) take(link browser.Link, info *model.LinkInfo, show func()) error {
 	settings := s.engine.Settings()
 	if settings.AskBrowserLinks {
-		s.ask(link, show)
+		s.ask(link, info, show)
 		return nil
 	}
 	id, err := s.engine.AddOne(model.NewDownload{URL: link.URL, Name: link.Name, Connections: settings.Connections})
@@ -106,10 +110,11 @@ func (s *Service) take(link browser.Link, show func()) error {
 	return nil
 }
 
-// ask shows one link before it is downloaded.
-func (s *Service) ask(link browser.Link, show func()) {
-	if !s.engine.Settings().SmallWindow || !s.openSmall(BrowserLink{URL: link.URL, Name: link.Name}, "") {
-		s.stage([]BrowserLink{{URL: link.URL, Name: link.Name}}, show)
+// ask shows one link before it is downloaded. Info is what is known of it, or nil.
+func (s *Service) ask(link browser.Link, info *model.LinkInfo, show func()) {
+	asked := BrowserLink{URL: link.URL, Name: link.Name, Info: info}
+	if !s.engine.Settings().SmallWindow || !s.openSmall(asked, "") {
+		s.stage([]BrowserLink{asked}, show)
 	}
 }
 

@@ -244,6 +244,8 @@ export interface Stats {
 export interface BrowserLink {
   url: string
   name: string
+  /** What Cosmic has asked the server already. */
+  info?: LinkInfo
 }
 
 /** What the small window of one download begins with. */
@@ -319,6 +321,11 @@ export interface Backend {
   onSmall(key: string, listener: (download: Download) => void): () => void
   /** Its page is there, so it can be shown. */
   smallReady(key: string): Promise<void>
+  /**
+   * Calls back when the window was hidden, and before it can be seen again. That
+   * waits for the promise, so that the person never sees a page that is half done.
+   */
+  onSmallVisible(key: string, listener: (visible: boolean) => Promise<void>): () => void
   addFromSmall(key: string, download: NewDownload): Promise<void>
   /** Closes it and goes on in the window of Cosmic, with these links or with its own. */
   openInCosmic(key: string, links: BrowserLink[]): Promise<void>

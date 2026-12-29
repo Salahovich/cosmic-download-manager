@@ -9,12 +9,13 @@ import { FileIcon } from './FileIcon'
 import { averageOf, formatAmount, formatDuration, formatSpeed, progressOf } from './format'
 import { holdKeys } from './holdKeys'
 import { Logo } from './Logo'
-import { Progress } from './Progress'
+import { Bar } from './Progress'
 import { beneathOf, StateLabel, stateOf } from './Row'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
 import type { StagedLink } from './staged'
 import { complain, Toast } from './Toast'
+import { useLanding } from './useLanding'
 import { useStaged } from './useStaged'
 import { isSnoozed } from './waiting'
 import { OpenButton, WindowButtons } from './WindowButtons'
@@ -38,20 +39,44 @@ const run = async (action: () => Promise<unknown>): Promise<boolean> => {
  */
 export function SmallWindow({ id }: { id: string }) {
   const [state, setState] = useState<SmallState>()
-  const download = state?.download
+  /** True while it is hidden, and until its news is there after that. */
+  const away = useRef(inDesktop)
+  const download = useLanding(state?.download, away)
+  /** What it showed first. That does not come in with a motion, because the window itself does. */
+  const first = useRef<string>(undefined)
 
   const load = useCallback(() => backend.small(id).then(setState), [id])
   useEffect(() => {
     const stop = backend.onSmall(id, (download) => setState((old) => old && { ...old, download }))
-    load().then(
-      () => {
-        holdKeys()
-        void backend.smallReady(id)
-      },
-      () => close(),
-    )
+    load().catch(close)
     return stop
   }, [id, load])
+
+  /** Shows the window, once everything that belongs in it is there. */
+  useEffect(
+    () =>
+      backend.onSmallVisible(id, async (visible) => {
+        away.current = true
+        if (!visible) return
+        await drawn()
+        setTimeout(() => (away.current = false), 300)
+      }),
+    [id],
+  )
+
+  const isReady = useRef(false)
+  const ready = useCallback(async () => {
+    if (isReady.current) return
+    isReady.current = true
+    // Otherwise the text would change its letters in front of the person.
+    await Promise.race([document.fonts.load('14px "DM Sans Variable"'), pause(300)]).catch(() => {})
+    holdKeys()
+    void backend.smallReady(id)
+  }, [id])
+  const running = Boolean(state?.download)
+  useEffect(() => {
+    if (running) void ready()
+  }, [running, ready])
 
   const theme = state?.settings.theme ?? 'system'
   useEffect(() => {
@@ -77,6 +102,9 @@ export function SmallWindow({ id }: { id: string }) {
     if (inDesktop) void Window.SetTitle(name ? `${percent}${name}` : title)
   }, [percent, name, title])
 
+  const shows = state && (download?.status ?? 'new')
+  first.current ??= shows
+
   const openInCosmic = (): void => void run(() => backend.openInCosmic(id, []))
 
   return (
@@ -93,7 +121,11 @@ export function SmallWindow({ id }: { id: string }) {
         )}
       </header>
       {state &&
-        (download ? <Running download={download} /> : <Asking id={id} state={state} onAdded={load} />)}
+        (download ? (
+          <Running download={download} first={first.current === shows} />
+        ) : (
+          <Asking id={id} state={state} onAdded={load} onReady={ready} />
+        ))}
       <Toast />
     </div>
   )
@@ -115,10 +147,20 @@ function titleOf(download: Download | undefined): string {
 }
 
 /** The state before the download, with the form of the popup in Cosmic. */
-function Asking(props: { id: string; state: SmallState; onAdded: () => Promise<void> }) {
-  const { id, state, onAdded } = props
-  const { staged, stage, change, unstage, askQualities } = useStaged(() => false)
-  useEffect(() => stage([state.link]), [stage, state.link])
+function Asking(props: {
+  id: string
+  state: SmallState
+  onAdded: () => Promise<void>
+  /** Called when the form says what the file is, or when that takes too long to wait for. */
+  onReady: () => Promise<void>
+}) {
+  const { id, state, onAdded, onReady } = props
+  const { staged, stage, change, unstage, askQualities } = useStaged(() => false, state.link)
+  const known = staged.some(({ info, problem }) => info || problem)
+  useEffect(() => {
+    const timer = setTimeout(() => void onReady(), known ? 0 : PATIENCE)
+    return () => clearTimeout(timer)
+  }, [known, onReady])
 
   // Several files need room to choose from, and the video tools are set up in Cosmic.
   const large = staged.length > 1 || staged.some(({ info }) => info?.needsTools)
@@ -153,13 +195,29 @@ function Asking(props: { id: string; state: SmallState; onAdded: () => Promise<v
   )
 }
 
+/** Resolves when the page is on the screen: one frame to draw it, and one to know that it is drawn. */
+const drawn = async (): Promise<void> => {
+  // What changed while nobody saw it, such as the colours of the theme, only begins to move now. It is over at once.
+  await frame()
+  for (const animation of document.getAnimations()) {
+    if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish()
+  }
+  await frame()
+  await frame()
+}
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+/** A server that has not answered by then is asked in front of the person. In milliseconds. */
+const PATIENCE = 500
+const pause = (time: number) => new Promise((resolve) => setTimeout(resolve, time))
+
 const NOTHING: Download[] = []
 const NO_TOOLS: ToolsStatus = { ready: true, installing: false, received: 0, size: 0 }
 /** A name that only comes from the link is no use to anybody. */
 const toLink = ({ url, name, renamed }: StagedLink): BrowserLink => ({ url, name: renamed ? name : '' })
 
 /** The states after that: on its way, waiting, failed, or finished. */
-function Running({ download }: { download: Download }) {
+function Running({ download, first }: { download: Download; first: boolean }) {
   const { name, status, failure, folder } = download
   const finished = status === 'finished'
   const ids = [download.id]
@@ -171,9 +229,11 @@ function Running({ download }: { download: Download }) {
   const snoozed = isSnoozed(download)
   const beneath = beneathOf(download)
   const average = averageOf(download)
+  // Before the first byte nobody knows the size, which is not the same as a file without one.
+  const progress = progressOf(download) ?? (download.received > 0 ? undefined : 0)
 
   return (
-    <div className="small-body">
+    <div className="small-body" data-first={first || undefined}>
       <div className="add-one">
         <span className="add-icon small-icon">
           <FileIcon name={name} kind={download.kind} size={52} />
@@ -185,7 +245,6 @@ function Running({ download }: { download: Download }) {
             <SiteIcon url={download.url} size={14} />
             {siteOf(download.url).name}
           </span>
-          {!finished && <span>{formatAmount(download)}</span>}
         </p>
         {finished ? (
           <span className="add-size">{formatAmount(download)}</span>
@@ -215,12 +274,16 @@ function Running({ download }: { download: Download }) {
         </div>
       ) : (
         <div key="running" className="small-middle">
-          <Progress download={download} />
+          <p className="small-amount">
+            {progress !== undefined && <strong>{Math.floor(progress * 100)}%</strong>}
+            <span>{formatAmount(download)}</span>
+          </p>
+          <Bar label={`Progress of ${name}`} progress={progress} active={status === 'active'} />
         </div>
       )}
       {asking ? (
         <div className="small-actions">
-          <p>{finished ? 'Delete this file?' : 'Stop and delete it?'}</p>
+          <p>{finished ? 'Delete this file?' : 'Stop and delete this download?'}</p>
           <button className="button" autoFocus onClick={() => setAsking(false)}>
             Keep
           </button>
@@ -230,18 +293,13 @@ function Running({ download }: { download: Download }) {
               void run(() => backend.remove(ids, { deleteFiles: true })).then((worked) => worked && close())
             }
           >
-            {finished ? 'Delete file' : 'Stop'}
+            Delete
           </button>
         </div>
       ) : (
         <div className="small-actions">
-          <button
-            className="icon-button"
-            aria-label={finished ? 'Delete' : 'Cancel the download'}
-            title={finished ? 'Delete' : 'Cancel the download'}
-            onClick={() => setAsking(true)}
-          >
-            <Trash2 size={16} />
+          <button className="button button-red" onClick={() => setAsking(true)}>
+            <Trash2 size={15} /> Delete
           </button>
           <span className="small-space" />
           {finished ? (

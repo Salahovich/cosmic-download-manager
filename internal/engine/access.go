@@ -42,25 +42,30 @@ func (e *Engine) accessTo(link string) *model.Access {
 // Fits tells whether the server sends Cosmic the same file that a browser is
 // about to get. Some links work only once, or only as the answer to a form. A
 // file smaller than the least does not fit either.
-func (e *Engine) Fits(ctx context.Context, link, contentType string, size, least int64) error {
+//
+// It also returns what is known of the file, or nil when the link is a page after all.
+func (e *Engine) Fits(ctx context.Context, link, contentType string, size, least int64) (*model.LinkInfo, error) {
 	if err := checkLink(link); err != nil {
-		return err
+		return nil, err
 	}
 	if video.IsPage(link) {
-		return errors.New("this link is a page")
+		return nil, errors.New("this link is a page")
 	}
 	ctx, cancel := context.WithTimeout(ctx, offerTime)
 	defer cancel()
 	info, err := e.client.As(e.accessTo(link)).Inspect(ctx, link)
 	switch {
 	case err != nil:
-		return err
+		return nil, err
 	case info.ContentType == "text/html" && contentType != "text/html":
-		return errors.New("the server sends a page instead of the file")
+		return nil, errors.New("the server sends a page instead of the file")
 	case size > 0 && info.Size > 0 && size != info.Size:
-		return errors.New("the server sends another file")
+		return nil, errors.New("the server sends another file")
 	case info.Size > 0 && info.Size < least:
-		return errors.New("the file is small")
+		return nil, errors.New("the file is small")
+	case info.ContentType == "text/html":
+		return nil, nil
 	}
-	return nil
+	found := describe(link, info)
+	return &found, nil
 }
