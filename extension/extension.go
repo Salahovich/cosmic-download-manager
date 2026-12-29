@@ -13,6 +13,9 @@ import (
 //go:embed manifest.json *.js *.html *.css icons fonts
 var files embed.FS
 
+// Host is the name under which Cosmic registers itself with browsers.
+const Host = "com.salahovich.cosmic"
+
 const (
 	// ChromiumID follows from the key in manifest.json. A store gives the extension another id.
 	ChromiumID = "aidpfohhknanjlppifkkncmgjclmkgcg"
@@ -33,24 +36,38 @@ func Files(host string, firefox bool) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	found["background.js"] = bytes.ReplaceAll(found["background.js"], []byte("com.salahovich.cosmic"), []byte(host))
+	found["background.js"] = bytes.ReplaceAll(found["background.js"], []byte(Host), []byte(host))
 	if firefox {
-		found["manifest.json"], err = forFirefox(found["manifest.json"])
+		err = change(found, func(manifest map[string]any) {
+			delete(manifest, "key")
+			delete(manifest, "minimum_chrome_version")
+			manifest["background"] = map[string]any{"scripts": []string{"background.js"}, "type": "module"}
+			manifest["browser_specific_settings"] = map[string]any{"gecko": map[string]any{
+				"id": FirefoxID, "strict_min_version": "128.0",
+				"data_collection_permissions": map[string]any{"required": []string{"none"}},
+			}}
+		})
 	}
 	return found, err
 }
 
-func forFirefox(text []byte) ([]byte, error) {
-	manifest := map[string]any{}
-	if err := json.Unmarshal(text, &manifest); err != nil {
+// ForStore returns the files for a store. The one of Chrome gives the extension
+// a key of its own and refuses another.
+func ForStore(firefox bool) (map[string][]byte, error) {
+	found, err := Files(Host, firefox)
+	if err != nil {
 		return nil, err
 	}
-	delete(manifest, "key")
-	delete(manifest, "minimum_chrome_version")
-	manifest["background"] = map[string]any{"scripts": []string{"background.js"}, "type": "module"}
-	manifest["browser_specific_settings"] = map[string]any{"gecko": map[string]any{
-		"id": FirefoxID, "strict_min_version": "128.0",
-		"data_collection_permissions": map[string]any{"required": []string{"none"}},
-	}}
-	return json.MarshalIndent(manifest, "", "  ")
+	return found, change(found, func(manifest map[string]any) { delete(manifest, "key") })
+}
+
+func change(found map[string][]byte, edit func(manifest map[string]any)) error {
+	manifest := map[string]any{}
+	if err := json.Unmarshal(found["manifest.json"], &manifest); err != nil {
+		return err
+	}
+	edit(manifest)
+	text, err := json.MarshalIndent(manifest, "", "  ")
+	found["manifest.json"] = text
+	return err
 }
