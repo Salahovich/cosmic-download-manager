@@ -77,6 +77,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | `main.go` | Window and tray icon |
 | `internal` | Download engine |
 | `extension` | Browser extension. `go run ./cmd/extension` packs it for the stores |
+| `store` | Texts, pictures and privacy policy for the extension stores |
 | `cmd/testfiles` | Server with test files |
 | `frontend/src` | Interface |
 | `frontend/src/backend` | Connection to the engine, and the simulator |
