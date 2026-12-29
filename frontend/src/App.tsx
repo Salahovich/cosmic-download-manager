@@ -7,6 +7,7 @@ import { type Arrangement, DownloadsPage, PLAIN } from './DownloadsPage'
 import { Hero } from './Hero'
 import { holdKeys } from './holdKeys'
 import { findLinks, kindOf, nameFromLink } from './links'
+import { sectionOf } from './lines'
 import { type Section, SettingsPage } from './SettingsPage'
 import { Sidebar } from './Sidebar'
 import { SpeedCard } from './SpeedCard'
@@ -33,6 +34,8 @@ function fileNameOf(link: string): string | undefined {
 }
 
 const NOTHING: string[] = []
+/** How long a download stays lit up after Open in Cosmic. In milliseconds. */
+const REVEAL = 3000
 
 export function App() {
   const [state, setState] = useState<AppState>()
@@ -42,6 +45,8 @@ export function App() {
   const [adding, setAdding] = useState(false)
   /** The downloads that were just added, for their entrance. */
   const [fresh, setFresh] = useState(NOTHING)
+  /** The download that somebody wants to see. */
+  const [revealed, setRevealed] = useState<{ id: string }>()
   /** Links that came while the dialog was closing. They open it again. */
   const late = useRef<(string | BrowserLink)[]>([])
   const [dropping, setDropping] = useState(false)
@@ -115,15 +120,30 @@ export function App() {
   }, [here, receive])
 
   // Somebody pressed Open in Cosmic in a small window.
-  useEffect(
-    () =>
-      backend.onReveal((id) => {
-        setArrangement((current) => ({ ...PLAIN, sort: current.sort }))
-        setPage('all')
-        setFresh([id])
-      }),
-    [],
-  )
+  useEffect(() => {
+    const reveal = async (id: string): Promise<void> => {
+      const { downloads, groups, settings } = await backend.getState()
+      const download = downloads.find((each) => each.id === id)
+      if (!download) return
+      const group = groups.find((each) => each.id === download.group)
+      const section = sectionOf(download, group)
+      const closed = settings.closedSections.split(' ')
+      await run(async () => {
+        if (closed.includes(section)) {
+          const closedSections = closed.filter((name) => name !== section).join(' ')
+          await backend.updateSettings({ closedSections })
+        }
+        if (section !== 'finished' && group?.collapsed)
+          await backend.editGroup(group.id, { collapsed: false })
+      })
+      const shown = { id }
+      setArrangement((current) => ({ ...PLAIN, sort: current.sort }))
+      setPage('all')
+      setRevealed(shown)
+      setTimeout(() => setRevealed((current) => (current === shown ? undefined : current)), REVEAL)
+    }
+    return backend.onReveal((id) => void reveal(id))
+  }, [run])
 
   const narrow = state?.settings.narrowSidebar ?? false
   const sidebar = useMemo(
@@ -234,6 +254,7 @@ export function App() {
               arrangement={arrangement}
               onArrange={arrange}
               fresh={fresh}
+              revealed={revealed}
               run={run}
             >
               <div className="top-cards">

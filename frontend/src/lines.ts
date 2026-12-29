@@ -3,6 +3,10 @@ import { progressOf } from './format'
 
 export type SectionName = 'unfinished' | 'failed' | 'finished'
 
+/** The section that a download is in. What failed stays with its group, and what is finished leaves it. */
+export const sectionOf = ({ status }: Download, group?: Group): SectionName =>
+  status === 'finished' ? 'finished' : status === 'failed' && !group ? 'failed' : 'unfinished'
+
 /** What the list shows from top to bottom. */
 export type Line =
   | { kind: 'section'; id: string; name: SectionName; count: number; open: boolean }

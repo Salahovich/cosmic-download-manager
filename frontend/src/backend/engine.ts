@@ -134,7 +134,10 @@ export class GoEngine implements Backend {
   }
 
   onReveal(listener: (id: string) => void): () => void {
-    return Events.On('reveal', ({ data }: { data: string }) => listener(data))
+    return Events.On('reveal', ({ data }: { data: string }) => {
+      // A hidden window is not told about changes, so it may not know this download yet.
+      void this.load().then(() => listener(data))
+    })
   }
 
   small(key: string): Promise<SmallState> {

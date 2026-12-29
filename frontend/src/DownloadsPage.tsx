@@ -47,6 +47,8 @@ interface Props {
   onArrange: (changes: Partial<Arrangement>) => void
   /** The downloads that were just added. */
   fresh: string[]
+  /** The download to scroll to and light up. */
+  revealed?: { id: string }
   run: Run
   /** What is above the list. It fills the page while there are no downloads at all. */
   children: ReactNode
@@ -61,7 +63,26 @@ const isEditing = (target: EventTarget | null): boolean =>
   (target instanceof HTMLInputElement && target.type !== 'checkbox') ||
   (target instanceof HTMLTextAreaElement && target.value !== '')
 
-export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run, children }: Props) {
+/** Shows which one it is, in a list that may be long. */
+function lightUp(line: HTMLElement | null): void {
+  if (!line) return
+  line.scrollIntoView({ block: 'center' })
+  const light = (edge: string, wash: string): string =>
+    `inset 0 0 0 1.5px ${edge}, inset 0 0 0 100vmax ${wash}`
+  const [on, off] = [light('var(--accent)', 'var(--accent-wash)'), light('transparent', 'transparent')]
+  line.animate(
+    [
+      { boxShadow: off },
+      { boxShadow: on, offset: 0.08 },
+      { boxShadow: on, offset: 0.7, easing: 'ease-in-out' },
+      { boxShadow: off },
+    ],
+    2800,
+  )
+}
+
+export function DownloadsPage(props: Props) {
+  const { state, view, arrangement, onArrange, fresh, revealed, run, children } = props
   const { downloads, settings } = state
   const { search, filters, sort } = arrangement
   const { layout } = settings
@@ -183,6 +204,17 @@ export function DownloadsPage({ state, view, arrangement, onArrange, fresh, run,
       if (id) document.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' })
     }
   }, [fresh])
+
+  // It may only be in the list a moment later, when its group or section has opened.
+  const [found, setFound] = useState<typeof revealed>()
+  const place = revealed && found !== revealed ? lines.findIndex(({ id }) => id === revealed.id) : -1
+  if (place >= 0) {
+    setFound(revealed)
+    setPaging({ view, arrangement, page: Math.floor(place / PAGE_SIZE) })
+  }
+  useLayoutEffect(() => {
+    if (found) lightUp(document.querySelector<HTMLElement>(`[data-id="${found.id}"]`))
+  }, [found])
 
   const toggle = useCallback(
     (id: string) =>

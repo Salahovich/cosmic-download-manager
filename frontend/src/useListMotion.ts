@@ -77,6 +77,7 @@ export function useListMotion(list: RefObject<HTMLElement | null>, order: string
     }
     const places = root ? placesIn(root) : new Map<string, Place>()
     const frame = root?.closest('.list')
+    if (frame && last.scene.layout !== layout && last.scene.view === view) keepPlace(frame, last, places)
     before.current = { order, scene, places, scroll: frame?.scrollTop ?? 0 }
     if (!root || last.places.size === 0 || still.matches) return
 
@@ -94,14 +95,31 @@ export function useListMotion(list: RefObject<HTMLElement | null>, order: string
       top + height > scrollTop - 80 && top < scrollTop + clientHeight + 80
 
     if (last.scene.layout !== layout) {
+      const scrolled = scrollTop - last.scroll
+      const wasVisible = ({ top, height }: Place): boolean =>
+        top + height > last.scroll && top < last.scroll + clientHeight
       for (const [id, place] of places) {
         if (!visible(place)) continue
-        const from = last.places.get(id)?.icon
+        const old = last.places.get(id)
         const { icon, element } = place
+        // A heading looks the same in both, so it only goes to its new place.
+        if (old?.element === element && wasVisible(old)) {
+          const y = old.top + scrolled - place.top
+          if (y) element.animate({ transform: [`translateY(${y}px)`, 'none'] }, MOVE)
+          continue
+        }
+        const from = old?.icon && { ...old.icon, y: old.icon.y + scrolled }
         const fresh = from && icon ? element.querySelectorAll(AROUND_ICON) : [element]
         // Only the start is given, because some of these stay invisible, such as the ring of a finished file.
         for (const part of fresh)
-          part.animate([{ opacity: 0, offset: 0 }], { ...ENTER, delay: 60, fill: 'backwards' })
+          part.animate([{ opacity: 0, offset: 0 }], { ...ENTER, delay: 110, fill: 'backwards' })
+        for (const pseudoElement of ['::before', '::after'])
+          element.animate([{ opacity: 0, offset: 0 }], {
+            ...ENTER,
+            delay: 110,
+            fill: 'backwards',
+            pseudoElement,
+          })
         // The icons fly from their rows to their cards, and back.
         if (!from || !icon) continue
         element.querySelector('[data-icon]')!.animate(
@@ -199,6 +217,21 @@ export function useListMotion(list: RefObject<HTMLElement | null>, order: string
       if (seen.length) leave(root, seen, block, reachOf(block, shift), shift)
     }
   })
+}
+
+/** What was at the top of the list stays there, although everything has another height now. */
+function keepPlace(
+  frame: Element,
+  last: { places: Map<string, Place>; scroll: number },
+  places: Map<string, Place>,
+): void {
+  if (!last.scroll) return
+  for (const [id, old] of last.places) {
+    const place = places.get(id)
+    if (!place || old.top + old.height <= last.scroll) continue
+    frame.scrollTop = last.scroll + place.top - old.top
+    return
+  }
 }
 
 function placesIn(root: HTMLElement): Map<string, Place> {
