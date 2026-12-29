@@ -10,6 +10,7 @@ import (
 
 	"github.com/Salahovich/cosmic-download-manager/internal/disk"
 	"github.com/Salahovich/cosmic-download-manager/internal/engine"
+	"github.com/Salahovich/cosmic-download-manager/internal/icons"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
@@ -22,15 +23,17 @@ const HiddenFlag = "--hidden"
 // frontend/src/backend/engine.ts.
 type Service struct {
 	folder   string
-	tools    string
+	cache    string
 	notifier *notifications.NotificationService
 	engine   *engine.Engine
+	icons    *icons.Store
 	hidden   atomic.Bool
 }
 
-// New keeps its data in the folder, and the programs for video sites in tools.
-func New(folder, tools string, notifier *notifications.NotificationService) *Service {
-	return &Service{folder: folder, tools: tools, notifier: notifier}
+// New keeps its data in the folder. What can be fetched again goes into cache:
+// the programs for video sites, and the icons of websites.
+func New(folder, cache string, notifier *notifications.NotificationService) *Service {
+	return &Service{folder: folder, cache: cache, notifier: notifier, icons: icons.New(filepath.Join(cache, "icons"))}
 }
 
 // ServiceStartup is called by Wails before the window opens.
@@ -39,7 +42,7 @@ func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) er
 	if err != nil {
 		return err
 	}
-	s.engine, err = engine.Open(filepath.Join(s.folder, "cosmic.db"), downloads, s.tools, engine.Events{Changed: s.changed, Ended: s.ended})
+	s.engine, err = engine.Open(filepath.Join(s.folder, "cosmic.db"), downloads, filepath.Join(s.cache, "tools"), engine.Events{Changed: s.changed, Ended: s.ended})
 	return err
 }
 
@@ -139,6 +142,11 @@ func (s *Service) UpdateSettings(changes map[string]json.RawMessage) error {
 		}
 	}
 	return s.engine.UpdateSettings(changes)
+}
+
+// SiteIcon returns a data address, or nothing. Without ask it only looks on disk.
+func (s *Service) SiteIcon(ctx context.Context, link string, ask bool) string {
+	return s.icons.Get(ctx, link, ask)
 }
 
 func (s *Service) InstallTools() { s.engine.InstallTools() }

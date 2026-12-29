@@ -26,13 +26,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Unlike the settings, the video tools are not worth a backup.
+	// Unlike the settings, what is in here is not worth a backup.
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		log.Fatal(err)
 	}
 	notifier := notifications.New()
-	service := app.New(filepath.Join(settings, "Cosmic"), filepath.Join(cache, "Cosmic", "tools"), notifier)
+	service := app.New(filepath.Join(settings, "Cosmic"), filepath.Join(cache, "Cosmic"), notifier)
 
 	var window *application.WebviewWindow
 	show := func() {
