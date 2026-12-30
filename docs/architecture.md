@@ -621,3 +621,6 @@ range of a file.
 3. A place for the updates. Until `internal/update/feed.json` has an address and a key, Cosmic does not look for any.
 4. A sign-in window for video sites, so that nobody needs Firefox or a `cookies.txt` file.
 5. The browser extension in the stores of Chrome, Edge and Firefox, and its cookies for video pages.
+6. A video that plays on a website yt-dlp does not know. The extension watches which addresses the page
+   asks for, and offers "Download this video". That needs the permission `webRequest`, so the stores
+   review the extension again. DRM-protected video stays out.
