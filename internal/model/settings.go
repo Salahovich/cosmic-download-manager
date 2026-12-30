@@ -1,0 +1,93 @@
+package model
+
+// What the computer can do when everything is done.
+const (
+	SleepWhenDone    = "sleep"
+	ShutDownWhenDone = "shutdown"
+	QuitWhenDone     = "quit"
+)
+
+type WhenDone struct {
+	Action string `json:"action"`
+	// At is when it happens, in milliseconds. It is only set in the last minute.
+	At *int64 `json:"at,omitempty"`
+}
+
+type Settings struct {
+	Folder       string `json:"folder"`
+	SortByKind   bool   `json:"sortByKind"`
+	Simultaneous int    `json:"simultaneous"`
+	Connections  int    `json:"connections"`
+	Tries        int    `json:"tries"`
+	SpeedLimit   int64  `json:"speedLimit"`
+	Theme        string `json:"theme"`
+	Density      string `json:"density"`
+	// Layout is "list" or "cards".
+	Layout string `json:"layout"`
+	// ShowSpeed puts the total speed above the list.
+	ShowSpeed bool `json:"showSpeed"`
+	// NarrowSidebar leaves only the icons of the sidebar.
+	NarrowSidebar bool `json:"narrowSidebar"`
+	// ClosedSections are the closed parts of the list, such as "failed finished".
+	ClosedSections     string `json:"closedSections"`
+	StartWithSystem    bool   `json:"startWithSystem"`
+	OfferCopiedLinks   bool   `json:"offerCopiedLinks"`
+	NotifyWhenFinished bool   `json:"notifyWhenFinished"`
+	NotifyWhenFailed   bool   `json:"notifyWhenFailed"`
+	// VideoQuality is chosen until the person picks another one.
+	VideoQuality string `json:"videoQuality"`
+	// SignIn is where the person is signed in to video sites: empty for nowhere,
+	// "firefox", or the path of a cookies.txt file.
+	SignIn string `json:"signIn"`
+	// AskBrowserLinks opens the window for each link from a browser. Otherwise files start at once.
+	AskBrowserLinks bool `json:"askBrowserLinks"`
+	// SmallWindow shows a download from a browser in a window of its own instead of the whole app.
+	SmallWindow bool `json:"smallWindow"`
+	// KeepAwake stops the computer from going to sleep while something is downloading.
+	KeepAwake bool `json:"keepAwake"`
+	// Proxy is "system", "none", or "own" for the one in the next three.
+	Proxy         string `json:"proxy"`
+	ProxyAddress  string `json:"proxyAddress"`
+	ProxyUser     string `json:"proxyUser"`
+	ProxyPassword string `json:"proxyPassword"`
+	// UploadLimit is for all torrents together, in bytes per second. 0 means no limit.
+	UploadLimit int64 `json:"uploadLimit"`
+	// Share is how long a finished torrent is given to others: "even" until they got as
+	// much as the person did, "always" until it is stopped, or "never".
+	Share string `json:"share"`
+	// KnowsTorrents is true once the person has read how torrents work.
+	KnowsTorrents bool `json:"knowsTorrents"`
+	// AutoUpdate looks for a newer Cosmic from time to time.
+	AutoUpdate bool `json:"autoUpdate"`
+	// SecurityCheck looks for threats in each finished file.
+	SecurityCheck bool `json:"securityCheck"`
+}
+
+func DefaultSettings(folder string) Settings {
+	return Settings{
+		Folder:             folder,
+		Simultaneous:       3,
+		Tries:              5,
+		Theme:              "system",
+		Density:            "comfortable",
+		Layout:             "list",
+		ShowSpeed:          true,
+		OfferCopiedLinks:   true,
+		NotifyWhenFinished: true,
+		NotifyWhenFailed:   true,
+		VideoQuality:       "1080",
+		AskBrowserLinks:    true,
+		SmallWindow:        true,
+		KeepAwake:          true,
+		Proxy:              "system",
+		Share:              ShareEven,
+		AutoUpdate:         true,
+		SecurityCheck:      true,
+	}
+}
+
+const (
+	ShareEven   = "even"
+	ShareAlways = "always"
+	ShareNever  = "never"
+)

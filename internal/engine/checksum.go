@@ -139,7 +139,7 @@ func (e *Engine) verify(d *model.Download) {
 			d.Step = ""
 			// Otherwise it goes on after the next start.
 			if d.Security == nil || d.Security.Rating != "" {
-				e.justEnded = append(e.justEnded, *d)
+				e.news.ended = append(e.news.ended, *d)
 			}
 			e.touch(d)
 		}

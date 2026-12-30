@@ -38,7 +38,7 @@ func (e *Engine) Group(ids []string, name string) error {
 		changed = append(changed, d.ID)
 	}
 	if len(changed) > 0 {
-		e.groups, e.groupsChanged = append(e.groups, group), true
+		e.groups, e.news.groups = append(e.groups, group), true
 	}
 	changed = append(changed, e.tidyGroups()...)
 	e.mu.Unlock()
@@ -73,7 +73,7 @@ func (e *Engine) EditGroup(id string, changes GroupChanges) error {
 		if changes.Collapsed != nil {
 			g.Collapsed = *changes.Collapsed
 		}
-		e.groupsChanged = true
+		e.news.groups = true
 	}
 	e.nudge()
 	e.mu.Unlock()
@@ -97,7 +97,7 @@ func (e *Engine) tidyGroups() (loose []string) {
 	if len(e.groups) == before {
 		return nil
 	}
-	e.groupsChanged = true
+	e.news.groups = true
 	for _, d := range e.list {
 		if d.Group != "" && !busy[d.Group] {
 			d.Group = ""

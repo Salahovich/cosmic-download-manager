@@ -30,7 +30,7 @@ func (e *Engine) measure(now time.Time) {
 		}
 		running = true
 		bytes += e.count(d, j, passed)
-		e.changed[id] = true
+		e.news.downloads[id] = true
 	}
 	if !running || passed <= 0 {
 		return

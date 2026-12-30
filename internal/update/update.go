@@ -4,14 +4,9 @@
 package update
 
 import (
-	"bytes"
 	"context"
 	"crypto/ed25519"
-	"crypto/sha256"
 	_ "embed"
-	"encoding/base64"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -19,7 +14,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -36,42 +30,6 @@ const (
 	stalled   = time.Minute
 	told      = 250 * time.Millisecond
 )
-
-// Release is one version, as the feed describes it.
-type Release struct {
-	Version string `json:"version"`
-	URL     string `json:"url"`
-	Size    int64  `json:"size"`
-	// SHA256 is in small hex letters.
-	SHA256 string `json:"sha256"`
-	// Notes say what is new, one sentence each.
-	Notes []string `json:"notes"`
-}
-
-// Signed is the feed: the text of a release, and the signature of exactly that text.
-type Signed struct {
-	Release   string `json:"release"`
-	Signature []byte `json:"signature"`
-}
-
-// Feed says where to look, and whose signature counts. Without both, there are no updates.
-type Feed struct {
-	Address string `json:"address"`
-	// Key is an ed25519 public key.
-	Key []byte `json:"key"`
-}
-
-//go:embed feed.json
-var feed []byte
-
-// BuiltIn is the feed of this program.
-func BuiltIn() Feed {
-	var f Feed
-	if err := json.Unmarshal(feed, &f); err != nil {
-		return Feed{}
-	}
-	return f
-}
 
 // Status is what the interface shows.
 type Status struct {
@@ -124,14 +82,6 @@ func New(folder, current string, f Feed, possible bool, proxy func(*http.Request
 	}
 	u.status = Status{Current: current, Notes: []string{}, Possible: possible && f.Address != "" && len(f.Key) == ed25519.PublicKeySize}
 	return u
-}
-
-// checkAddress only allows this computer without encryption, for tests.
-func checkAddress(address *url.URL) error {
-	if address.Scheme != "https" && address.Hostname() != "127.0.0.1" {
-		return errors.New("the address is not encrypted")
-	}
-	return nil
 }
 
 func (u *Updater) Status() Status {
@@ -239,146 +189,6 @@ func (u *Updater) ask(ctx context.Context) (Release, error) {
 	return Open(text, u.feed.Key)
 }
 
-// Open checks the signature of a feed and returns the release in it.
-func Open(text []byte, key ed25519.PublicKey) (Release, error) {
-	var signed Signed
-	if err := json.Unmarshal(text, &signed); err != nil {
-		return Release{}, errors.New("the answer makes no sense")
-	}
-	if len(key) != ed25519.PublicKeySize || !ed25519.Verify(key, []byte(signed.Release), signed.Signature) {
-		return Release{}, errors.New("its signature is wrong")
-	}
-	var release Release
-	if err := json.Unmarshal([]byte(signed.Release), &release); err != nil {
-		return Release{}, errors.New("the answer makes no sense")
-	}
-	address, err := url.Parse(release.URL)
-	if err != nil || !semver.IsValid("v"+release.Version) || release.Size <= 0 || release.Size > largest || len(release.SHA256) != sha256.Size*2 {
-		return Release{}, errors.New("the answer makes no sense")
-	}
-	return release, checkAddress(address)
-}
-
-// Sign makes the feed for a release.
-func Sign(release Release, key ed25519.PrivateKey) ([]byte, error) {
-	text, err := json.Marshal(release)
-	if err != nil {
-		return nil, err
-	}
-	return json.MarshalIndent(Signed{Release: string(text), Signature: ed25519.Sign(key, text)}, "", "  ")
-}
-
-func (u *Updater) get(ctx context.Context, address string) (*http.Response, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
-	if err != nil {
-		return nil, errors.New("the address is wrong")
-	}
-	if err := checkAddress(request.URL); err != nil {
-		return nil, err
-	}
-	request.Header.Set("User-Agent", "Cosmic/"+u.Status().Current)
-	response, err := u.client.Do(request)
-	if err != nil {
-		return nil, plain(err)
-	}
-	if response.StatusCode != http.StatusOK {
-		response.Body.Close()
-		return nil, fmt.Errorf("the server answers with %d", response.StatusCode)
-	}
-	return response, nil
-}
-
-// plain leaves out the address, which means nothing to the person.
-func plain(err error) error {
-	var wrapped *url.Error
-	switch {
-	case errors.Is(err, context.DeadlineExceeded):
-		return errors.New("the server does not answer")
-	case errors.As(err, &wrapped):
-		return wrapped.Err
-	}
-	return err
-}
-
-func (u *Updater) path(release Release) string {
-	return filepath.Join(u.folder, "Cosmic-"+release.Version+"-setup.exe")
-}
-
-// sweep deletes installers of other versions.
-func (u *Updater) sweep(release Release, newer bool) {
-	files, _ := filepath.Glob(filepath.Join(u.folder, "Cosmic-*-setup.exe*"))
-	for _, file := range files {
-		if !newer || file != u.path(release) {
-			_ = os.Remove(file)
-		}
-	}
-}
-
-// check compares a file with what was signed.
-func check(path string, release Release) error {
-	file, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-	sum := sha256.New()
-	size, err := io.Copy(sum, file)
-	if err != nil {
-		return err
-	}
-	if size != release.Size || hex.EncodeToString(sum.Sum(nil)) != strings.ToLower(release.SHA256) {
-		return errors.New("the installer is not the right one")
-	}
-	return nil
-}
-
-func (u *Updater) download(ctx context.Context, release Release, path string) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	response, err := u.get(ctx, release.URL)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	if err := os.MkdirAll(u.folder, 0o755); err != nil {
-		return err
-	}
-	part := path + ".part"
-	file, err := os.Create(part)
-	if err != nil {
-		return err
-	}
-	defer os.Remove(part)
-	timer := time.AfterFunc(stalled, cancel)
-	defer timer.Stop()
-	var last time.Time
-	var received int64
-	report := writer(func(p []byte) (int, error) {
-		timer.Reset(stalled)
-		received += int64(len(p))
-		if time.Since(last) > told {
-			last = time.Now()
-			u.change(func(s *Status) { s.Received = received })
-		}
-		return len(p), nil
-	})
-	_, err = io.Copy(io.MultiWriter(file, report), io.LimitReader(response.Body, release.Size+1))
-	if err = errors.Join(err, file.Sync(), file.Close()); err != nil {
-		if errors.Is(err, context.Canceled) {
-			return errors.New("the server stopped sending")
-		}
-		return err
-	}
-	if err := check(part, release); err != nil {
-		return err
-	}
-	return os.Rename(part, path)
-}
-
-type writer func([]byte) (int, error)
-
-func (w writer) Write(p []byte) (int, error) { return w(p) }
-
 // Install starts the installer, which waits until Cosmic has quit. With again, it
 // opens Cosmic afterwards. It returns false when there is nothing to install.
 func (u *Updater) Install(again bool) (bool, error) {
@@ -412,17 +222,4 @@ func (u *Updater) Install(again bool) (bool, error) {
 func Installed(program string) bool {
 	_, err := os.Stat(filepath.Join(filepath.Dir(program), "uninstall.exe"))
 	return err == nil
-}
-
-// EncodeKey and DecodeKey are for the file with the private key.
-func EncodeKey(key ed25519.PrivateKey) []byte {
-	return []byte(base64.StdEncoding.EncodeToString(key.Seed()) + "\n")
-}
-
-func DecodeKey(text []byte) (ed25519.PrivateKey, error) {
-	seed, err := base64.StdEncoding.DecodeString(string(bytes.TrimSpace(text)))
-	if err != nil || len(seed) != ed25519.SeedSize {
-		return nil, errors.New("this is not a key")
-	}
-	return ed25519.NewKeyFromSeed(seed), nil
 }

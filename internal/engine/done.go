@@ -23,7 +23,7 @@ func (e *Engine) SetWhenDone(action string) error {
 	if action != "" && !e.unfinished() {
 		return errors.New("There is nothing left to wait for.")
 	}
-	e.whenDone, e.whenDoneChanged = model.WhenDone{Action: action}, true
+	e.whenDone, e.news.whenDone = model.WhenDone{Action: action}, true
 	e.nudge()
 	return nil
 }
@@ -62,10 +62,10 @@ func (e *Engine) checkDone() {
 	case !busy && e.whenDone.At == nil:
 		at := new(time.Now().Add(lastMinute).UnixMilli())
 		e.whenDone.At = at
-		e.whenDoneChanged = true
+		e.news.whenDone = true
 		time.AfterFunc(lastMinute, func() { e.actWhenDone(at) })
 	case busy && e.whenDone.At != nil:
-		e.whenDone.At, e.whenDoneChanged = nil, true
+		e.whenDone.At, e.news.whenDone = nil, true
 	}
 }
 
@@ -77,7 +77,7 @@ func (e *Engine) actWhenDone(at *int64) {
 		return
 	}
 	action := e.whenDone.Action
-	e.whenDone, e.whenDoneChanged = model.WhenDone{}, true
+	e.whenDone, e.news.whenDone = model.WhenDone{}, true
 	e.nudge()
 	e.mu.Unlock()
 	if e.events.Done != nil {

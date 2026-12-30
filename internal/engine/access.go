@@ -20,16 +20,11 @@ const (
 
 // Remember keeps how a browser would ask for a link, until it is downloaded.
 func (e *Engine) Remember(link string, access *model.Access) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if len(e.access) >= mostRemembered {
-		clear(e.access)
-	}
 	if access == nil || access.Empty() {
-		delete(e.access, link)
+		e.access.forget(link)
 		return
 	}
-	e.access[link] = access
+	e.access.keep(link, access)
 }
 
 // CheckLink returns an error for what is no web link and no magnet link.
@@ -41,9 +36,8 @@ func (e *Engine) CheckLink(link string) error {
 }
 
 func (e *Engine) accessTo(link string) *model.Access {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.access[link]
+	access, _ := e.access.of(link)
+	return access
 }
 
 // Fits tells whether the server sends Cosmic the same file that a browser is

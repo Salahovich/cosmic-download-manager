@@ -56,20 +56,13 @@ func (e *Engine) LookInside(ctx context.Context, link string) ([]model.TorrentFi
 	case err != nil:
 		return nil, &model.Failure{Message: "Cosmic cannot choose from this " + archive.NameOf(format) + " file: " + reason(err) + ".", Advice: "Download all of it."}
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if len(e.looked) >= mostLooked {
-		clear(e.looked)
-	}
-	e.looked[link] = looked{listing, info}
+	e.looked.keep(link, looked{listing, info})
 	return listing.Files, nil
 }
 
 // addInside makes a download out of the chosen files of an archive.
 func (e *Engine) addInside(entry model.NewDownload, name string) (*model.Download, error) {
-	e.mu.Lock()
-	found, ok := e.looked[entry.URL]
-	e.mu.Unlock()
+	found, ok := e.looked.of(entry.URL)
 	if !ok {
 		return nil, errors.New("Look inside the file once more, then choose from it.")
 	}
