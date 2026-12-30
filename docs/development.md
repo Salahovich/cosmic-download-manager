@@ -54,5 +54,32 @@ and then twice a day. The request says which version asks, and nothing else.
   shutdown of Windows leaves it for later.
 - A copy that was not installed never looks for updates. It has no `uninstall.exe` next to it.
 
-The private key is a file outside of the project. Whoever has it can replace Cosmic on every computer, and without it
-nobody gets updates any more.
+The private key is a file outside of the project, and the secret `COSMIC_UPDATE_KEY` on GitHub has the same text. Whoever has
+it can replace Cosmic on every computer, and without it nobody gets updates any more. `go run ./cmd/release key <file>` made
+it, and wrote the public half to `internal/update/feed.json`.
+
+## Releases
+
+Three workflows in [.github/workflows](../.github/workflows) run on GitHub:
+
+| Workflow | When | Does |
+| --- | --- | --- |
+| Checks | For a pull request, and as the first part of a release | Tests the interface, the extension and the engine, and builds the website and the installer |
+| Release | After each change of `master` | Publishes the version in `frontend/package.json` if it is not out yet |
+| Website | After a change of the website or the interface, and after a release | Puts `site` on GitHub Pages |
+
+- **What was tested is what gets published.** The release takes the installer that the checks have built from the same commit.
+- **Only the last job can publish.** It alone may write releases and read the key, in the environment `release`. The jobs
+  that run tests and packages of other people have neither. Actions are pinned to a commit.
+- **A release is complete or not there.** GitHub keeps it as a draft until the installer, the two packages of the extension and
+  `latest.json` are uploaded. The address in `feed.json` always leads to the `latest.json` of the newest one.
+- **Without the key** the first version is published with a warning, because nobody waits for an update yet. Every later one
+  stops there.
+- **Where a file comes from** can be checked: `gh attestation verify <file> --repo Salahovich/cosmic-download-manager`.
+
+## The website
+
+[site](../site) is plain HTML, CSS and JavaScript. `site/build.mjs` adds the interface of Cosmic, which runs in a browser with
+made-up downloads, so the demo and the small window on the page are always the real ones. `?demo` makes them dark and ready to
+use. The meteors at the top follow the rules of the engine: a connection that is done takes over half of what the slowest
+one has left.

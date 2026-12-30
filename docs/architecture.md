@@ -124,6 +124,5 @@ range of a file.
 1. Benchmarks against aria2 and IDM, on a server with a limit per connection and on a far one. The
    goal is to be at least as fast as the best of them everywhere.
 2. A certificate for the installer. Without one, Windows warns about it the first time.
-3. A place for the updates. Until `internal/update/feed.json` has an address and a key, Cosmic does not look for any.
-4. A sign-in window for video sites, so that nobody needs Firefox or a `cookies.txt` file.
-5. The browser extension in the stores of Chrome, Edge and Firefox.
+3. A sign-in window for video sites, so that nobody needs Firefox or a `cookies.txt` file.
+4. The browser extension in the stores of Chrome, Edge and Firefox.

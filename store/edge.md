@@ -6,7 +6,8 @@ What to enter at [Partner Center](https://partner.microsoft.com/dashboard/micros
 **Before you press Publish:**
 
 1. Cosmic itself can be downloaded by anyone. The extension does nothing without it, and a tester has to try it.
-2. [privacy.html](privacy.html) is on a public address.
+2. [privacy.html](privacy.html) is on a public address. The website has it:
+   <https://salahovich.github.io/cosmic-download-manager/privacy.html>
 3. The Cosmic of point 1 knows the id that Edge gave the extension (`EdgeID` in `extension/extension.go`, CRX ID on the
    page Extension overview). Older ones refuse the extension from the store.
 
@@ -41,7 +42,7 @@ Category: Productivity. Mature content: no.
 **Data usage:** Authentication information, Web history and Website content. Not User activity, which Edge describes
 as clicks, scrolling and keys. Then tick all statements below it. They are true: nothing is sold, used for something else, or used for credit.
 
-**Privacy policy:** the public address of `privacy.html`.
+**Privacy policy:** <https://salahovich.github.io/cosmic-download-manager/privacy.html>
 
 ## Store listing
 
@@ -78,9 +79,7 @@ Logo: `logo.png`. Small promotional tile: `tile.png`. Screenshots: the three wit
 
 ## Notes for certification
 
-Replace the link first.
-
-> The extension needs the Cosmic app for Windows: LINK TO COSMIC
+> The extension needs the Cosmic app for Windows: https://github.com/Salahovich/cosmic-download-manager/releases/latest
 >
 > 1. Install and open Cosmic. Go to Settings, Browsers, and press Set up next to Microsoft Edge.
 > 2. Click Cosmic in the toolbar of Edge. The panel says Connected.

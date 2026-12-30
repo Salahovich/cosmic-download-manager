@@ -4,6 +4,10 @@
 
 A fast download manager for Windows, written in Go with [Wails](https://wails.io) and React.
 
+**[Website, with a demo that runs in your browser](https://salahovich.github.io/cosmic-download-manager/)** ·
+**[Download](https://github.com/Salahovich/cosmic-download-manager/releases/latest)** ·
+[What is new](CHANGELOG.md)
+
 **Status:** downloads direct `http` and `https` links, videos from YouTube, X, Instagram, Facebook,
 TikTok and many other sites, and torrents. [docs/architecture.md](docs/architecture.md) explains how it works and what is missing.
 
@@ -114,19 +118,19 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | `store` | Texts, pictures and privacy policy for the extension stores |
 | `cmd` | Small programs for the work on Cosmic: test files, licences, versions, the extension |
 | `frontend/src` | Interface, with a folder for each part |
+| `site` | The website. `node site/build.mjs` puts it together in `site/dist` |
+| `.github` | Checks for every pull request, the release and the website |
 | `docs` | How it works. Begin with [architecture.md](docs/architecture.md), which also lists all packages and folders |
 | `build` | Icons, app details and the installer |
 
 ### A new version
 
-1. `go run ./cmd/release version 0.2.0` writes the version everywhere.
-2. `wails3 package` makes the installer.
-3. `go run ./cmd/release feed -key <key file> -url <folder on the web> "What is new."` writes `bin/latest.json`.
-4. Upload the installer, and then `latest.json`. Every installed Cosmic finds them within half a day.
+1. `go run ./cmd/release version 0.2.0` writes the version everywhere, and makes room for it in [CHANGELOG.md](CHANGELOG.md).
+2. Say there what is new, and merge both into `master`.
 
-Once, before the first of them: `go run ./cmd/release key <file outside of the project>` makes the key, and the address of
-`latest.json` goes into `internal/update/feed.json`. Until then, Cosmic does not look for updates. Keep a copy of the key in a
-safe place: nobody gets updates without it, and whoever has it can replace Cosmic everywhere.
+GitHub does the rest: it tests everything, publishes the installer with the lines of the changelog, signs the update, and
+puts the new version on the website. Every installed Cosmic finds it within half a day.
+[docs/development.md](docs/development.md#releases) explains the steps and the key.
 
 ### Test files
 

@@ -1,0 +1,178 @@
+.browser {
+  padding-block: clamp(5rem, 11vw, 9rem);
+}
+
+.page {
+  position: relative;
+  overflow: hidden;
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+  border-radius: 16px;
+  background: #f6f5fb;
+  color: #1b1d33;
+}
+
+.page-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3rem;
+  padding-inline: 1.125rem;
+  background: #dcd8ec;
+}
+
+.page-bar i {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  border-radius: 50%;
+  background: #b5afd2;
+}
+
+.page-bar span {
+  flex: 1;
+  max-width: 32rem;
+  margin-left: 1rem;
+  padding: 0.25rem 0.875rem;
+  border-radius: 8px;
+  background: #f6f5fb;
+  color: #55577a;
+  font-size: 0.875rem;
+}
+
+.page-body {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  gap: 2.5rem;
+  min-height: 33rem;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+.film {
+  position: relative;
+  align-self: start;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background: #060814;
+  color: var(--pale);
+}
+
+.film canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.film-name {
+  position: absolute;
+  bottom: 0.875rem;
+  left: 1rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+/* The same button that the extension draws. */
+.pill {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 12px;
+  background: rgb(17 17 17 / 92%);
+  color: #f5f5f5;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.pill svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.pill:hover {
+  background: #2a2a2e;
+}
+
+.page-files > p {
+  margin: 0.5rem 0 1.25rem;
+  color: #55577a;
+}
+
+.page-link {
+  display: block;
+  min-height: 2.75rem;
+  padding: 0;
+  color: #1f4fd6;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.page-link:hover {
+  color: #0d2f96;
+}
+
+/* Cosmic's small window, in its real size of 640 by 250. */
+.popup {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  width: 640px;
+  max-width: calc(100% - 3rem);
+  animation: popup 420ms var(--out);
+  transition: height 320ms var(--out);
+}
+
+.popup iframe {
+  width: 640px;
+  height: 250px;
+  border: 0;
+  border-radius: 10px;
+  background: #111;
+  box-shadow: 0 24px 70px rgb(16 20 43 / 45%);
+  transform-origin: 0 0;
+  transition: height 320ms var(--out);
+}
+
+.popup-close {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  border-radius: 10px;
+  background: var(--night);
+  color: var(--pale);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+@keyframes popup {
+  from {
+    opacity: 0;
+    translate: 0 1.5rem;
+  }
+}
+
+.browser-list {
+  max-width: 78ch;
+  margin-top: 1.5rem;
+  color: var(--dim);
+}
+
+@media (width < 860px) {
+  .page-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    padding-bottom: 18rem;
+  }
+
+  .popup {
+    right: 1rem;
+    bottom: 1rem;
+    max-width: calc(100% - 2rem);
+  }
+}

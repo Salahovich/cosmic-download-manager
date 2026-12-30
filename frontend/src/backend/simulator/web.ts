@@ -6,6 +6,9 @@ import { GB, KB, MB, pause, random } from './chance'
 import { magnet, NIGHT_SKY } from './torrents'
 import { isFile, VIDEO_SITES, videoInfo } from './videos'
 
+/** The film on the invented page of Cosmic's website. */
+const FILM = 'https://observatory.example/film/'
+
 /** Made-up websites: what is behind their links, and which files they have. */
 export class Web {
   /** What was said about each link. */
@@ -27,7 +30,8 @@ export class Web {
       this.inspected.set(url, source)
       return { ...this.torrentInfo(magnet('e', name.replace('.torrent', ''))), source }
     }
-    if (VIDEO_SITES.has(siteOf(url).id ?? '') && !isFile(name)) return this.inspectVideo(url, name, tools)
+    if ((VIDEO_SITES.has(siteOf(url).id ?? '') || url.startsWith(FILM)) && !isFile(name))
+      return this.inspectVideo(url, name, tools)
     if (name.endsWith('.html') || !name.includes('.')) {
       return { url, name, kind: 'other', size: 90 * KB, resumable: false, page: true }
     }
@@ -56,7 +60,9 @@ export class Web {
     if (!tools) {
       return { url, name, kind: 'video', resumable: true, video: true, needsTools: true }
     }
-    const video = this.inspected.get(url) ?? videoInfo(url, 'Northern lights over the fjord')
+    const video =
+      this.inspected.get(url) ??
+      videoInfo(url, url.startsWith(FILM) ? 'Night over the observatory' : 'Northern lights over the fjord')
     if (!url.includes('/playlist')) return video
     const entries = Array.from({ length: 4 }, (_, index): LinkInfo => {
       const own = `https://www.youtube.com/watch?v=light-${index + 1}`

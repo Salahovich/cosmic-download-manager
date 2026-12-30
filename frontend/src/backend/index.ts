@@ -10,6 +10,8 @@ function start<Kind extends Backend & { start: () => void }>(backend: Kind): Bac
 }
 
 const query = new URLSearchParams(location.search)
+/** On the website: how Cosmic looks after the first days, and always dark like the page around it. */
+const demo = query.has('demo')
 const many = Number(query.get('downloads'))
 
 /** Names the small window this page is in. Undefined in the window of Cosmic. */
@@ -28,6 +30,11 @@ export const backend: Backend = start(
             ? torrentSamples()
             : query.has('security')
               ? securitySamples()
-              : undefined,
+              : // Its small window has no other downloads to wait for.
+                demo && smallKey
+                ? []
+                : undefined,
+        demo ? { theme: 'dark' } : {},
+        demo,
       ),
 )

@@ -37,8 +37,10 @@ export class Simulator extends DownloadList implements Backend {
   private readonly newer = new Updates()
   private torrentStatus: TorrentApp = { on: false, files: false, links: false }
 
-  constructor(downloads = samples(), settings: Partial<Settings> = {}) {
+  /** With tools, the programs for videos are there already. */
+  constructor(downloads = samples(), settings: Partial<Settings> = {}, tools = false) {
     super(downloads, settings)
+    if (tools) this.state = { ...this.state, tools: { ...TOOLS, ready: true } }
   }
 
   inspect(url: string): Promise<LinkInfo> {
@@ -72,7 +74,10 @@ export class Simulator extends DownloadList implements Backend {
   }
 
   async swarm(id: string, blocks: number): Promise<Swarm> {
-    return swarmOf(this.state.downloads.find((download) => download.id === id)!, blocks)
+    return swarmOf(
+      this.state.downloads.find((download) => download.id === id)!,
+      blocks,
+    )
   }
 
   /** Made from the name, so the same file always has the same one. */
@@ -152,7 +157,10 @@ export class Simulator extends DownloadList implements Backend {
     return () => {}
   }
 
-  async sizeSmall(): Promise<void> {}
+  /** On the website the small window is a frame, and the page around it changes its height. */
+  async sizeSmall(_: string, height: number): Promise<void> {
+    if (window.parent !== window) window.parent.postMessage({ height }, location.origin)
+  }
 
   addFromSmall(_: string, download: NewDownload): Promise<void> {
     return this.add([download])

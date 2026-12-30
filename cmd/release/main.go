@@ -5,9 +5,13 @@
 //	    makes the key that signs updates, once. Everyone who has this file can
 //	    replace Cosmic on every computer, so it must never be in the project.
 //	go run ./cmd/release version 0.2.0
-//	    writes the version everywhere.
-//	go run ./cmd/release feed -key ../cosmic.key -url https://… "What is new." "More that is new."
-//	    writes bin/latest.json for the installer in bin. Upload both.
+//	    writes the version everywhere, and makes room for it in CHANGELOG.md.
+//	go run ./cmd/release notes
+//	    prints what is new in this version.
+//	go run ./cmd/release feed -url https://…
+//	    writes bin/latest.json for the installer in bin. The key is in COSMIC_UPDATE_KEY, or in the file after -key.
+//
+// GitHub does the last two by itself, see .github/workflows/release.yml.
 package main
 
 import (
@@ -34,6 +38,9 @@ import (
 const (
 	details  = "frontend/package.json"
 	feedFile = "internal/update/feed.json"
+	// keyName is where GitHub puts the key, so that it is never in a file there.
+	keyName = "COSMIC_UPDATE_KEY"
+	usage   = "say key, version, notes or feed"
 )
 
 // places are the files with the version, and what stands around it.
@@ -49,7 +56,7 @@ var places = map[string]string{
 func main() {
 	log.SetFlags(0)
 	if len(os.Args) < 2 {
-		log.Fatal("say key, version or feed")
+		log.Fatal(usage)
 	}
 	var err error
 	switch arguments := os.Args[2:]; os.Args[1] {
@@ -57,10 +64,12 @@ func main() {
 		err = makeKey(arguments)
 	case "version":
 		err = setVersion(arguments)
+	case "notes":
+		err = printNotes()
 	case "feed":
 		err = makeFeed(arguments)
 	default:
-		err = errors.New("say key, version or feed")
+		err = errors.New(usage)
 	}
 	if err != nil {
 		log.Fatal(err)
@@ -127,7 +136,11 @@ func setVersion(arguments []string) error {
 			return err
 		}
 	}
-	return nil
+	text, err := readText(changelog)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(changelog, []byte(withPart(text, arguments[0])), 0o644)
 }
 
 func version() (string, error) {
@@ -147,15 +160,21 @@ func version() (string, error) {
 
 func makeFeed(arguments []string) error {
 	flags := flag.NewFlagSet("feed", flag.ExitOnError)
-	keyFile := flags.String("key", "", "the file with the key")
+	keyFile := flags.String("key", "", "the file with the key, instead of "+keyName)
 	folder := flags.String("url", "", "the address of the folder that the installer is uploaded to")
 	_ = flags.Parse(arguments)
-	if *keyFile == "" || *folder == "" || flags.NArg() == 0 {
-		return errors.New("say -key, -url and what is new")
+	if *folder == "" {
+		return errors.New("say -url")
 	}
-	text, err := os.ReadFile(*keyFile)
+	news, err := notes()
 	if err != nil {
 		return err
+	}
+	text := []byte(os.Getenv(keyName))
+	if *keyFile != "" {
+		if text, err = os.ReadFile(*keyFile); err != nil {
+			return err
+		}
 	}
 	key, err := update.DecodeKey(text)
 	if err != nil {
@@ -170,7 +189,7 @@ func makeFeed(arguments []string) error {
 	if err != nil {
 		return err
 	}
-	release := update.Release{Version: number, URL: address, Notes: flags.Args()}
+	release := update.Release{Version: number, URL: address, Notes: news}
 	if release.Size, release.SHA256, err = sum(filepath.Join("bin", name)); err != nil {
 		return err
 	}
