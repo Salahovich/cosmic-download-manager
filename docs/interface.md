@@ -57,6 +57,13 @@ fades in as a whole. Times and curves are shared through
 [motion.ts](../frontend/src/lib/motion.ts) and the variables in `styles/base.css`. Windows can turn
 animations off, and then Cosmic has none.
 
+**Themes.** All colours are variables. [base.css](../frontend/src/styles/base.css) has the usual ones, and
+[themes.css](../frontend/src/styles/themes.css) has the same list for each other theme (`data-palette`), with one colour
+for light and one for dark. A [test](../frontend/src/lib/palettes.test.ts) checks that a theme is complete and that its text
+can be read. Blue for a fast and red for a slow connection mean something, so no theme changes them. The page remembers
+the last look by itself, so it does not begin in other colours while the engine starts. For the small window, Go
+has the first colour in [look.go](../internal/app/look.go).
+
 **The parts of a file** ([Parts.tsx](../frontend/src/downloads/Parts.tsx)) have two views, and the choice is a setting for
 all downloads. Blocks show how much of the file is there and where. The line with its list compares connections. A
 block is an equal slice of the file, not a connection, so their number depends on the width of the window and

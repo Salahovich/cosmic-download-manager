@@ -45,6 +45,10 @@ bad file. Settings, Downloads turns the check off.
 
 ![Statistics page with speed for each day](docs/statistics.png)
 
+Settings, Appearance has six themes, each for light and dark.
+
+![The six themes, with Nebula chosen](docs/themes.png)
+
 ## Files on a website
 
 Paste a link to a page and press "Find files on this page". Cosmic lists its pictures, videos, sounds and other files, and

@@ -24,7 +24,7 @@
   height: 100%;
   overflow: hidden;
   border-radius: 5px;
-  background: light-dark(#a6a6b0, #5a5a62);
+  background: var(--idle);
   translate: calc((var(--progress) - 1) * 100%);
   transition:
     translate 300ms var(--out),

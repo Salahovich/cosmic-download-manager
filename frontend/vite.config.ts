@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 
@@ -14,4 +14,6 @@ export default defineConfig({
   // Older targets turn light-dark() into colours that follow Windows and ignore the theme chosen in the app.
   build: { target: ['chrome130', 'safari18'] },
   plugins: [react()],
+  // A test reads the colours of the themes.
+  test: { css: true },
 })

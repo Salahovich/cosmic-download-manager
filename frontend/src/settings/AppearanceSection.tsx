@@ -1,4 +1,5 @@
 import type { Density, Layout, Theme } from '../backend/types'
+import { PaletteChoice } from './PaletteChoice'
 import { type SectionProps, Segments, Setting, Switch } from './parts'
 
 const THEMES: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' }
@@ -8,9 +9,10 @@ const DENSITIES: Record<Density, string> = { comfortable: 'Comfortable', compact
 export function AppearanceSection({ settings, save }: SectionProps) {
   return (
     <>
-      <Setting title="Theme" note="System follows the colours of Windows.">
+      <PaletteChoice value={settings.palette} onChange={(palette) => save({ palette })} />
+      <Setting title="Light or dark" note="System does the same as Windows.">
         <Segments
-          label="Theme"
+          label="Light or dark"
           options={THEMES}
           value={settings.theme}
           onChange={(theme) => save({ theme })}

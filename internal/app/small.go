@@ -114,15 +114,6 @@ func (s *Service) openSmall(link BrowserLink, id string) bool {
 	return true
 }
 
-// surface is the colour that the page of a small window begins with, so that it does not flash.
-func (s *Service) surface() application.RGBA {
-	theme := s.engine.Settings().Theme
-	if theme == "light" || theme == "system" && !application.Get().Env.IsDarkMode() {
-		return application.NewRGB(255, 255, 255)
-	}
-	return application.NewRGB(17, 17, 17)
-}
-
 func (s *Service) goesOn(key string) bool {
 	w := s.small(key)
 	if w.download == "" {

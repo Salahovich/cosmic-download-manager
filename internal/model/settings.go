@@ -20,7 +20,10 @@ type Settings struct {
 	Connections  int    `json:"connections"`
 	Tries        int    `json:"tries"`
 	SpeedLimit   int64  `json:"speedLimit"`
-	Theme        string `json:"theme"`
+	// Theme is "system", "light" or "dark".
+	Theme string `json:"theme"`
+	// Palette is one of the coloured themes, see frontend/src/styles/themes.css.
+	Palette string `json:"palette"`
 	Density      string `json:"density"`
 	// Layout is "list" or "cards".
 	Layout string `json:"layout"`
@@ -75,6 +78,7 @@ func DefaultSettings(folder string) Settings {
 		Simultaneous:       3,
 		Tries:              5,
 		Theme:              "system",
+		Palette:            "cosmic",
 		Density:            "comfortable",
 		Layout:             "list",
 		PartsView:          "blocks",

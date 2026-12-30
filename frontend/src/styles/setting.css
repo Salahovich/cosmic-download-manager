@@ -102,7 +102,7 @@
 }
 
 .segments label:has(:checked) {
-  background: light-dark(#fff, #333);
+  background: light-dark(#fff, color-mix(in oklab, var(--control), white 4%));
   color: var(--text);
 }
 

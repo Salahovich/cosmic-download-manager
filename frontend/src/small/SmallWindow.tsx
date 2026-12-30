@@ -68,7 +68,7 @@ export function SmallWindow({ id }: { id: string }) {
     void ready()
   }, [running, ready, size])
 
-  useTheme(state?.settings.theme)
+  useTheme(state?.settings)
 
   useEffect(() => {
     const keyDown = (event: KeyboardEvent): void => {

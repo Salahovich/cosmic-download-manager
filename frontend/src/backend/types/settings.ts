@@ -1,6 +1,8 @@
 import type { QualityId } from './link'
 
+/** Whether the colours are the light or the dark ones of the palette. */
 export type Theme = 'system' | 'light' | 'dark'
+export type Palette = 'cosmic' | 'nebula' | 'aurora' | 'neptune' | 'pulsar' | 'solar'
 export type Density = 'comfortable' | 'compact'
 export type Layout = 'list' | 'cards'
 /** How an opened download shows its parts. */
@@ -19,6 +21,7 @@ export interface Settings {
   /** Bytes per second, shared by all downloads without their own limit. 0 means no limit. */
   speedLimit: number
   theme: Theme
+  palette: Palette
   density: Density
   layout: Layout
   partsView: PartsView
