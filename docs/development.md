@@ -77,6 +77,11 @@ Three workflows in [.github/workflows](../.github/workflows) run on GitHub:
   stops there.
 - **Where a file comes from** can be checked: `gh attestation verify <file> --repo Salahovich/cosmic-download-manager`.
 
+**Rules of `master`.** Changes only come through a pull request whose five checks have passed. Nobody can delete the branch or
+rewrite its history, the owner included. The rules are in [.github/rulesets/master.json](../.github/rulesets/master.json). GitHub does
+not read that file by itself: after a change, import it under Settings, Rules. The checks are named there, so a new name in
+`checks.yml` has to be changed in both places.
+
 ## The website
 
 [site](../site) is plain HTML, CSS and JavaScript. `site/build.mjs` adds the interface of Cosmic, which runs in a browser with
