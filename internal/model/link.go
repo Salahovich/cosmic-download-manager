@@ -87,4 +87,8 @@ type NewDownload struct {
 	Skip []int `json:"skip"`
 	// Inside is true when Skip is about the files in an archive.
 	Inside bool `json:"inside"`
+	// Question is the one of an AI agent that this answers. The page only passes it
+	// on, and never says itself who the agent is.
+	Question string `json:"question"`
+	Agent    string `json:"-"`
 }
