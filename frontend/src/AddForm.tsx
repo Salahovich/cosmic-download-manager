@@ -2,6 +2,7 @@ import {
   AlarmClock,
   ArrowDown,
   ArrowRight,
+  FileDown,
   FileSearch,
   Fingerprint,
   Group as GroupIcon,
@@ -89,6 +90,8 @@ export interface AddProps {
   onOpen: (link: StagedLink) => void
   /** The person wants to choose from the files in a ZIP file. */
   onLookInside: (url: string) => void
+  /** The person wants a .torrent file itself instead of what is in it, or the other way around. */
+  onSwapTorrent: (url: string) => void
   /** The person wants to choose from the files of a page. Left out where there is no room for that. */
   onTakeFiles?: (url: string, found: Pick<Found, 'title' | 'files'>) => void
   onPickFolder: (current: string) => Promise<string | undefined>
@@ -341,6 +344,25 @@ export function AddForm(props: AddProps) {
       </button>
     )
 
+  const swapTorrent = (link: StagedLink) => {
+    const other = link.info?.source ?? link.contents
+    if (!other) return null
+    const Icon = link.contents ? Magnet : FileDown
+    return (
+      <button
+        type="button"
+        className="add-look"
+        onClick={() => {
+          props.onSwapTorrent(link.url)
+          if (opened === link.url) setOpened(other.url)
+        }}
+      >
+        <Icon size={14} aria-hidden />
+        {link.contents ? 'Download what is in it' : 'Only the .torrent file'}
+      </button>
+    )
+  }
+
   const findFiles = (link: StagedLink) =>
     props.onTakeFiles &&
     link.info?.page && (
@@ -415,6 +437,7 @@ export function AddForm(props: AddProps) {
               </span>
               <span>{noteFor(only, have)}</span>
               {lookInside(only)}
+              {swapTorrent(only)}
               {findFiles(only)}
             </p>
             {total > 0 && !search && (
@@ -558,6 +581,7 @@ export function AddForm(props: AddProps) {
                           </p>
                         )}
                         {lookInside(link)}
+                        {swapTorrent(link)}
                         {filesOf(link)}
                         {fields(link)}
                       </div>
@@ -565,7 +589,13 @@ export function AddForm(props: AddProps) {
                   </Shut>
                 </li>
               )
-              return <Held key={link.url} of={[link, isOpen, note, common, settings]} draw={draw} />
+              return (
+                <Held
+                  key={link.contents?.url ?? link.url}
+                  of={[link, isOpen, note, common, settings]}
+                  draw={draw}
+                />
+              )
             })}
           </ul>
           <div className="add-common">

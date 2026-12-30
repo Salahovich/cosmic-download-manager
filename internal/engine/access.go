@@ -72,7 +72,7 @@ func (e *Engine) Fits(ctx context.Context, link, contentType string, size, least
 	case size > 0 && info.Size > 0 && size != info.Size:
 		return nil, errors.New("the server sends another file")
 	case isTorrentFile(info):
-		if found, ok := e.fetchTorrent(ctx, link); ok {
+		if found, ok := e.fetchTorrent(ctx, link, info); ok {
 			return &found, nil
 		}
 		return nil, errors.New("the server sends no torrent")

@@ -269,7 +269,7 @@ func (s *Service) SmallPainted(key string) {
 	}
 }
 
-// GrowSmall makes room for the files in a ZIP file.
+// GrowSmall makes room for the files in a torrent or a ZIP file.
 func (s *Service) GrowSmall(key string) {
 	s.mu.Lock()
 	w := s.smalls[key]

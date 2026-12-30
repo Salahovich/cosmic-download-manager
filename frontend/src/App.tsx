@@ -326,6 +326,7 @@ export function App() {
             onUnstage={links.unstage}
             onOpen={links.askQualities}
             onLookInside={links.lookInside}
+            onSwapTorrent={links.swap}
             onTakeFiles={links.take}
             onPickFolder={(current) => backend.pickFolder(current)}
             onDownload={download}

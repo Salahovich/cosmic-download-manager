@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { backend } from './backend'
 import type { BrowserLink, SiteFiles } from './backend/types'
 import { isSameLink, nameFromLink } from './links'
-import { answer, MOST_ASKED, type StagedLink, stagedLink, takeFiles } from './staged'
+import { answer, MOST_ASKED, type StagedLink, stagedLink, swapTorrent, takeFiles } from './staged'
 import { complain } from './Toast'
 
 const stagedFrom = ({ url, name, info }: BrowserLink): StagedLink[] => {
@@ -130,11 +130,12 @@ export function useStaged(has: (url: string) => boolean, first?: BrowserLink) {
     }
   }, [])
 
+  const swap = useCallback((url: string) => setStaged((all) => swapTorrent(all, url)), [])
   const unstage = useCallback((url: string) => setStaged((all) => all.filter((link) => link.url !== url)), [])
   const clear = useCallback(() => {
     setStaged([])
     setNotice(undefined)
   }, [])
 
-  return { staged, notice, stage, askAgain, askQualities, lookInside, take, change, unstage, clear }
+  return { staged, notice, stage, askAgain, askQualities, lookInside, take, swap, change, unstage, clear }
 }

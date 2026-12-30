@@ -4,12 +4,14 @@ import {
   answer,
   fileOf,
   hasFiles,
+  isTorrent,
   isWaiting,
   isZip,
   type Options,
   optionsOf,
   sizeOf,
   stagedLink,
+  swapTorrent,
   takeFiles,
   takesSome,
   type StagedLink,
@@ -94,6 +96,27 @@ test('a torrent file on a website becomes its magnet link, only once', () => {
   expect(first).toMatchObject({ url: magnet('a'), name: `Title of ${magnet('a')}`, renamed: false })
   expect(rest).toHaveLength(1)
   expect(answer(all, all[0]!.url, torrent('b')).map(({ url }) => url)).toEqual([magnet('b')])
+})
+
+test('a .torrent file can be downloaded instead of what is in it, and back', () => {
+  const url = 'https://a.com/x.torrent'
+  const common: Options = { folder: 'C:\\All', connections: 0, speedLimit: null, quality: '1080' }
+  const found = { ...torrent('a'), source: info(url, { name: 'x.torrent', size: 7 }) }
+  const [inside] = answer([stagedLink(url, 'x.torrent')], url, found)
+  const some = { ...inside!, skip: [0], name: 'Mine', own: { folder: 'C:\\Own' } }
+  const [file] = swapTorrent([some], some.url)
+  expect(toDownload(file!, common)).toEqual({
+    url,
+    name: 'x.torrent',
+    folder: 'C:\\Own',
+    connections: 0,
+    speedLimit: null,
+  })
+  expect([isTorrent(file!), isWaiting(file!), sizeOf(file!, '1080')]).toEqual([false, false, 7])
+  expect(swapTorrent([file!], url)).toEqual([some])
+  // What is there already does not come twice.
+  expect(swapTorrent([file!, stagedLink(some.url, 'a')], url)).toHaveLength(1)
+  expect(swapTorrent([stagedLink('https://b.com/c.zip', 'c.zip')], 'https://b.com/c.zip')).toHaveLength(1)
 })
 
 test('leaves out the files of a torrent that are not wanted', () => {

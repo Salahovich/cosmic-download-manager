@@ -481,12 +481,24 @@ func isTorrentFile(info fetch.Info) bool {
 	return info.ContentType == "application/x-bittorrent" || strings.EqualFold(filepath.Ext(info.Name), ".torrent")
 }
 
-// fetchTorrent reads a .torrent file from a website. It returns false when the file is something else.
-func (e *Engine) fetchTorrent(ctx context.Context, link string) (model.LinkInfo, bool) {
+// fetchTorrent reads a .torrent file from a website, of which the server has told the info. It returns false when
+// the file is something else.
+func (e *Engine) fetchTorrent(ctx context.Context, link string, info fetch.Info) (model.LinkInfo, bool) {
 	content, _, err := e.client.As(e.accessTo(link)).Get(ctx, link, nil)
 	if err != nil {
 		return model.LinkInfo{}, false
 	}
-	info, err := e.ReadTorrent(content)
-	return info, err == nil
+	found, err := e.ReadTorrent(content)
+	if err != nil {
+		return model.LinkInfo{}, false
+	}
+	source := describe(link, info)
+	if !strings.EqualFold(filepath.Ext(source.Name), ".torrent") {
+		source.Name += ".torrent"
+	}
+	if source.Size == nil {
+		source.Size = new(int64(len(content)))
+	}
+	found.Source = &source
+	return found, true
 }

@@ -72,7 +72,8 @@ Firefox or a `cookies.txt` file, see Settings, Video sites. Videos protected wit
 Paste a magnet link, or drop a `.torrent` file on the window. Tick the files you want, now or later in the details of the
 download, which also show who you exchange it with. Torrents come from other people: they can see your internet address,
 and Cosmic gives them parts of the files too. Settings, Torrents says how long and how fast, and lets Windows open magnet
-links and `.torrent` files with Cosmic. Download and share only what you are allowed to.
+links and `.torrent` files with Cosmic. When a link leads to a `.torrent` file, "Only the .torrent file" saves that file
+itself. Download and share only what you are allowed to.
 
 ## Develop
 

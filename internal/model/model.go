@@ -275,6 +275,8 @@ type LinkInfo struct {
 	// Torrent is true for files that come from other people. Files is empty while nobody has told.
 	Torrent bool          `json:"torrent,omitempty"`
 	Files   []TorrentFile `json:"files,omitempty"`
+	// Source is the .torrent file on a website that this torrent was read from. It can be downloaded instead.
+	Source *LinkInfo `json:"source,omitempty"`
 }
 
 // SiteFiles are the files that a website has on its pages.

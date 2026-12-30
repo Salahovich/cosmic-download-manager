@@ -274,9 +274,21 @@ func TestTorrentFromAWebsite(t *testing.T) {
 	if !info.Torrent || !torrent.IsLink(info.URL) || len(info.Files) != 3 {
 		t.Errorf("got %+v", info)
 	}
+	source := info.Source
+	if source == nil || source.URL != server.URL+"/get?id=7" || source.Torrent || filepath.Ext(source.Name) != ".torrent" || *source.Size != int64(len(other.file)) {
+		t.Fatalf("got the source %+v", source)
+	}
+	// Somebody can want the .torrent file itself.
+	id, err := f.AddOne(model.NewDownload{URL: source.URL, Name: source.Name})
+	f.check(err)
+	f.is(id, model.Finished)
+	d := f.get(id)
+	if content, err := os.ReadFile(filepath.Join(d.Folder, d.Name)); err != nil || d.Torrent != nil || !bytes.Equal(content, other.file) {
+		t.Errorf("saved %d bytes as %+v, %v", len(content), d, err)
+	}
 	found, err := f.Fits(context.Background(), server.URL+"/trip.torrent", "application/x-bittorrent", 0, 50*megabyte)
 	f.check(err)
-	if !found.Torrent {
+	if !found.Torrent || found.Source == nil || found.Source.Name != "trip.torrent" {
 		t.Errorf("got %+v", found)
 	}
 	if info, err := f.Inspect(context.Background(), server.URL+"/broken.torrent"); err != nil || info.Torrent {

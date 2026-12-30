@@ -41,6 +41,8 @@ export interface StagedLink {
   asking?: boolean
   /** True while a ZIP file is asked what is in it. */
   looking?: boolean
+  /** The torrent that is in this .torrent file, while the person wants the file itself. */
+  contents?: StagedLink
   info?: LinkInfo
   problem?: string
 }
@@ -95,6 +97,19 @@ export function answer(
         }))
       : [link],
   )
+}
+
+/** Takes the .torrent file from the website instead of what is in it, or the other way around. */
+export function swapTorrent(all: StagedLink[], url: string): StagedLink[] {
+  return all.flatMap((link) => {
+    const source = link.info?.source
+    if (link.url !== url || (!source && !link.contents)) return [link]
+    const { own, chosen } = link
+    const other: StagedLink = source
+      ? { ...stagedLink(source.url, source.name), own, chosen, list: link.list, info: source, contents: link }
+      : { ...link.contents!, own, chosen }
+    return all.some((one) => one !== link && isSameLink(one.url, other.url)) ? [] : [other]
+  })
 }
 
 /** Puts the files of a page in its place. The website is asked how large the first ones are. */

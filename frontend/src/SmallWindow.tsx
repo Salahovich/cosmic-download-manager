@@ -14,7 +14,7 @@ import { Bar } from './Progress'
 import { beneathOf, StateLabel, stateOf } from './Row'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
-import { isZip, type StagedLink } from './staged'
+import { isTorrent, isZip, type StagedLink } from './staged'
 import { complain, Toast } from './Toast'
 import { useLanding } from './useLanding'
 import { useStaged } from './useStaged'
@@ -164,7 +164,10 @@ function Asking(props: {
   onTall: () => void
 }) {
   const { id, state, onAdded, onReady, onTall } = props
-  const { staged, stage, change, unstage, askQualities, lookInside } = useStaged(() => false, state.link)
+  const { staged, stage, change, unstage, askQualities, lookInside, swap } = useStaged(
+    () => false,
+    state.link,
+  )
   const known = staged.some(({ info, problem }) => info || problem)
   const [knowsTorrents, setKnowsTorrents] = useState(state.settings.knowsTorrents)
   useEffect(() => {
@@ -172,12 +175,13 @@ function Asking(props: {
     return () => clearTimeout(timer)
   }, [known, onReady])
 
-  const hasZip = staged.some((link) => isZip(link) && link.info?.files)
+  // A torrent can also turn out to be behind a link to a website.
+  const hasFiles = staged.some((link) => isTorrent(link) || (isZip(link) && link.info?.files))
   useEffect(() => {
-    if (!hasZip) return
+    if (!hasFiles) return
     onTall()
     void backend.growSmall(id)
-  }, [hasZip, id, onTall])
+  }, [hasFiles, id, onTall])
 
   // Several files need room to choose from, and the video tools are set up in Cosmic.
   const large = staged.length > 1 || staged.some(({ info }) => info?.needsTools)
@@ -205,6 +209,7 @@ function Asking(props: {
           onUnstage={unstage}
           onOpen={askQualities}
           onLookInside={lookInside}
+          onSwapTorrent={swap}
           onPickFolder={(current) => backend.pickFolder(current)}
           onDownload={async ([entry]) =>
             (await run(() => backend.addFromSmall(id, entry!))) ? [] : undefined

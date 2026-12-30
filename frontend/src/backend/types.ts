@@ -187,6 +187,8 @@ export interface LinkInfo {
   torrent?: boolean
   /** The files in the torrent, or in a ZIP file. Left out while nobody has told, or looked. */
   files?: TorrentFile[]
+  /** The .torrent file on a website that this torrent was read from. It can be downloaded instead. */
+  source?: LinkInfo
 }
 
 /** Only this page, also the pages it links to, or all pages of the website. */

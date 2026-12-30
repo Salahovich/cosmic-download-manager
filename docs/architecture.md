@@ -361,8 +361,9 @@ part. `internal/torrent` puts it behind the same `transfer` that files and video
 [job.go](../internal/engine/job.go), so the queue, pausing, snoozing, limits and groups know nothing about torrents.
 
 **One link.** Everything is a magnet link in the end. A `.torrent` file, from the disk or from a website, is read, kept
-as `%APPDATA%\Cosmic\torrents\<hash>.torrent`, and replaced by its magnet link. For a magnet link alone, others are asked
-for the list of files first. The question about a new download waits 45 seconds for that; a download that was added
+as `%APPDATA%\Cosmic\torrents\<hash>.torrent`, and replaced by its magnet link. `source` in the
+`LinkInfo` keeps the link to a `.torrent` file on a website, so that the person can choose the file itself, which is then
+downloaded like any other. For a magnet link alone, others are asked for the list of files first. The question about a new download waits 45 seconds for that; a download that was added
 without the list goes on looking (step `looking`).
 
 **Choosing files.** `skip` has the numbers of the files that nobody wants, before and while it downloads. A piece can

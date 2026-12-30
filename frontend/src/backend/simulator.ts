@@ -397,7 +397,10 @@ export class Simulator implements Backend {
     if (isMagnet(url) || name.endsWith('.torrent')) {
       await new Promise((resolve) => setTimeout(resolve, 900))
       if (name.includes('alone')) return { url, name, kind: 'other', resumable: true, torrent: true }
-      return this.torrentInfo(isMagnet(url) ? url : magnet('e', name.replace('.torrent', '')))
+      if (isMagnet(url)) return this.torrentInfo(url)
+      const source: LinkInfo = { url, name, kind: 'other', size: 48 * KB, resumable: false }
+      this.inspected.set(url, source)
+      return { ...this.torrentInfo(magnet('e', name.replace('.torrent', ''))), source }
     }
     if (VIDEO_SITES.has(siteOf(url).id ?? '') && !isFile(name)) return this.inspectVideo(url, name)
     if (name.endsWith('.html') || !name.includes('.')) {

@@ -52,7 +52,7 @@ func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, erro
 		return model.LinkInfo{}, explain(err, link, 1)
 	}
 	if isTorrentFile(info) {
-		if found, ok := e.fetchTorrent(ctx, link); ok {
+		if found, ok := e.fetchTorrent(ctx, link, info); ok {
 			return found, nil
 		}
 	}
