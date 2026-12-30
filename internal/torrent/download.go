@@ -277,21 +277,30 @@ func (l *layout) all(have *pieces) map[int]int64 {
 
 // Received tells the same for an unfinished torrent that does not run now.
 func (c *Client) Received(link, folder string) map[int]int64 {
-	_, hash, err := parse(link)
-	if err != nil {
-		return map[int]int64{}
-	}
-	info := c.load(hash)
+	info := c.content(link)
 	if info == nil {
 		return map[int]int64{}
 	}
-	content, err := info.UnmarshalInfo()
-	if err != nil {
-		return map[int]int64{}
-	}
-	have := readPieces(folder, content.NumPieces())
+	have := readPieces(folder, info.NumPieces())
 	if have == nil {
 		return map[int]int64{}
 	}
-	return layoutOf(&content, nil).all(have)
+	return layoutOf(info, nil).all(have)
+}
+
+// content returns what is in a torrent, or nil while nobody has told.
+func (c *Client) content(link string) *metainfo.Info {
+	_, hash, err := parse(link)
+	if err != nil {
+		return nil
+	}
+	info := c.load(hash)
+	if info == nil {
+		return nil
+	}
+	content, err := info.UnmarshalInfo()
+	if err != nil {
+		return nil
+	}
+	return &content
 }

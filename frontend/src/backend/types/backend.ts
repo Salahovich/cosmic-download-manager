@@ -30,8 +30,11 @@ interface Downloads {
   showInFolder(id: string): Promise<void>
   /** Reads a finished file. An expected checksum is compared, and the download remembers the result. */
   checksum(id: string, expected: string): Promise<Checksum>
-  /** The files of a torrent, and the people it is exchanged with at this moment. */
-  swarm(id: string): Promise<Swarm>
+  /**
+   * The files of a torrent, and the people it is exchanged with at this moment.
+   * An unfinished one is also cut into so many blocks, or fewer when it is tiny.
+   */
+  swarm(id: string, blocks: number): Promise<Swarm>
   /** Begins or ends giving finished torrents to others. */
   share(ids: string[], on: boolean): Promise<void>
   /** Chooses what happens once, when nothing is left to download. */

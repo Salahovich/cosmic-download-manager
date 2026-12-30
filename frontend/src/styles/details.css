@@ -1,6 +1,7 @@
 /* The whole file and its parts, as blocks or as one line. */
 
 .parts {
+  --track: light-dark(#dfdfe4, #2a2a2e);
   display: grid;
   gap: 12px;
 }
@@ -17,7 +18,6 @@
 
 .parts-picture {
   position: relative;
-  --track: light-dark(#dfdfe4, #2a2a2e);
 }
 
 /* Another view comes in softly. */
@@ -43,6 +43,44 @@
 .blocks > span {
   border-radius: 3px;
   background: var(--track);
+}
+
+.blocks > [data-state='skipped'],
+.parts-legend [data-state='skipped'] i {
+  background: none;
+  box-shadow: inset 0 0 0 1px light-dark(#d0d0d7, #3c3c42);
+}
+
+.blocks > [data-state='nobody'],
+.parts-legend [data-state='nobody'] i {
+  /* Also behind what is already there. */
+  --rest: color-mix(in oklab, var(--shift-slow) 45%, var(--track));
+  background: var(--rest);
+}
+
+.parts-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  /* As high as the switch between the views of a file. */
+  height: 28px;
+}
+
+.parts-legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.parts-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--landed);
+}
+
+.parts-legend [data-state='arriving'] i {
+  background: var(--shift-fast);
 }
 
 :is(.blocks > span, .strip-part) {

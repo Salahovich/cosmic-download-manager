@@ -210,8 +210,10 @@ func (s *Service) LookInside(ctx context.Context, url string) ([]model.TorrentFi
 	return s.engine.LookInside(ctx, url)
 }
 
-// Swarm returns the files of a torrent and the people it is exchanged with.
-func (s *Service) Swarm(id string) (model.Swarm, error) { return s.engine.Swarm(id) }
+// Swarm returns the files of a torrent, the people it is exchanged with, and how far each of so many slices is.
+func (s *Service) Swarm(id string, blocks int) (model.Swarm, error) {
+	return s.engine.Swarm(id, blocks)
+}
 
 // Share begins or ends giving finished torrents to others.
 func (s *Service) Share(ids []string, on bool) error { return s.engine.Share(ids, on) }

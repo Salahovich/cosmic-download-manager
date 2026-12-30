@@ -2,6 +2,7 @@ package torrent
 
 import (
 	"cmp"
+	"math"
 	"net"
 	"slices"
 	"sync"
@@ -143,6 +144,14 @@ func (s *session) swarm() Swarm {
 	return Swarm{Peers: stats.ActivePeers, Seeds: stats.ConnectedSeeders, Uploaded: stats.BytesWrittenData.Int64(), UploadSpeed: s.up.speed}
 }
 
+// speedOf turns a rate over no time at all into nothing. The library has some in the first moments.
+func speedOf(rate float64) float64 {
+	if math.IsNaN(rate) || math.IsInf(rate, 0) {
+		return 0
+	}
+	return rate
+}
+
 // mostShown is enough for a person to read.
 const mostShown = 100
 
@@ -151,7 +160,7 @@ func (s *session) peers() []model.Peer {
 	count := s.layout.info.NumPieces()
 	for _, conn := range s.t.PeerConns() {
 		stats := conn.Stats()
-		peer := model.Peer{Address: conn.RemoteAddr.String(), Down: stats.DownloadRate, Up: stats.LastWriteUploadRate}
+		peer := model.Peer{Address: conn.RemoteAddr.String(), Down: speedOf(stats.DownloadRate), Up: speedOf(stats.LastWriteUploadRate)}
 		if host, _, err := net.SplitHostPort(peer.Address); err == nil {
 			peer.Address = host
 		}

@@ -38,7 +38,7 @@ func TestTorrent(t *testing.T) {
 	if got := f.files(); len(got) != 1 {
 		t.Errorf("the folder has %v", got)
 	}
-	if swarm, err := f.Swarm(id); err != nil || len(swarm.Files) != 3 || swarm.Files[0].Received != 2*megabyte || swarm.Files[1].Received != 0 {
+	if swarm, err := f.Swarm(id, 9); err != nil || len(swarm.Files) != 3 || swarm.Files[0].Received != 2*megabyte || swarm.Files[1].Received != 0 || len(swarm.Blocks) != 0 {
 		t.Errorf("got %+v, %v", swarm, err)
 	}
 
@@ -95,6 +95,9 @@ func TestTorrentChangesItsMind(t *testing.T) {
 	f.check(f.Pause([]string{id}))
 	f.until("it stopped", func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.jobs[id] == nil })
 	half := f.get(id).Received
+	if swarm, err := f.Swarm(id, 9); err != nil || len(swarm.Blocks) != 9 || !slices.ContainsFunc(swarm.Blocks, func(b model.TorrentBlock) bool { return b.Filled > 0 }) {
+		t.Errorf("paused it has %+v, %v", swarm.Blocks, err)
+	}
 	f.check(f.Close())
 	f.open()
 	if d := f.get(id); d.Status != model.Paused || d.Received != half {

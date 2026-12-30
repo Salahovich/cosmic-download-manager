@@ -191,8 +191,8 @@ export class GoEngine extends StateFollower implements Backend {
     return call('Checksum', id, expected)
   }
 
-  swarm(id: string): Promise<Swarm> {
-    return call('Swarm', id)
+  swarm(id: string, blocks: number): Promise<Swarm> {
+    return call('Swarm', id, blocks)
   }
 
   share(ids: string[], on: boolean): Promise<void> {

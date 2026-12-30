@@ -1,26 +1,19 @@
 import { Grid3x3, type LucideIcon, Rows3 } from 'lucide-react'
-import { type PointerEvent, useContext, useRef, useState } from 'react'
+import { useContext, useRef } from 'react'
 import type { Download, Part, PartsView } from '../backend/types'
-import { partAt } from '../lib/blocks'
+import { blocksOf, partAt } from '../lib/blocks'
 import { formatBytes, formatSpeed } from '../lib/format'
 import { isDone, mergeDone, scaleOf, shiftColor, shiftOf } from '../lib/shift'
 import { ViewSwitch } from '../ui/ViewSwitch'
 import { Blocks, ROWS, useColumns } from './Blocks'
 import { ConnectionList, SpeedScale } from './ConnectionList'
 import { PartsViewControl } from './partsView'
+import { blockAt, PartTip, usePointer } from './pointing'
 import { Strip } from './Strip'
 
 const VIEWS: Record<PartsView, { name: string; icon: LucideIcon }> = {
   blocks: { name: 'Blocks', icon: Grid3x3 },
   line: { name: 'Line and list', icon: Rows3 },
-}
-
-interface Pointed {
-  /** Where in the file, from 0 to 1. The parts change while the pointer rests, so it is not a part. */
-  at: number
-  /** Where in the picture, from 0 to 1. */
-  x: number
-  y: number
 }
 
 /**
@@ -34,23 +27,17 @@ export function Parts({ download, busy }: { download: Download; busy: Part[] }) 
   const view = size ? control.view : 'line'
   const picture = useRef<HTMLDivElement>(null)
   const columns = useColumns(picture, view === 'blocks')
-  const [pointed, setPointed] = useState<Pointed>()
+  const { place, handlers } = usePointer(picture)
 
   const active = status === 'active'
   const scale = scaleOf(download.parts)
   const parts = mergeDone(download.parts)
   const colorOf = (part: Part): string | undefined =>
     active && !isDone(part) ? shiftColor(shiftOf(part.speed, scale)) : undefined
-  const lit = pointed && size ? partAt(parts, pointed.at * size) : undefined
-
-  const point = ({ clientX, clientY }: PointerEvent): void => {
-    const box = picture.current!.getBoundingClientRect()
-    const x = within((clientX - box.x) / box.width)
-    const y = within((clientY - box.y) / box.height)
-    // The middle of a block decides, as for its colour.
-    const block = Math.floor(y * ROWS) * columns + Math.floor(x * columns) + 0.5
-    setPointed({ at: view === 'blocks' ? block / (columns * ROWS) : x, x, y })
-  }
+  // The parts change while the pointer rests, so its place in the file counts. In a block that is the middle, as for its colour.
+  const at = place && (view === 'blocks' ? (blockAt(place, columns) + 0.5) / (columns * ROWS) : place.x)
+  const lit = at !== undefined && size ? partAt(parts, at * size) : undefined
+  const [title, detail] = tell(lit, busy.findIndex(({ id }) => id === lit?.id) + 1, active)
 
   return (
     <div className="parts">
@@ -72,20 +59,23 @@ export function Parts({ download, busy }: { download: Download; busy: Part[] }) 
         data-view={view}
         data-status={status}
         data-pointed={lit !== undefined || undefined}
-        onPointerMove={point}
-        onPointerLeave={() => setPointed(undefined)}
+        {...handlers}
       >
         {view === 'line' ? (
           <Strip parts={parts} size={size} lit={lit} colorOf={colorOf} />
         ) : (
-          columns > 0 && <Blocks parts={parts} size={size!} columns={columns} lit={lit} colorOf={colorOf} />
+          columns > 0 && (
+            <Blocks
+              squares={blocksOf(parts, size!, columns * ROWS).map(({ part, filled }) => ({
+                filled,
+                color: part && colorOf(part),
+                lit: lit !== undefined && part?.id === lit.id,
+              }))}
+            />
+          )
         )}
-        {pointed && size ? (
-          <PartTip
-            pointed={pointed}
-            above={view === 'blocks' && pointed.y >= 0.5}
-            note={tell(lit, busy.findIndex(({ id }) => id === lit?.id) + 1, active)}
-          />
+        {place && size ? (
+          <PartTip place={place} above={view === 'blocks'} title={title} lines={[detail]} />
         ) : null}
       </div>
       {active && busy.length > 1 && (
@@ -94,29 +84,6 @@ export function Parts({ download, busy }: { download: Download; busy: Part[] }) 
           <SpeedScale scale={scale} />
         </>
       )}
-    </div>
-  )
-}
-
-const within = (place: number): number => Math.min(Math.max(place, 0), 0.9999)
-
-interface TipProps {
-  pointed: Pointed
-  above: boolean
-  note: [title: string, detail: string]
-}
-
-/** Stays inside the picture: on the side of the pointer with more room. */
-function PartTip({ pointed: { x, y }, above, note: [title, detail] }: TipProps) {
-  return (
-    <div
-      className="chart-tip part-tip"
-      data-left={x > 0.5 || undefined}
-      data-above={above || undefined}
-      style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
-    >
-      <strong>{title}</strong>
-      <span>{detail}</span>
     </div>
   )
 }

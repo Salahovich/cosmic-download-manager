@@ -1,4 +1,4 @@
-import type { Download, Swarm, Torrent, TorrentFile } from '../types'
+import type { Download, Swarm, Torrent, TorrentBlock, TorrentFile } from '../types'
 import { KB, MB, random } from './chance'
 
 export const magnet = (letter: string, name: string): string =>
@@ -36,9 +36,9 @@ export const torrentOf = (hash: string, files: TorrentFile[], more: Partial<Torr
   ...more,
 })
 
-/** The files and the people of a torrent, at this moment. */
-export function swarmOf({ size = 1, received, status, torrent }: Download): Swarm {
-  if (!torrent?.files) return { files: [], peers: [] }
+/** The files, the people and the blocks of a torrent, at this moment. */
+export function swarmOf({ size = 1, received, status, torrent }: Download, count: number): Swarm {
+  if (!torrent?.files) return { files: [], peers: [], blocks: [] }
   const files = NIGHT_SKY.map((file) => {
     // Some files are further than others.
     const part = status === 'finished' ? 1 : Math.min(1, (received / size) * (0.6 + (file.index % 5) * 0.2))
@@ -52,5 +52,38 @@ export function swarmOf({ size = 1, received, status, torrent }: Download): Swar
     down: downloading && at % 3 !== 2 ? random(0.2, 1.6) * MB : 0,
     up: at >= torrent.seeds && at % 2 ? random(20, 300) * KB : 0,
   }))
-  return { files, peers }
+  const blocks = status === 'finished' ? [] : blocksOf(files, torrent, count, downloading)
+  return { files, peers, blocks }
+}
+
+/** Always the same number for the same block, from 0 to 1. */
+const turnOf = (block: number): number => (Math.abs(Math.sin((block + 1) * 12.9898)) * 43758.5453) % 1
+
+/** The pieces come in no order, because the rarest ones are asked for first. */
+function blocksOf(
+  files: TorrentFile[],
+  { skip, peers, seeds }: Torrent,
+  count: number,
+  downloading: boolean,
+): TorrentBlock[] {
+  const length = files.reduce((total, { size }) => total + size, 0) / count
+  let at = 0
+  let end = files[0]!.size
+  return Array.from({ length: count }, (_, block) => {
+    while ((block + 0.5) * length > end && at < files.length - 1) end += files[++at]!.size
+    const { index, received, size } = files[at]!
+    if (skip.includes(index)) return { file: index, wanted: false, filled: 0, arriving: false }
+    const ahead = received / size - turnOf(block)
+    if (ahead >= 0) return { file: index, wanted: true, filled: 1, arriving: false }
+    const arriving = downloading && peers > 0 && ahead > -0.05
+    // Without somebody who has everything, a few pieces can be missing everywhere.
+    const people = seeds + Math.floor(turnOf(block + count) * (peers - seeds + 1))
+    return {
+      file: index,
+      wanted: true,
+      filled: arriving ? 1 + ahead * 20 : 0,
+      arriving,
+      people: downloading && peers > 0 ? people : undefined,
+    }
+  })
 }
