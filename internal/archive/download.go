@@ -1,8 +1,6 @@
-package zipped
+package archive
 
 import (
-	"archive/zip"
-	"compress/flate"
 	"context"
 	"errors"
 	"io"
@@ -12,17 +10,14 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Salahovich/cosmic-download-manager/internal/disk"
 	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
-	"golang.org/x/sync/errgroup"
 )
 
-// unpackers is how many files are unpacked at the same time.
-const unpackers = 4
-
-// layout puts the wanted stretches of the ZIP file one after another. So the
+// layout puts the wanted stretches of the archive one after another. So the
 // unfinished file is only as large as what is in it, on any kind of drive.
 type layout []model.Range
 
@@ -35,7 +30,7 @@ func Size(plan model.Plan) int64 {
 	return size
 }
 
-// inner finds a place of the ZIP file in the unfinished file. Left is how much follows there.
+// inner finds a place of the archive in the unfinished file. Left is how much follows there.
 func (l layout) inner(at int64) (inner, left int64, ok bool) {
 	for _, r := range l {
 		if at >= r.Start && at < r.End {
@@ -56,7 +51,7 @@ func (l layout) outer(at int64) int64 {
 	return l[len(l)-1].End
 }
 
-// file looks like the whole ZIP file, but only has the wanted stretches.
+// file looks like the whole archive, but only has the wanted stretches.
 type file struct {
 	layout
 	*os.File
@@ -65,7 +60,7 @@ type file struct {
 func (f file) WriteAt(p []byte, at int64) (int, error) {
 	inner, left, ok := f.inner(at)
 	if !ok || left < int64(len(p)) {
-		return 0, errors.New("this part of the ZIP file was not wanted")
+		return 0, errors.New("this part of the file was not wanted")
 	}
 	return f.File.WriteAt(p, inner)
 }
@@ -122,37 +117,28 @@ func (d *Download) Progress() fetch.Progress {
 	return progress
 }
 
-// Unpack writes the chosen files into a folder, and checks each of them.
-func Unpack(ctx context.Context, source *os.File, plan model.Plan, folder string) error {
-	content, err := zip.NewReader(file{plan.Ranges, source}, plan.Total)
-	if err != nil && !errors.Is(err, zip.ErrInsecurePath) {
-		return err
+// Unpack writes the chosen files into a folder, and checks each of them. An ISO
+// file has no checksums, so there only the size can be wrong.
+func Unpack(ctx context.Context, source *os.File, inside *model.Inside, folder string) error {
+	unpack := unpackZIP
+	switch inside.Format {
+	case SevenZip:
+		unpack = unpackSevenZip
+	case RAR:
+		unpack = unpackRAR
+	case ISO:
+		unpack = unpackISO
 	}
-	group, working := errgroup.WithContext(ctx)
-	group.SetLimit(unpackers)
-	for at, index := range plan.Pick {
-		if working.Err() != nil {
-			break
-		}
-		if index >= len(content.File) {
-			return errors.Join(zip.ErrFormat, group.Wait())
-		}
-		group.Go(func() error {
-			return unpack(working, content.File[index], filepath.Join(folder, filepath.FromSlash(plan.Paths[at])))
-		})
-	}
-	if err := group.Wait(); err != nil {
+	if err := unpack(ctx, source, inside.Plan, folder); err != nil {
 		return err
 	}
 	return context.Cause(ctx)
 }
 
-func unpack(ctx context.Context, from *zip.File, target string) (err error) {
-	reader, err := from.Open()
-	if err != nil {
-		return err
-	}
-	defer reader.Close()
+func inFolder(folder, name string) string { return filepath.Join(folder, filepath.FromSlash(name)) }
+
+// save writes one file, which has to have this size.
+func save(ctx context.Context, from io.Reader, target string, size int64, modified time.Time) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return &fetch.WriteError{Err: err}
 	}
@@ -160,18 +146,27 @@ func unpack(ctx context.Context, from *zip.File, target string) (err error) {
 	if err != nil {
 		return &fetch.WriteError{Err: err}
 	}
-	// One byte more than promised, to notice a file that never ends.
-	_, err = io.Copy(writer{to}, io.LimitReader(stopping{ctx, reader}, int64(from.UncompressedSize64)+1))
-	if closing := to.Close(); err == nil && closing != nil {
-		err = &fetch.WriteError{Err: closing}
+	// One byte more than promised, to notice a file that never ends, and to reach the checksum.
+	count, err := io.Copy(writer{to}, io.LimitReader(stopping{ctx, from}, size+1))
+	closing := to.Close()
+	var write *fetch.WriteError
+	switch {
+	case errors.As(err, &write):
+		return err
+	case err != nil:
+		return failed(ctx, err)
+	case closing != nil:
+		return &fetch.WriteError{Err: closing}
+	case count != size:
+		return damaged{io.ErrUnexpectedEOF}
 	}
-	if err == nil && !from.Modified.IsZero() {
-		_ = os.Chtimes(target, from.Modified, from.Modified)
+	if !modified.IsZero() {
+		_ = os.Chtimes(target, modified, modified)
 	}
-	return err
+	return nil
 }
 
-// writer tells problems of the disk from those of the ZIP file.
+// writer tells problems of the disk from those of the archive.
 type writer struct{ io.Writer }
 
 func (w writer) Write(p []byte) (int, error) {
@@ -194,11 +189,42 @@ func (s stopping) Read(p []byte) (int, error) {
 	return s.Reader.Read(p)
 }
 
+// stoppingAt also ends the unpacking of what is only needed for something else.
+type stoppingAt struct {
+	ctx context.Context
+	io.ReaderAt
+}
+
+func (s stoppingAt) ReadAt(p []byte, at int64) (int, error) {
+	if s.ctx.Err() != nil {
+		return 0, context.Cause(s.ctx)
+	}
+	return s.ReaderAt.ReadAt(p, at)
+}
+
+var errChecksum = errors.New("the checksum is wrong")
+
+// damaged is a problem of the bytes in the archive.
+type damaged struct{ error }
+
+func (d damaged) Unwrap() error { return d.error }
+
+// failed says why unpacking ended, when it was not the disk that is written to.
+func failed(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	var file *fs.PathError
+	if errors.As(err, &file) {
+		return err
+	}
+	return damaged{err}
+}
+
 // Broken tells whether the bytes are at fault, so that it does not help to unpack them again.
 func Broken(err error) bool {
-	var damaged flate.CorruptInputError
-	return errors.Is(err, zip.ErrChecksum) || errors.Is(err, zip.ErrFormat) || errors.Is(err, zip.ErrAlgorithm) ||
-		errors.Is(err, io.ErrUnexpectedEOF) || errors.As(err, &damaged)
+	var broken damaged
+	return errors.As(err, &broken)
 }
 
 const unpacking = ".unpacking" + disk.Suffix
@@ -209,7 +235,7 @@ func Folder(unfinished string) string { return strings.TrimSuffix(unfinished, di
 // IsFolder checks the name, so that a mix-up can never cost another folder.
 func IsFolder(name string) bool { return strings.HasSuffix(name, unpacking) }
 
-// Remove deletes the files that came out of the ZIP file, and the folders that
+// Remove deletes the files that came out of the archive, and the folders that
 // are empty then. What somebody else has put there stays.
 func Remove(folder string, plan model.Plan) error {
 	folders := []string{}

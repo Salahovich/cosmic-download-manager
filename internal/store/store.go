@@ -93,7 +93,7 @@ ALTER TABLE downloads ADD COLUMN torrent TEXT NOT NULL DEFAULT '';
 ALTER TABLE downloads ADD COLUMN inside TEXT NOT NULL DEFAULT '';
 `}
 
-// inside is everything about a choice of files in a ZIP file. It never changes,
+// inside is everything about a choice of files in an archive. It never changes,
 // so it is only written once.
 type inside struct {
 	*model.Inside

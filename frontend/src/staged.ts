@@ -8,7 +8,8 @@ import type {
   Torrent,
   TorrentFile,
 } from './backend/types'
-import { isMagnet, isSameLink, kindOf } from './links'
+import { formatBytes } from './format'
+import { archiveName, archiveOf, isMagnet, isSameLink, kindOf } from './links'
 import { fitQuality } from './quality'
 import { siteOf } from './sites'
 
@@ -31,7 +32,7 @@ export interface StagedLink {
   chosen: boolean
   /** The options that differ from those for all links. */
   own: Partial<Options>
-  /** The numbers of the files in a torrent, or in a ZIP file, that are not wanted. */
+  /** The numbers of the files in a torrent, or in an archive, that are not wanted. */
   skip?: number[]
   /** The name of the list it came from. */
   list?: string
@@ -39,7 +40,7 @@ export interface StagedLink {
   grabbed?: boolean
   /** True while a video of a list is asked which qualities it has, or a file of a page how large it is. */
   asking?: boolean
-  /** True while a ZIP file is asked what is in it. */
+  /** True while an archive is asked what is in it. */
   looking?: boolean
   /** The torrent that is in this .torrent file, while the person wants the file itself. */
   contents?: StagedLink
@@ -143,15 +144,50 @@ export const isUsable = ({ name, info, problem }: StagedLink): boolean =>
 export const isTorrent = ({ url, info }: StagedLink): boolean => isMagnet(url) || Boolean(info?.torrent)
 
 /** Whether somebody can choose from what is inside. The server has to send any part of the file. */
-export const isZip = (link: StagedLink): boolean =>
-  !isTorrent(link) && Boolean(link.info?.resumable && link.info.size && /\.zip$/i.test(link.info.name))
+export const isArchive = (link: StagedLink): boolean =>
+  !isTorrent(link) && Boolean(link.info?.resumable && link.info.size && archiveOf(link.info.name))
 
-/** Whether only some files of a ZIP file are wanted. All of them are the ZIP file itself. */
-export const takesSome = (link: StagedLink): boolean => isZip(link) && Boolean(link.skip?.length)
+/** Whether only some files of an archive are wanted. All of them are the archive itself. */
+export const takesSome = (link: StagedLink): boolean => isArchive(link) && Boolean(link.skip?.length)
 
 export function chosenFiles(files: TorrentFile[], skip: number[] = []): TorrentFile[] {
   const skipped = new Set(skip)
   return files.filter(({ index }) => !skipped.has(index))
+}
+
+/** How much has to be downloaded for the chosen files. Those in the same block come together. */
+export function neededFor(files: TorrentFile[], skip: number[] = []): number {
+  const blocks = new Map<number, number>()
+  let needed = 0
+  for (const { size, packed = size, block } of chosenFiles(files, skip)) {
+    if (block) blocks.set(block, Math.max(blocks.get(block) ?? 0, packed))
+    else needed += packed
+  }
+  return [...blocks.values()].reduce((sum, packed) => sum + packed, needed)
+}
+
+/** Whether files that nobody wants have to come too, because the chosen ones cannot be unpacked without them. */
+export function bringsOthers(files: TorrentFile[], skip: number[] = []): boolean {
+  const skipped = new Set(skip)
+  const reach = new Map<number, number>()
+  for (const { block, packed = 0 } of chosenFiles(files, skip)) {
+    if (block) reach.set(block, Math.max(reach.get(block) ?? 0, packed))
+  }
+  return files.some(
+    ({ index, size, block, packed = 0 }) =>
+      size > 0 && block && skipped.has(index) && packed <= (reach.get(block) ?? 0),
+  )
+}
+
+/** What happens with the chosen files of an archive. */
+export function noteOf(link: StagedLink): string | undefined {
+  const { info, skip } = link
+  if (!isArchive(link) || !info?.files) return undefined
+  if (!takesSome(link)) return `The ${archiveName(archiveOf(info.name))} file stays as it is`
+  if (!bringsOthers(info.files, skip)) return 'They come unpacked'
+  const needed = formatBytes(neededFor(info.files, skip))
+  const all = formatBytes(info.size!)
+  return needed === all ? `Packed together, needs all ${all}` : `Packed together, needs ${needed} of ${all}`
 }
 
 /** Whether there is more than one file to choose from. */
@@ -194,9 +230,7 @@ export function suggestGroup(links: { url: string; list?: string }[]): string {
 /** About how large the download will be. Only a file has an exact size before it starts. */
 export function sizeOf(link: StagedLink, quality: QualityId): number | undefined {
   const { info, skip } = link
-  if (info?.files && (!isZip(link) || takesSome(link))) {
-    return chosenFiles(info.files, skip).reduce((total, { size, packed }) => total + (packed ?? size), 0)
-  }
+  if (info?.files && (!isArchive(link) || takesSome(link))) return neededFor(info.files, skip)
   if (!info?.video) return info?.size
   const fitting = fitQuality(info.qualities, quality)
   return info.qualities?.find(({ id }) => id === fitting)?.size

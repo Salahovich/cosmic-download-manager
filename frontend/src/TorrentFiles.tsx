@@ -18,7 +18,7 @@ interface Props {
   progress?: boolean
 }
 
-/** The files of a torrent or in a ZIP file, to choose the ones to download. */
+/** The files of a torrent or in an archive, to choose the ones to download. */
 export function TorrentFiles({ files, skip, onChange, note, progress = false }: Props) {
   const last = useRef<number>(undefined)
   const now = useRef({ files, skip, onChange })

@@ -1,7 +1,8 @@
-import { hashOf, isMagnet, kindOf, nameFromLink } from '../links'
+import { archiveName, archiveOf, hashOf, isMagnet, kindOf, nameFromLink } from '../links'
 import { findChecksum } from '../checksum'
 import { averageSpeed } from '../shift'
 import { siteOf } from '../sites'
+import { neededFor } from '../staged'
 import { isSnoozed } from '../waiting'
 import { sampleHistory } from './history'
 import { startOfHour, summarise } from './stats'
@@ -128,9 +129,6 @@ const NIGHT_SKY = filesOf(
 )
 
 const PEOPLE = ['qBittorrent 5.1', 'Transmission 4.0', 'libtorrent 2.0', 'Deluge 2.2', 'μTorrent 3.6', '']
-
-const total = (files: TorrentFile[], skip: number[] = []): number =>
-  files.reduce((sum, { index, size, packed }) => sum + (skip.includes(index) ? 0 : (packed ?? size)), 0)
 
 const torrentOf = (hash: string, files: TorrentFile[], more: Partial<Torrent> = {}): Torrent => ({
   hash,
@@ -273,7 +271,7 @@ function samples(): Download[] {
 /** Torrents in each state: open the preview with ?torrents. */
 export function torrentSamples(): Download[] {
   const skip = [10, 12]
-  const size = total(NIGHT_SKY, skip)
+  const size = neededFor(NIGHT_SKY, skip)
   const entry = (
     letter: string,
     name: string,
@@ -347,7 +345,7 @@ export class Simulator implements Backend {
   simulated = true
   private state: AppState
   private inspected = new Map<string, LinkInfo>()
-  /** The files in the ZIP files that somebody looked into. */
+  /** The files in the archives that somebody looked into. */
   private inside = new Map<string, TorrentFile[]>()
   private listeners = new Set<(state: AppState) => void>()
   private found = [
@@ -418,7 +416,7 @@ export class Simulator implements Backend {
       url,
       name: nameFromLink(url),
       kind: 'video',
-      size: total(files),
+      size: neededFor(files),
       resumable: true,
       torrent: true,
       files,
@@ -445,14 +443,21 @@ export class Simulator implements Backend {
   async lookInside(url: string): Promise<TorrentFile[]> {
     await new Promise((resolve) => setTimeout(resolve, 700))
     if (url.includes('secret')) {
-      throw new Error('Cosmic cannot choose from this ZIP file: it has a password.')
+      const kind = archiveName(archiveOf(this.inspected.get(url)?.name ?? ''))
+      throw new Error(`Cosmic cannot choose from this ${kind} file: it has a password.`)
     }
-    const all = this.inspected.get(url)?.size ?? 400 * MB
-    const share = all / total(NIGHT_SKY)
-    const files = NIGHT_SKY.map((file) => ({
+    const { size: all = 400 * MB, name = '' } = this.inspected.get(url) ?? {}
+    const format = archiveOf(name)
+    const share = all / neededFor(NIGHT_SKY)
+    // The first four of a 7z file are in one block, and so are the rest. In a RAR file each needs those before it.
+    const sizes = NIGHT_SKY.map((file) => file.size * share)
+    const sum = (from: number, to?: number) => sizes.slice(from, to).reduce((total, size) => total + size, 0)
+    const files = NIGHT_SKY.map((file, at) => ({
       ...file,
-      size: file.size * share,
-      packed: file.size * share * 0.9,
+      size: sizes[at]!,
+      ...(format === '7z' && { block: at < 4 ? 1 : 2, packed: at < 4 ? sum(0, 4) : sum(4) }),
+      ...(format === 'rar' && { block: 1, packed: sum(0, at + 1) }),
+      ...(format === 'zip' && { packed: sizes[at]! * 0.9 }),
     }))
     this.inside.set(url, files)
     return files
@@ -522,8 +527,9 @@ export class Simulator implements Backend {
           all: files.length,
           many: picked.length > 1,
           kind: kindOf(picked.toSorted((a, b) => b.size - a.size)[0]!.path),
+          format: archiveOf(name),
         }
-        const base = name.replace(/\.zip$/i, '')
+        const base = archiveOf(name) ? name.slice(0, name.lastIndexOf('.')) : name
         const own = picked[0]!.path.split('/').at(-1)!
         more = { inside, name: inside.many || base === name ? base : own, kind: inside.kind }
       }
@@ -534,7 +540,7 @@ export class Simulator implements Backend {
         kind: info?.torrent ? info.kind : kindOf(name),
         folder: entry.folder,
         status: 'queued',
-        size: files.length ? total(files, entry.skip) : info?.size,
+        size: files.length ? neededFor(files, entry.skip) : info?.size,
         received: 0,
         speed: 0,
         parts: [],
@@ -584,7 +590,7 @@ export class Simulator implements Backend {
       ...download,
       ...changes,
       ...(skip &&
-        download.torrent && { torrent: { ...download.torrent, skip }, size: total(NIGHT_SKY, skip) }),
+        download.torrent && { torrent: { ...download.torrent, skip }, size: neededFor(NIGHT_SKY, skip) }),
       ...(changes.name && { kind: kindOf(changes.name) }),
     }))
   }

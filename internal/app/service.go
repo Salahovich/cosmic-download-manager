@@ -203,7 +203,7 @@ func (s *Service) StopFinding() {
 	}
 }
 
-// LookInside returns the files in a ZIP file that is still on its server.
+// LookInside returns the files in a ZIP, 7z, RAR or ISO file that is still on its server.
 func (s *Service) LookInside(ctx context.Context, url string) ([]model.TorrentFile, error) {
 	return s.engine.LookInside(ctx, url)
 }

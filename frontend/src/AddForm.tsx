@@ -54,11 +54,12 @@ import { SnoozePanel } from './SnoozePicker'
 import {
   fileOf,
   hasFiles,
+  isArchive,
   isTorrent,
   isUsable,
   isWaiting,
-  isZip,
   listsFiles,
+  noteOf,
   type Options,
   optionsOf,
   sizeOf,
@@ -89,7 +90,7 @@ export interface AddProps {
   onUnstage: (url: string) => void
   /** The person opened the options of one link. */
   onOpen: (link: StagedLink) => void
-  /** The person wants to choose from the files in a ZIP file. */
+  /** The person wants to choose from the files in an archive. */
   onLookInside: (url: string) => void
   /** The person wants a .torrent file itself instead of what is in it, or the other way around. */
   onSwapTorrent: (url: string) => void
@@ -324,13 +325,7 @@ export function AddForm(props: AddProps) {
             <TorrentFiles
               files={info.files}
               skip={skip}
-              note={
-                isZip(link)
-                  ? takesSome(link)
-                    ? 'They come unpacked'
-                    : 'The ZIP file stays as it is'
-                  : undefined
-              }
+              note={noteOf(link)}
               onChange={(skip) => onChange([url], { skip })}
             />
           )
@@ -340,7 +335,7 @@ export function AddForm(props: AddProps) {
   }
 
   const lookInside = (link: StagedLink) =>
-    isZip(link) &&
+    isArchive(link) &&
     !link.info!.files && (
       <button
         type="button"

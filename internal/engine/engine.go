@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Salahovich/cosmic-download-manager/internal/archive"
 	"github.com/Salahovich/cosmic-download-manager/internal/disk"
 	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
@@ -24,7 +25,6 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/tools"
 	"github.com/Salahovich/cosmic-download-manager/internal/torrent"
 	"github.com/Salahovich/cosmic-download-manager/internal/video"
-	"github.com/Salahovich/cosmic-download-manager/internal/zipped"
 )
 
 const (
@@ -106,7 +106,7 @@ type Engine struct {
 	watching bool
 	// access is how a browser would ask for links it has sent.
 	access map[string]*model.Access
-	// looked are the ZIP files that somebody looked into.
+	// looked are the archives that somebody looked into.
 	looked map[string]looked
 	outage outage
 	// awake is what Busy was called with last. Only the loop changes it.
@@ -566,7 +566,7 @@ func (e *Engine) Remove(ids []string, deleteFiles bool) error {
 			remove = func() error { return e.removeFinished(d) }
 		}
 		if d.Inside != nil && d.Inside.Many {
-			remove = func() error { return zipped.Remove(d.Path, d.Inside.Plan) }
+			remove = func() error { return archive.Remove(d.Path, d.Inside.Plan) }
 		}
 		if err := remove(); err != nil && !errors.Is(err, os.ErrNotExist) {
 			kept[d.ID] = true
@@ -628,15 +628,15 @@ func removeUnfinished(path string) {
 		if torrent.IsFolder(path) {
 			remove = torrent.Clean
 		}
-		if zipped.IsFolder(path) {
+		if archive.IsFolder(path) {
 			remove = os.RemoveAll
 		}
 	}
 	if err := remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Println("could not remove an unfinished file:", err)
 	}
-	if !zipped.IsFolder(path) {
-		_ = os.RemoveAll(zipped.Folder(path))
+	if !archive.IsFolder(path) {
+		_ = os.RemoveAll(archive.Folder(path))
 	}
 }
 

@@ -1,10 +1,8 @@
-// Package zipped gets only some of the files out of a ZIP file on a server. The
-// end of a ZIP file says what is in it and where, so the rest can stay there.
-package zipped
+// Package archive gets only some of the files out of a ZIP, 7z, RAR or ISO file
+// on a server. Such a file says what is in it and where, so the rest can stay there.
+package archive
 
 import (
-	"archive/zip"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -18,120 +16,132 @@ import (
 	"golang.org/x/text/encoding/charmap"
 )
 
+// The formats, which are also the endings of their files. The empty one is a ZIP file too.
+const (
+	ZIP      = "zip"
+	SevenZip = "7z"
+	RAR      = "rar"
+	ISO      = "iso"
+)
+
 const (
 	// MostFiles is how many somebody can sensibly choose from.
 	MostFiles = 20_000
 	// largest is far more than any real file, so that sums cannot overflow.
 	largest = 1 << 50
-	// A request costs time as well. For less than this it is faster to read on.
-	smallGap = 256 << 10
 	// mostRanges keeps the notes about a download short.
 	mostRanges = 200
-	// headerSize is the fixed part before each file. Its name and more follow.
-	headerSize = 30
-	most16     = 1<<16 - 1
-	// A few numbers can follow a file.
-	afterSize = 24
-	encrypted = 1
+	// mostMemory is what unpacking can take of the computer.
+	mostMemory = 1 << 30
 )
+
+// A request costs time as well. For less than this it is faster to read on.
+var smallGap int64 = 256 << 10
 
 var (
 	ErrPassword = errors.New("it has a password")
 	ErrMethod   = errors.New("it is packed in an unusual way")
+	ErrMemory   = errors.New("it needs too much memory to unpack")
+	ErrSplit    = errors.New("it is only one part of several")
+	ErrDamaged  = errors.New("it is damaged, or something else than its name says")
 	ErrMany     = fmt.Errorf("it has more than %d files", MostFiles)
 	ErrEmpty    = errors.New("it has no files")
 	ErrNothing  = errors.New("no file is chosen")
 )
 
-// Listing is what the end of a ZIP file says.
+// FormatOf goes by the ending of a name. It is empty for anything else.
+func FormatOf(name string) string {
+	ending := strings.ToLower(strings.TrimPrefix(path.Ext(name), "."))
+	if slices.Contains([]string{ZIP, SevenZip, RAR, ISO}, ending) {
+		return ending
+	}
+	return ""
+}
+
+// NameOf is how people write a format.
+func NameOf(format string) string {
+	switch format {
+	case "":
+		return "ZIP"
+	case SevenZip:
+		return format
+	}
+	return strings.ToUpper(format)
+}
+
+// Listing is what is in the file.
 type Listing struct {
 	// Files have clean paths, with / between the parts.
-	Files []model.TorrentFile
-	size  int64
-	// from and to are where a file is in the ZIP file, with what belongs to it.
-	from, to []int64
-	// contents is where the list of files begins.
-	contents int64
+	Files  []model.TorrentFile
+	format string
+	size   int64
+	// needs are the stretches that each file needs, and always those that any choice needs.
+	needs  [][]model.Range
+	always []model.Range
+	// count changes the numbers of the chosen files, when they are others for the one who unpacks.
+	count func(*model.Plan)
+	taken *names
 }
 
-// lowest notes the first byte that was needed.
-type lowest struct {
+// add makes the path clean first.
+func (l *Listing) add(one model.TorrentFile, needs ...model.Range) error {
+	if len(l.Files) == MostFiles {
+		return ErrMany
+	}
+	if l.taken == nil {
+		l.taken = &names{map[string]bool{}, map[string]int{}}
+	}
+	one.Path = l.taken.take(clean(readable(one.Path)))
+	l.Files, l.needs = append(l.Files, one), append(l.needs, needs)
+	return nil
+}
+
+// source remembers what went wrong while reading, and the first byte that was needed.
+type source struct {
 	io.ReaderAt
-	at int64
-	// header is where the header of a file was looked for. It is not worth a request.
-	header int64
-	asking bool
+	lowest int64
+	err    error
 }
 
-func (l *lowest) ReadAt(p []byte, at int64) (int, error) {
-	if l.asking {
-		// The package zip keeps this number to itself, but it comes here to read
-		// the header. An empty one is enough for it.
-		l.header = at
-		clear(p)
-		if len(p) >= 4 {
-			binary.LittleEndian.PutUint32(p, 0x04034b50)
-		}
-		return len(p), nil
+func (s *source) ReadAt(p []byte, at int64) (int, error) {
+	s.lowest = min(s.lowest, at)
+	count, err := s.ReaderAt.ReadAt(p, at)
+	if err != nil && !errors.Is(err, io.EOF) {
+		s.err = err
 	}
-	l.at = min(l.at, at)
-	return l.ReaderAt.ReadAt(p, at)
+	return count, err
 }
 
-// Look reads what is in a ZIP file.
-func Look(file io.ReaderAt, size int64) (*Listing, error) {
-	source := &lowest{ReaderAt: file, at: size}
-	content, err := zip.NewReader(source, size)
-	if err != nil && !errors.Is(err, zip.ErrInsecurePath) {
+// Look reads what is in a file of this format.
+func Look(format string, file io.ReaderAt, size int64) (*Listing, error) {
+	from := &source{ReaderAt: file, lowest: size}
+	look := lookZIP
+	switch format {
+	case SevenZip:
+		look = lookSevenZip
+	case RAR:
+		look = lookRAR
+	case ISO:
+		look = lookISO
+	}
+	l, err := look(from, size)
+	if from.err != nil {
+		// What the server did says more than what was made of it.
+		return nil, from.err
+	}
+	if err != nil {
 		return nil, err
-	}
-	l := &Listing{size: size, contents: source.at}
-	source.asking = true
-	taken := &names{map[string]bool{}, map[string]int{}}
-	for index, f := range content.File {
-		if !f.Mode().IsRegular() || strings.HasSuffix(f.Name, "/") {
-			continue
-		}
-		switch {
-		case len(l.Files) == MostFiles:
-			return nil, ErrMany
-		case f.Flags&encrypted != 0:
-			return nil, ErrPassword
-		case f.Method != zip.Store && f.Method != zip.Deflate:
-			return nil, ErrMethod
-		case f.UncompressedSize64 > largest || f.CompressedSize64 > largest:
-			return nil, zip.ErrFormat
-		}
-		if _, err := f.DataOffset(); err != nil {
-			return nil, err
-		}
-		end := source.header + headerSize + 2*most16 + int64(f.CompressedSize64) + afterSize
-		if source.header < 0 || source.header+headerSize+int64(f.CompressedSize64) > size {
-			return nil, zip.ErrFormat
-		}
-		l.Files = append(l.Files, model.TorrentFile{
-			Index: index, Path: taken.take(clean(nameOf(f))), Size: int64(f.UncompressedSize64), Packed: int64(f.CompressedSize64),
-		})
-		l.from, l.to = append(l.from, source.header), append(l.to, min(end, size))
 	}
 	if len(l.Files) == 0 {
 		return nil, ErrEmpty
 	}
-	// A file ends at the latest where the next one begins.
-	starts := append(slices.Clone(l.from), l.contents)
-	slices.Sort(starts)
-	for index := range l.to {
-		if next, _ := slices.BinarySearch(starts, l.from[index]+1); next < len(starts) {
-			l.to[index] = min(l.to[index], starts[next])
-		}
-	}
+	l.format, l.size = format, size
 	return l, nil
 }
 
-func nameOf(f *zip.File) string {
-	name := f.Name
-	if f.NonUTF8 && !utf8.ValidString(name) {
-		// From the time before Unicode.
+// readable helps names from the time before Unicode.
+func readable(name string) string {
+	if !utf8.ValidString(name) {
 		if old, err := charmap.CodePage437.NewDecoder().String(name); err == nil {
 			name = old
 		}
@@ -196,14 +206,14 @@ func numbered(name string, number int) string {
 }
 
 // Plan notes what has to be downloaded for the files that are not skipped. The
-// title is the name of the ZIP file without its ending.
+// title is the name of the archive without its ending.
 func (l *Listing) Plan(skip []int, title string) (*model.Inside, error) {
 	skipped := map[int]bool{}
 	for _, index := range skip {
 		skipped[index] = true
 	}
 	plan := model.Plan{Total: l.size}
-	ranges := []model.Range{{Start: l.contents, End: l.size}}
+	ranges := slices.Clone(l.always)
 	sizes := map[model.Kind]int64{}
 	kind := model.Other
 	for at, file := range l.Files {
@@ -213,7 +223,10 @@ func (l *Listing) Plan(skip []int, title string) (*model.Inside, error) {
 		plan.Pick = append(plan.Pick, file.Index)
 		plan.Paths = append(plan.Paths, file.Path)
 		plan.Unpacked += file.Size
-		ranges = append(ranges, model.Range{Start: l.from[at], End: l.to[at]})
+		ranges = append(ranges, l.needs[at]...)
+		if l.format == ISO {
+			plan.Places = append(plan.Places, l.needs[at])
+		}
 		one := model.KindOf(file.Path)
 		if sizes[one] += file.Size; sizes[one] > sizes[kind] {
 			kind = one
@@ -222,13 +235,20 @@ func (l *Listing) Plan(skip []int, title string) (*model.Inside, error) {
 	if len(plan.Pick) == 0 {
 		return nil, ErrNothing
 	}
+	if len(ranges) == 0 {
+		// Only empty files. There has to be something to download.
+		ranges = append(ranges, model.Range{End: min(l.size, 1)})
+	}
 	plan.Ranges = join(ranges)
+	if l.count != nil {
+		l.count(&plan)
+	}
 	if len(plan.Paths) == 1 {
 		plan.Paths[0] = path.Base(plan.Paths[0])
 	} else {
 		plan.Paths = below(plan.Paths, title)
 	}
-	return &model.Inside{Files: len(plan.Pick), All: len(l.Files), Many: len(plan.Pick) > 1, Kind: kind, Plan: plan}, nil
+	return &model.Inside{Files: len(plan.Pick), All: len(l.Files), Many: len(plan.Pick) > 1, Kind: kind, Format: l.format, Plan: plan}, nil
 }
 
 // below drops the outer folder when it has the same name as the folder that all goes into.
@@ -254,7 +274,7 @@ func join(ranges []model.Range) []model.Range {
 		end = max(end, r.End)
 	}
 	slices.Sort(gaps)
-	gap := int64(smallGap)
+	gap := smallGap
 	if extra := len(ranges) - mostRanges; extra > 0 {
 		gap = max(gap, gaps[extra-1])
 	}

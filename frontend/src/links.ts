@@ -75,3 +75,14 @@ export function nameFromLink(url: string): string {
     return last
   }
 }
+
+/** The archives that Cosmic can choose files from, and how people write them. */
+const ARCHIVES: Record<string, string> = { zip: 'ZIP', '7z': '7z', rar: 'RAR', iso: 'ISO' }
+
+/** The ending of such an archive, or undefined for anything else. */
+export function archiveOf(name: string): string | undefined {
+  const ending = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+  return name.includes('.') && Object.hasOwn(ARCHIVES, ending) ? ending : undefined
+}
+
+export const archiveName = (ending = ''): string => ARCHIVES[ending] ?? 'ZIP'

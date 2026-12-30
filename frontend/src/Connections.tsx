@@ -1,7 +1,7 @@
 import type { Download } from './backend/types'
 import { averageOf, folderName, formatBytes, formatDuration, formatLimit, formatSpeed } from './format'
 import { Figure } from './Figure'
-import { hostOf } from './links'
+import { archiveName, hostOf } from './links'
 import { Strip } from './Strip'
 import { isDone, scaleOf, shiftColor, shiftOf } from './shift'
 import { TorrentDetails } from './TorrentDetails'
@@ -16,7 +16,7 @@ export function Details({ download }: { download: Download }) {
 }
 
 function Connections({ download }: { download: Download }) {
-  // Files from a ZIP file are far apart, so most of their parts wait for a connection.
+  // Files from an archive are far apart, so most of their parts wait for a connection.
   const busy = download.parts
     .filter((part) => !isDone(part) && (!download.inside || part.speed > 0))
     .toSorted((a, b) => a.start - b.start)
@@ -53,8 +53,8 @@ function Connections({ download }: { download: Download }) {
       )}
       {download.inside && (
         <p className="note">
-          {download.inside.files} of {download.inside.all} files in the ZIP file on {hostOf(download.url)}.
-          Only their part of it is downloaded.
+          {download.inside.files} of {download.inside.all} files in the {archiveName(download.inside.format)}{' '}
+          file on {hostOf(download.url)}. Only their part of it is downloaded.
         </p>
       )}
       {!download.resumable && download.status !== 'finished' && (

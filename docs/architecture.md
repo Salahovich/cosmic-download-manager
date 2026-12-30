@@ -390,23 +390,37 @@ Cosmic as arguments of a second start.
 
 The client only runs while something needs it, and one minute longer.
 
-## Files inside a ZIP file
+## Files inside an archive
 
-The end of a ZIP file lists what is in it and where ([zipped](../internal/zipped)). `LookInside` reads the last 128 KB, and
-more when the list is longer. Nothing is guessed: the server has to send any part of the file, and the ZIP file must have no
-password and use one of the two usual ways to pack. Otherwise it can only be downloaded whole.
+ZIP, 7z, RAR and ISO files say what is in them and where ([archive](../internal/archive)). `LookInside` reads only that:
+
+| Format | Where the list is | What a chosen file needs |
+| --- | --- | --- |
+| ZIP | at the end | only its own bytes |
+| 7z | at the end | its whole block, because the files in a block are packed as one |
+| RAR | a header before each file, so it jumps from one to the next. Version 5 can have copies of them at the end | its own bytes, or in a solid file also those before it |
+| ISO | in its folders: UDF first, then Rock Ridge, Joliet and the plain names | only its own bytes, which are not packed |
+
+The reader begins with 128 KB at the end, or 32 KB elsewhere, and takes more each time when somebody reads on nearby. `Block`
+and `Packed` of a file tell the interface what files need together. Nothing is guessed: the server has to send any part of the
+file, and an archive with a password, in several volumes, packed in an unusual way, or that needs more than 1 GB of memory can
+only be downloaded whole.
+
+The packages [sevenzip](https://github.com/bodgit/sevenzip) and [rardecode](https://github.com/nwaples/rardecode) unpack. They
+do not say where the bytes are, so Cosmic reads the headers of RAR files itself, and gets the places of the blocks in a 7z file
+out of the private fields of the package. A test notices when a new version of it names them otherwise.
 
 **The plan** is made once, when the download is added, and saved with it: the numbers of the chosen files, their paths, and the
-stretches of the ZIP file that are needed, with the list at its end. Stretches less than 256 KB apart become one, because a
+stretches of the archive that are needed, with the list in it. Stretches less than 256 KB apart become one, because a
 request costs time as well, and there are never more than 200.
 
 **The download** is the usual one, with these stretches as its first parts. So connections, pauses, limits and `If-Range` work
 as always. The unfinished file has the stretches one after another, without holes, so it is only as large as what is in it, on
 every kind of drive.
 
-**Unpacking** goes into `<name>.unpacking.cosmic`, which then moves to its place. Every file is compared with its checksum.
-Names from the ZIP file are cleaned part by part, so none can leave the folder, and two that Windows cannot tell apart get a
-number. When a finished folder is deleted, only the files that came from the ZIP file go.
+**Unpacking** goes into `<name>.unpacking.cosmic`, which then moves to its place. Every file is compared with its checksum. ISO files have none.
+Names from the archive are cleaned part by part, so none can leave the folder, and two that Windows cannot tell apart get a
+number. When a finished folder is deleted, only the files that came from the archive go.
 
 ## Files on a website
 

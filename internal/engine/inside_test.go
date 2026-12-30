@@ -3,8 +3,10 @@ package engine
 import (
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -227,5 +229,59 @@ func TestAnotherZipIsNotMixedIn(t *testing.T) {
 	f.check(f.Remove([]string{d.ID}, false))
 	if left := f.files(); len(left) != 0 {
 		t.Errorf("left over: %v", left)
+	}
+}
+
+// Each of them has the same files, see internal/archive/testdata/make.ps1.
+func TestSomeFilesOfOtherArchives(t *testing.T) {
+	f := setup(t, serve(t, 1, 0))
+	for _, test := range []struct{ sample, ending, format string }{
+		{"blocks.7z", ".7z", "7z"}, {"windows.iso.gz", ".iso", "iso"}, {"udf250.iso.gz", ".ISO", "iso"}, {"old_best.rar", ".rar", "rar"},
+	} {
+		data, err := os.ReadFile(filepath.Join("..", "archive", "testdata", test.sample))
+		f.check(err)
+		if filepath.Ext(test.sample) == ".gz" {
+			from, err := gzip.NewReader(bytes.NewReader(data))
+			f.check(err)
+			data, err = io.ReadAll(from)
+			f.check(err)
+		}
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("ETag", `"1"`)
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
+		}))
+		t.Cleanup(server.Close)
+		name := "Trip " + test.sample
+		link := server.URL + "/files" + test.ending
+		files, err := f.LookInside(context.Background(), link)
+		f.check(err)
+		first, skip := "", []int{}
+		for _, one := range files {
+			if one.Size > 4000 && first == "" {
+				first = one.Path
+			} else if one.Path != "empty.txt" && one.Path != "testdir/test.txt" {
+				skip = append(skip, one.Index)
+			}
+		}
+		f.check(f.Add([]model.NewDownload{{URL: link, Name: name + test.ending, Skip: skip, Inside: true}}, ""))
+		state := f.State()
+		d := state.Downloads[len(state.Downloads)-1]
+		f.is(d.ID, model.Finished)
+		d = f.get(d.ID)
+		if d.Inside.Format != test.format || d.Inside.Files != 2 || d.Inside.All != len(files) || filepath.Base(d.Path) != name {
+			t.Errorf("%s: got %+v %+v", test.sample, d, d.Inside)
+		}
+		if about, err := os.Stat(filepath.Join(d.Path, filepath.FromSlash(first))); err != nil || about.Size() < 4000 {
+			t.Errorf("%s: %s is wrong: %v", test.sample, first, err)
+		}
+		// All that is kept about it comes back after a restart.
+		f.Close()
+		f.open()
+		if after := f.get(d.ID); after.Inside == nil || after.Inside.Format != test.format || len(after.Inside.Plan.Places) != len(d.Inside.Plan.Places) {
+			t.Errorf("%s: got %+v after a restart", test.sample, after.Inside)
+		}
+	}
+	if _, err := f.LookInside(context.Background(), f.site.URL+"/1.rar"); err == nil {
+		t.Error("one byte is no RAR file")
 	}
 }

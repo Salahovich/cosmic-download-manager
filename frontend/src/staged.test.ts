@@ -1,12 +1,14 @@
 import { expect, test } from 'vitest'
 import type { LinkInfo } from './backend/types'
+import { archiveOf } from './links'
 import {
   answer,
   fileOf,
   hasFiles,
+  isArchive,
   isTorrent,
   isWaiting,
-  isZip,
+  noteOf,
   type Options,
   optionsOf,
   sizeOf,
@@ -143,7 +145,7 @@ test('takes only some files out of a ZIP file', () => {
     packed: size - 1,
   }))
   const [link] = answer([stagedLink(url, 'get')], url, info(url, { name: 'sky.ZIP', size: 100, files }))
-  expect(isZip(link!)).toBe(true)
+  expect(isArchive(link!)).toBe(true)
   // All of it is the ZIP file itself.
   expect([takesSome(link!), sizeOf(link!, '1080')]).toEqual([false, 100])
   expect(toDownload(link!, common)).not.toHaveProperty('inside')
@@ -152,7 +154,39 @@ test('takes only some files out of a ZIP file', () => {
   expect(toDownload(some, common)).toMatchObject({ skip: [0], inside: true })
   expect(fileOf(some, '1080')).toMatchObject({ kind: 'video', torrent: { files: 2, many: true } })
   expect(fileOf({ ...link!, skip: [0, 1] }, '1080')).toEqual({ name: 'Sky/2.mkv', kind: 'video' })
-  expect(isZip({ ...link!, info: { ...link!.info!, resumable: false } })).toBe(false)
+  expect(isArchive({ ...link!, info: { ...link!.info!, resumable: false } })).toBe(false)
+})
+
+test('says how much has to come when files are packed together', () => {
+  const url = 'https://a.com/sky.7z'
+  const file = (index: number, block: number, packed: number, size = 10) => ({
+    index,
+    path: `${index}.mkv`,
+    size,
+    received: 0,
+    block,
+    packed,
+  })
+  const MB = 2 ** 20
+  const look = (name: string, files: ReturnType<typeof file>[], skip: number[]) => {
+    const [link] = answer([stagedLink(url, name)], url, info(url, { name, size: 100 * MB, files }))
+    return [sizeOf({ ...link!, skip }, '1080'), noteOf({ ...link!, skip })]
+  }
+  const blocks = [file(0, 1, 60 * MB), file(1, 1, 60 * MB), file(2, 0, 40 * MB), file(3, 2, 0, 0)]
+  expect(look('sky.7z', blocks, [])).toEqual([100 * MB, 'The 7z file stays as it is'])
+  expect(look('sky.7z', blocks, [0])).toEqual([100 * MB, 'Packed together, needs all 100 MB'])
+  expect(look('sky.7z', blocks, [0, 2])).toEqual([60 * MB, 'Packed together, needs 60.0 MB of 100 MB'])
+  expect(look('sky.7z', blocks, [2, 3])).toEqual([60 * MB, 'They come unpacked'])
+  // In a RAR file only those before it have to come too.
+  const chain = [file(0, 1, 20 * MB), file(1, 1, 50 * MB), file(2, 1, 100 * MB)]
+  expect(look('sky.rar', chain, [1, 2])).toEqual([20 * MB, 'They come unpacked'])
+  expect(look('sky.rar', chain, [0, 2])).toEqual([50 * MB, 'Packed together, needs 50.0 MB of 100 MB'])
+  expect(['a.ISO', 'b.tar.gz', 'zip', 'c.constructor'].map(archiveOf)).toEqual([
+    'iso',
+    undefined,
+    undefined,
+    undefined,
+  ])
 })
 
 test('the files of a page take its place', () => {

@@ -23,7 +23,7 @@ const (
 	Offline Step = "offline"
 	// Checking is for a finished one that is compared with its checksum.
 	Checking Step = "checking"
-	// Unpacking is for files out of a ZIP file.
+	// Unpacking is for files out of an archive.
 	Unpacking Step = "unpacking"
 )
 
@@ -89,7 +89,7 @@ type Download struct {
 	Verdict string `json:"verdict,omitempty"`
 	// Torrent is set for a download that comes from other people.
 	Torrent *Torrent `json:"torrent,omitempty"`
-	// Inside is set when only some files of a ZIP file are wanted.
+	// Inside is set when only some files of an archive are wanted.
 	Inside *Inside `json:"inside,omitempty"`
 
 	// Path is where the bytes are now: the .cosmic file, later the finished one.
@@ -136,7 +136,7 @@ type Torrent struct {
 	UploadSpeed float64 `json:"uploadSpeed"`
 }
 
-// Inside is what a download has on top when it is a choice of the files in a ZIP
+// Inside is what a download has on top when it is a choice of the files in a ZIP, 7z, RAR or ISO
 // file. It never changes.
 type Inside struct {
 	// Files is how many were chosen, and All how many there are.
@@ -146,18 +146,22 @@ type Inside struct {
 	Many bool `json:"many"`
 	// Kind is what most of the bytes are.
 	Kind Kind `json:"kind"`
+	// Format is the ending of the archive. The empty one is a ZIP file.
+	Format string `json:"format,omitempty"`
 	// Plan is long, and the interface does not need it.
 	Plan Plan `json:"-"`
 }
 
 // Plan says how to get the chosen files.
 type Plan struct {
-	// Pick are the numbers of the files, and Paths where they go in the folder.
+	// Pick are the numbers of the files as the one who unpacks counts them, and Paths where they go in the folder.
 	Pick  []int    `json:"pick"`
 	Paths []string `json:"paths"`
-	// Ranges are the stretches of the ZIP file that are needed, in order.
+	// Places are the stretches of each file. Only an ISO file needs them, because others say it themselves.
+	Places [][]Range `json:"places,omitempty"`
+	// Ranges are the stretches of the archive that are needed, in order.
 	Ranges []Range `json:"ranges"`
-	// Total is the size of the ZIP file, and Unpacked that of the chosen files.
+	// Total is the size of the archive, and Unpacked that of the chosen files.
 	Total    int64 `json:"total"`
 	Unpacked int64 `json:"unpacked"`
 }
@@ -168,14 +172,16 @@ type Range struct {
 	End   int64 `json:"end"`
 }
 
-// TorrentFile is one file in a torrent, or in a ZIP file.
+// TorrentFile is one file in a torrent, or in an archive.
 type TorrentFile struct {
 	Index int `json:"index"`
 	// Path is inside the folder of the torrent, with / between the parts.
 	Path string `json:"path"`
 	Size int64  `json:"size"`
-	// Packed is how much of a ZIP file it takes.
+	// Packed is how much of an archive has to be there for it.
 	Packed int64 `json:"packed,omitempty"`
+	// Block is the same for files that are packed together. Then the largest Packed of the chosen ones is enough for all of them.
+	Block int `json:"block,omitempty"`
 	// Received is only known for a download in the list.
 	Received int64 `json:"received"`
 }
@@ -317,7 +323,7 @@ type NewDownload struct {
 	Checksum string `json:"checksum"`
 	// Skip are the numbers of the files in a torrent that are not wanted.
 	Skip []int `json:"skip"`
-	// Inside is true when Skip is about the files in a ZIP file.
+	// Inside is true when Skip is about the files in an archive.
 	Inside bool `json:"inside"`
 }
 

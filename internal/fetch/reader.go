@@ -11,6 +11,10 @@ import (
 const (
 	// The end of a ZIP file tells what is in it. For most, this much is all of that.
 	firstRead = 128 << 10
+	// Elsewhere it begins with little, and takes more each time that somebody
+	// reads on from there, or nearly from there.
+	leastRead = 32 << 10
+	nearby    = 64 << 10
 	nextRead  = 1 << 20
 	mostRead  = 64 << 20
 	readTries = 3
@@ -61,7 +65,15 @@ func (r *Reader) ReadAt(p []byte, at int64) (int, error) {
 }
 
 func (r *Reader) load(at, wanted int64) error {
-	end := min(at+max(wanted, nextRead), r.info.Size)
+	more := int64(leastRead)
+	for _, b := range r.blocks {
+		gap := at - b.at - int64(len(b.bytes))
+		// Whoever jumps gets little again before that costs too much.
+		if gap == 0 || gap > 0 && gap < nearby && r.read < mostRead/2 {
+			more = min(max(2*int64(len(b.bytes)), leastRead), nextRead)
+		}
+	}
+	end := min(at+max(wanted, more), r.info.Size)
 	if r.blocks == nil && r.info.Size-at <= firstRead {
 		at = max(r.info.Size-firstRead, 0)
 	}

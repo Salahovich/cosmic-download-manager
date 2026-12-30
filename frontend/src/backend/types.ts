@@ -72,8 +72,10 @@ export interface TorrentFile {
   size: number
   /** Only known for a download in the list. */
   received: number
-  /** How much of a ZIP file it takes. */
+  /** How much of an archive has to be there for it. */
   packed?: number
+  /** The same for files that are packed together. The largest packed of the chosen ones is enough for them. */
+  block?: number
 }
 
 /** Somebody else with the same torrent. */
@@ -140,11 +142,11 @@ export interface Download {
   verdict?: 'matches' | 'differs'
   /** Only for a download that comes from other people. */
   torrent?: Torrent
-  /** Only when some files of a ZIP file are downloaded. */
+  /** Only when some files of an archive are downloaded. */
   inside?: Inside
 }
 
-/** The choice of the files in a ZIP file. They come unpacked. */
+/** The choice of the files in an archive. They come unpacked. */
 export interface Inside {
   /** How many were chosen, and how many there are. */
   files: number
@@ -153,6 +155,8 @@ export interface Inside {
   many: boolean
   /** What most of the bytes are. */
   kind: Kind
+  /** The ending of the archive. Left out for a ZIP file. */
+  format?: string
 }
 
 /** Keeps unfinished downloads together in the list. It ends when all of them are finished. */
@@ -185,7 +189,7 @@ export interface LinkInfo {
   total?: number
   /** True for files that come from other people. */
   torrent?: boolean
-  /** The files in the torrent, or in a ZIP file. Left out while nobody has told, or looked. */
+  /** The files in the torrent, or in an archive. Left out while nobody has told, or looked. */
   files?: TorrentFile[]
   /** The .torrent file on a website that this torrent was read from. It can be downloaded instead. */
   source?: LinkInfo
@@ -222,7 +226,7 @@ export interface NewDownload {
   checksum?: string
   /** The numbers of the files in a torrent that are not wanted. */
   skip?: number[]
-  /** True when they are those of a ZIP file. */
+  /** True when they are those of an archive. */
   inside?: boolean
 }
 
@@ -538,7 +542,7 @@ export interface Backend {
   lookForUpdate(): Promise<void>
   /** Closes Cosmic and opens the new one. */
   installUpdate(): Promise<void>
-  /** The files in a ZIP file that is still on its server. */
+  /** The files in an archive that is still on its server. */
   lookInside(url: string): Promise<TorrentFile[]>
   /** Moves the small window to this height, or lets it jump there when still is true. */
   sizeSmall(id: string, height: number, still: boolean): Promise<void>

@@ -1,4 +1,4 @@
-package zipped
+package archive
 
 import (
 	"archive/zip"
@@ -78,7 +78,7 @@ func TestGetsOnlyTheChosenFiles(t *testing.T) {
 	}
 	for _, before := range []int{0, 5000} {
 		all := pack(t, before, entries...)
-		listing, err := Look(bytes.NewReader(all), int64(len(all)))
+		listing, err := Look(ZIP, bytes.NewReader(all), int64(len(all)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -103,7 +103,7 @@ func TestGetsOnlyTheChosenFiles(t *testing.T) {
 				t.Errorf("one file of 300 KB takes %d bytes", Size(inside.Plan))
 			}
 			folder := t.TempDir()
-			if err := Unpack(context.Background(), compact(t, all, inside.Plan), inside.Plan, folder); err != nil {
+			if err := Unpack(context.Background(), compact(t, all, inside.Plan), inside, folder); err != nil {
 				t.Fatal(choice, err)
 			}
 			for name, data := range want {
@@ -121,7 +121,7 @@ func TestGetsOnlyTheChosenFiles(t *testing.T) {
 func TestPathsStayInTheFolder(t *testing.T) {
 	all := pack(t, 0, entry{"../../up.txt", []byte("1"), false}, entry{`C:\Windows\x.dll`, []byte("2"), false}, entry{"/root.txt", []byte("3"), false},
 		entry{"Same.txt", []byte("4"), false}, entry{"same.TXT", []byte("5"), false}, entry{"same.txt/below", []byte("6"), false}, entry{"con.txt", []byte("7"), false}, entry{"a:b", []byte("8"), false})
-	listing, err := Look(bytes.NewReader(all), int64(len(all)))
+	listing, err := Look(ZIP, bytes.NewReader(all), int64(len(all)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestPathsStayInTheFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	folder := filepath.Join(t.TempDir(), "in")
-	if err := Unpack(context.Background(), compact(t, all, inside.Plan), inside.Plan, folder); err != nil {
+	if err := Unpack(context.Background(), compact(t, all, inside.Plan), inside, folder); err != nil {
 		t.Fatal(err)
 	}
 	for at, name := range inside.Plan.Paths {
@@ -157,7 +157,7 @@ func TestPathsStayInTheFolder(t *testing.T) {
 
 func TestOuterFolderWithTheSameName(t *testing.T) {
 	all := pack(t, 0, entry{"Photos/a.jpg", nil, false}, entry{"photos/b/c.jpg", nil, false})
-	listing, err := Look(bytes.NewReader(all), int64(len(all)))
+	listing, err := Look(ZIP, bytes.NewReader(all), int64(len(all)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestNotesStayShort(t *testing.T) {
 		entries = append(entries, entry{fmt.Sprintf("%d.bin", at), noise(byte(at), 2000), true})
 	}
 	all := pack(t, 0, entries...)
-	listing, err := Look(bytes.NewReader(all), int64(len(all)))
+	listing, err := Look(ZIP, bytes.NewReader(all), int64(len(all)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,20 +215,20 @@ func TestRefusesWhatItCannotUnpack(t *testing.T) {
 		"password": {change(8, 1), ErrPassword}, "method": {change(10, 14), ErrMethod}, "place": {change(44, 60000), zip.ErrFormat},
 		"empty": {pack(t, 0), ErrEmpty}, "no ZIP": {noise(4, 4000), zip.ErrFormat}, "nothing": {nil, zip.ErrFormat},
 	} {
-		if _, err := Look(bytes.NewReader(test.data), int64(len(test.data))); !errors.Is(err, test.want) {
+		if _, err := Look(ZIP, bytes.NewReader(test.data), int64(len(test.data))); !errors.Is(err, test.want) {
 			t.Errorf("%s: got %v", what, err)
 		}
 	}
-	listing, _ := Look(bytes.NewReader(all), int64(len(all)))
+	listing, _ := Look(ZIP, bytes.NewReader(all), int64(len(all)))
 	inside, _ := listing.Plan(nil, "")
 	damaged := slices.Clone(all)
 	damaged[38] ^= 0xff
-	if err := Unpack(context.Background(), compact(t, damaged, inside.Plan), inside.Plan, t.TempDir()); !Broken(err) {
+	if err := Unpack(context.Background(), compact(t, damaged, inside.Plan), inside, t.TempDir()); !Broken(err) {
 		t.Errorf("got %v", err)
 	}
 	stopped, stop := context.WithCancel(context.Background())
 	stop()
-	if err := Unpack(stopped, compact(t, all, inside.Plan), inside.Plan, t.TempDir()); !errors.Is(err, context.Canceled) {
+	if err := Unpack(stopped, compact(t, all, inside.Plan), inside, t.TempDir()); !errors.Is(err, context.Canceled) {
 		t.Errorf("got %v", err)
 	}
 }
