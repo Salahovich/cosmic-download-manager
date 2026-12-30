@@ -1,68 +1,93 @@
+# The steps behind `wails3 dev`, `wails3 build` and `wails3 package`. Cosmic is a
+# program for Windows, so there are none for other systems.
 version: '3'
 
 vars:
-  APP_NAME: "cosmic-download-manager"
-  BIN_DIR: "bin"
-  PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
+  APP_NAME: cosmic-download-manager
+  BIN_DIR: bin
   VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
-  # Target OS for build/package/run. Defaults to the host OS, and is overridden
-  # by `wails3 build GOOS=...` (or the GOOS env var) for cross-compilation. The
-  # tasks below dispatch to the matching platform Taskfile via this variable.
-  GOOS: '{{.GOOS | default OS}}'
-
-includes:
-  common: ./build/Taskfile.yml
-  windows: ./build/windows/Taskfile.yml
-  darwin: ./build/darwin/Taskfile.yml
-  linux: ./build/linux/Taskfile.yml
+  ARCH: '{{.ARCH | default ARCH}}'
+  # MAKENSIS is for a makensis that is not in the PATH.
+  MAKENSIS: '{{.MAKENSIS | default "makensis"}}'
 
 tasks:
-  build:
-    summary: Builds the application
-    cmds:
-      - task: "{{.GOOS}}:build"
-
-  package:
-    summary: Packages a production build of the application
-    cmds:
-      - task: "{{.GOOS}}:package"
-
-  run:
-    summary: Runs the application
-    cmds:
-      - task: "{{.GOOS}}:run"
-
   dev:
-    summary: Runs the application in development mode
+    summary: Runs Cosmic and reloads it on changes
     cmds:
       - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
 
-  install:msix:tools:
-    summary: Installs tools required for Windows MSIX packaging
+  build:
+    summary: Builds bin/cosmic-download-manager.exe. DEV=true makes one to debug
+    deps:
+      - task: frontend
+        vars: { DEV: '{{.DEV}}' }
     cmds:
-      - task: windows:install:msix:tools
+      - wails3 generate syso -arch {{.ARCH}} -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_{{.ARCH}}.syso
+      - go build {{.FLAGS}} -o "{{.BIN_DIR}}/{{.APP_NAME}}.exe"
+      - powershell Remove-Item *.syso
+    vars:
+      FLAGS: '{{if eq .DEV "true"}}-buildvcs=false -gcflags=all="-l"{{else}}-tags production,nowebtorrent -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui"{{end}}'
+    env:
+      GOOS: windows
+      GOARCH: '{{.ARCH}}'
+      CGO_ENABLED: 0
 
-  setup:docker:
-    summary: Builds Docker image for cross-compilation (~800MB download)
+  run:
+    summary: Starts what build has made
     cmds:
-      - task: common:setup:docker
+      - '{{.BIN_DIR}}/{{.APP_NAME}}.exe'
 
-  build:server:
-    summary: Builds the application in server mode (no GUI, HTTP server only)
+  package:
+    summary: Makes the installer, bin/Cosmic-<version>-setup.exe
+    dir: build/windows/nsis
+    deps: [build]
     cmds:
-      - task: common:build:server
+      - wails3 generate webview2bootstrapper -dir .
+      - '"{{.MAKENSIS}}" -V2 project.nsi'
 
-  run:server:
-    summary: Runs the application in server mode
+  icons:
+    summary: Makes the icon of the program after a change of build/appicon.png
     cmds:
-      - task: common:run:server
+      - wails3 generate icons -input build/appicon.png -windowsfilename build/windows/icon.ico -macfilename ""
 
-  build:docker:
-    summary: Builds a Docker image for server mode deployment
+  frontend:
+    summary: Builds the interface into frontend/dist
+    dir: frontend
+    deps: [packages, bindings]
+    sources:
+      - "**/*"
+      - exclude: node_modules/**/*
+      - exclude: dist/**/*
+    generates:
+      - dist/**/*
     cmds:
-      - task: common:build:docker
+      - npm run {{if eq .DEV "true"}}build:dev{{else}}build{{end}} -q
 
-  run:docker:
-    summary: Builds and runs the Docker image
+  dev:frontend:
+    summary: Serves the interface while wails3 dev runs
+    dir: frontend
+    deps: [packages]
     cmds:
-      - task: common:run:docker
+      - npm run dev -- --port {{.VITE_PORT}} --strictPort
+
+  packages:
+    internal: true
+    dir: frontend
+    sources:
+      - package.json
+      - package-lock.json
+    generates:
+      - node_modules/.package-lock.json
+    cmds:
+      - npm install
+
+  bindings:
+    summary: Writes what the interface can call in Go to frontend/bindings
+    sources:
+      - "**/*.go"
+      - go.mod
+      - go.sum
+    generates:
+      - frontend/bindings/**/*
+    cmds:
+      - wails3 generate bindings -clean=true -ts -i
