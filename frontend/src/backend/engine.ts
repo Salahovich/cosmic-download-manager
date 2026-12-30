@@ -1,4 +1,5 @@
 import { Call, Dialogs, Events } from '@wailsio/runtime'
+import { untilChecked } from '../checking'
 import { merge, type Change, type Numbered } from './changes'
 import { summarise } from './stats'
 import type {
@@ -149,13 +150,14 @@ export class GoEngine implements Backend {
     })
   }
 
-  small(key: string): Promise<SmallState> {
-    return call('Small', key)
+  async small(key: string): Promise<SmallState> {
+    const state = await call<SmallState>('Small', key)
+    return { ...state, download: state.download && untilChecked(state.download) }
   }
 
   onSmall(key: string, listener: (download: Download) => void): () => void {
     return Events.On('small', ({ data }: { data: { key: string; download: Download } }) => {
-      if (data.key === key) listener(data.download)
+      if (data.key === key) listener(untilChecked(data.download))
     })
   }
 
@@ -318,12 +320,13 @@ export class GoEngine implements Backend {
 
   private async load(): Promise<void> {
     const state = await call<Numbered>('State')
-    if (!this.state || state.number >= this.state.number) this.publish(state)
+    if (this.state && state.number < this.state.number) return
+    this.publish({ ...state, downloads: state.downloads.map(untilChecked) })
   }
 
   private receive(change: Change): void {
     if (!this.state) return
-    const next = merge(this.state, change)
+    const next = merge(this.state, { ...change, downloads: change.downloads.map(untilChecked) })
     if (next === 'missed') void this.load()
     else if (next !== this.state) this.publish(next)
   }

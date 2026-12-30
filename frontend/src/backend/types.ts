@@ -128,10 +128,10 @@ export interface Download {
   group?: string
   /**
    * What it is busy with when it is not downloading: a torrent can look for its
-   * files, a queued one can wait for the internet, and a finished one can be
-   * compared with its checksum.
+   * files, a queued one can wait for the internet, and a complete one can be
+   * compared with its checksum ('checking') or checked for threats ('scanning').
    */
-  step?: 'preparing' | 'joining' | 'looking' | 'offline' | 'checking' | 'unpacking'
+  step?: 'preparing' | 'joining' | 'looking' | 'offline' | 'checking' | 'scanning' | 'unpacking'
   /** When a snoozed download starts. It is queued until then. */
   startAt?: number
   /** Waits until nothing else runs, so that such downloads go one after another. */
@@ -140,10 +140,22 @@ export interface Download {
   checksum?: string
   /** Whether it has it. Undefined until it was compared. */
   verdict?: 'matches' | 'differs'
+  /** What the security check found. Undefined when it was off. */
+  security?: Security
   /** Only for a download that comes from other people. */
   torrent?: Torrent
   /** Only when some files of an archive are downloaded. */
   inside?: Inside
+}
+
+export type Rating = 'good' | 'unsure' | 'bad'
+
+/** What the security check says about a finished file. */
+export interface Security {
+  /** Empty until the check is over. */
+  rating: Rating | ''
+  title: string
+  detail: string
 }
 
 /** The choice of the files in an archive. They come unpacked. */
@@ -296,6 +308,8 @@ export interface Settings {
   knowsTorrents: boolean
   /** Looks for a newer Cosmic from time to time, and installs it when the person quits. */
   autoUpdate: boolean
+  /** Checks each finished file for threats before it counts as finished. */
+  securityCheck: boolean
 }
 
 /** What is known about a newer version of Cosmic. */

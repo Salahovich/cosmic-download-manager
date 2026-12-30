@@ -3,10 +3,12 @@ import { memo, useRef } from 'react'
 import { type ItemProps, MainAction, MoreActions } from './actions'
 import type { Download } from './backend/types'
 import { Checkbox } from './Checkbox'
+import { isBlocked, isChecking, mainStateOf } from './checking'
 import { FileIcon } from './FileIcon'
 import { formatAmount, formatBytes, formatSpeed, progressOf } from './format'
 import { Ring } from './Progress'
 import { arrivalStyle, clickOf, stateOf } from './Row'
+import { SecurityMark } from './security'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
 import { useFinishMotion } from './useFinishMotion'
@@ -27,9 +29,11 @@ function noteOf(download: Download): string {
 /** One download as an icon. It is pale until the file is complete. */
 export const Card = memo(function Card(props: ItemProps) {
   const { download, selected, grouped, arrival, onSelect } = props
-  const { id, name, url, status, failure } = download
+  const { id, name, url, status, failure, security } = download
+  const marked = isChecking(download) || (status === 'finished' && security && security.rating !== 'good')
   const item = useRef<HTMLLIElement>(null)
-  useFinishMotion(item, status)
+  // There is nothing to celebrate about a dangerous file.
+  useFinishMotion(item, isBlocked(download) ? 'failed' : status)
   return (
     <li
       ref={item}
@@ -41,7 +45,7 @@ export const Card = memo(function Card(props: ItemProps) {
       data-arrival={arrival}
       style={arrivalStyle(arrival)}
     >
-      <button className="card-main" onClick={clickOf(props)} title={failure ? failure.message : name}>
+      <div className="card-main" onClick={clickOf(props)} title={failure ? failure.message : name}>
         <Ring download={download}>
           <span className="card-icon" data-icon>
             <FileIcon
@@ -52,7 +56,7 @@ export const Card = memo(function Card(props: ItemProps) {
             />
           </span>
         </Ring>
-        <span className="card-name">{name}</span>
+        <button className="card-name">{name}</button>
         <span className="card-note">
           {isSnoozed(download) ? (
             <AlarmClock size={12} aria-label="Snoozed" />
@@ -60,12 +64,12 @@ export const Card = memo(function Card(props: ItemProps) {
             <SiteIcon url={url} size={12} />
           )}
           <span className="sr-only">{siteOf(url).name}</span>
-          <span>{noteOf(download)}</span>
+          {marked ? <SecurityMark download={download} size={12} /> : <span>{noteOf(download)}</span>}
         </span>
-      </button>
+      </div>
       <Checkbox label={`Select ${name}`} checked={selected} onChange={(range) => onSelect(id, range)} />
       <div className="card-actions">
-        <MainAction id={id} name={name} status={status} snoozed={isSnoozed(download)} run={props.run} />
+        <MainAction id={id} name={name} state={mainStateOf(download)} run={props.run} />
         <MoreActions {...props} />
       </div>
     </li>

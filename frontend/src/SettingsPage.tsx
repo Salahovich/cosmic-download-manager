@@ -308,6 +308,16 @@ function DownloadsSection({ settings, save }: SectionProps) {
           onChange={(tries) => save({ tries })}
         />
       </Setting>
+      <Setting
+        title="Security check"
+        note="Your antivirus looks at every file when it is complete. Cosmic also checks that it is what its name says, and who made a program. A dangerous file is not opened."
+      >
+        <Switch
+          label="Security check"
+          checked={settings.securityCheck}
+          onChange={(securityCheck) => save({ securityCheck })}
+        />
+      </Setting>
     </>
   )
 }

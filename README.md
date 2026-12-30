@@ -30,6 +30,10 @@ themselves. The power icon at the top puts the computer to sleep or shuts it dow
 the checksum of a file in the new download window, or later under Checksum in its menu, and Cosmic compares it.
 Settings, Network has the proxy.
 
+Every complete file goes through a security check on your computer: your antivirus looks at it, and Cosmic compares it with
+its name and looks who made a program. The list then says whether it is good, unsure or bad, and a click on that says why. Cosmic does not open a
+bad file. Settings, Downloads turns the check off.
+
 ![The same downloads as icons, with their progress around them](docs/icons.png)
 
 ![A playlist, with other options for one of its videos](docs/new-download.png)

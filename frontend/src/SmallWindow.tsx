@@ -1,8 +1,9 @@
 import { Window } from '@wailsio/runtime'
-import { Check, ExternalLink, FolderOpen, Pause, Play, RotateCw, Trash2 } from 'lucide-react'
+import { Check, ExternalLink, FolderOpen, Pause, Play, RotateCw, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AddForm } from './AddForm'
 import { backend } from './backend'
+import { isBlocked, isChecking, isComplete } from './checking'
 import type { BrowserLink, Download, SmallState, ToolsStatus } from './backend/types'
 import { drawsWindowButtons, inDesktop } from './desktop'
 import { FileIcon } from './FileIcon'
@@ -12,6 +13,7 @@ import { Logo } from './Logo'
 import { still } from './motion'
 import { Bar } from './Progress'
 import { beneathOf, StateLabel, stateOf } from './Row'
+import { SecurityMark } from './security'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
 import { isTorrent, listsFiles, type StagedLink } from './staged'
@@ -100,7 +102,10 @@ export function SmallWindow({ id }: { id: string }) {
 
   const title = titleOf(download)
   const progress = download && progressOf(download)
-  const percent = download?.status === 'active' && progress ? `${Math.floor(progress * 100)}% ` : ''
+  const percent =
+    download?.status === 'active' && progress && !isChecking(download)
+      ? `${Math.floor(progress * 100)}% `
+      : ''
   const name = download?.name ?? ''
   useEffect(() => {
     // The taskbar shows it, also while the window is minimised.
@@ -141,11 +146,11 @@ function titleOf(download: Download | undefined): string {
     case undefined:
       return 'New download'
     case 'active':
-      return 'Downloading'
+      return isChecking(download) ? 'Download complete' : 'Downloading'
     case 'failed':
       return 'Download failed'
     case 'finished':
-      return 'Download finished'
+      return isBlocked(download) ? 'Dangerous file' : 'Download complete'
     default:
       return stateOf(download!)
   }
@@ -244,12 +249,15 @@ const toLink = ({ url, name, renamed }: StagedLink): BrowserLink => ({ url, name
 /** The states after that: on its way, waiting, failed, or finished. */
 function Running({ download, first }: { download: Download; first: boolean }) {
   const { name, status, failure, folder } = download
-  const finished = status === 'finished'
+  const checking = isChecking(download)
+  const complete = isComplete(download)
+  const blocked = complete && isBlocked(download)
   const ids = [download.id]
   /** The person wants to throw it away, and has to say so twice. */
   const [asking, setAsking] = useState(false)
-  // The question is about the state it was asked in.
-  useEffect(() => setAsking(false), [status])
+  // The question is about the state it was asked in, and a check changes nothing about it.
+  const about = complete ? 'finished' : status
+  useEffect(() => setAsking(false), [about])
 
   const snoozed = isSnoozed(download)
   const beneath = beneathOf(download)
@@ -267,7 +275,11 @@ function Running({ download, first }: { download: Download; first: boolean }) {
             torrent={download.torrent ?? download.inside}
             size={52}
           />
-          {finished && <Check className="small-check" size={18} strokeWidth={3} aria-hidden />}
+          {blocked ? (
+            <X className="small-check" data-bad size={18} strokeWidth={3} aria-hidden />
+          ) : (
+            complete && <Check className="small-check" size={18} strokeWidth={3} aria-hidden />
+          )}
         </span>
         <h3 title={name}>{name}</h3>
         <p className="add-facts">
@@ -276,7 +288,7 @@ function Running({ download, first }: { download: Download; first: boolean }) {
             {siteOf(download.url).name}
           </span>
         </p>
-        {finished ? (
+        {complete ? (
           <span className="add-size">{formatAmount(download)}</span>
         ) : (
           <div className="small-side" data-status={status}>
@@ -285,16 +297,17 @@ function Running({ download, first }: { download: Download; first: boolean }) {
           </div>
         )}
       </div>
-      {finished ? (
+      {complete ? (
         <div key="finished" className="small-middle" role="status">
           <p>
             {average > 0
               ? `Done in ${formatDuration(download.seconds)}, at ${formatSpeed(average)}`
               : 'Your file is ready'}
           </p>
-          <p className="small-place" title={folder}>
-            {folderName(folder)}
-          </p>
+          <div className="small-place">
+            <SecurityMark download={download} size={14} />
+            <span title={folder}>{folderName(folder)}</span>
+          </div>
         </div>
       ) : failure ? (
         <div key="failed" className="small-middle" role="alert">
@@ -313,7 +326,7 @@ function Running({ download, first }: { download: Download; first: boolean }) {
       )}
       {asking ? (
         <div className="small-actions">
-          <p>{finished ? 'Delete this file?' : 'Stop and delete this download?'}</p>
+          <p>{complete ? 'Delete this file?' : 'Stop and delete this download?'}</p>
           <button className="button" autoFocus onClick={() => setAsking(false)}>
             Keep
           </button>
@@ -332,17 +345,22 @@ function Running({ download, first }: { download: Download; first: boolean }) {
             <Trash2 size={15} /> Delete
           </button>
           <span className="small-space" />
-          {finished ? (
+          {complete ? (
             <>
               <button className="button" onClick={() => void run(() => backend.showInFolder(download.id))}>
                 <FolderOpen size={15} /> Show in folder
               </button>
-              <button
-                className="button button-primary"
-                onClick={() => void run(() => backend.open(download.id)).then((worked) => worked && close())}
-              >
-                <ExternalLink size={15} /> Open
-              </button>
+              {!blocked && (
+                <button
+                  className="button button-primary"
+                  disabled={checking}
+                  onClick={() =>
+                    void run(() => backend.open(download.id)).then((worked) => worked && close())
+                  }
+                >
+                  <ExternalLink size={15} /> Open
+                </button>
+              )}
             </>
           ) : status === 'active' || status === 'queued' ? (
             <>

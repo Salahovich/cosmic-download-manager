@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { Download } from './backend/types'
+import { isChecking } from './checking'
 import { progressOf } from './format'
 import { useBatches } from './useBatches'
 
@@ -30,13 +31,16 @@ export function Bar({ label, progress, active }: BarProps) {
   )
 }
 
+/** Whether something still arrives. */
+const isMoving = (download: Download): boolean => download.status === 'active' && !isChecking(download)
+
 /** How much of the file is there, with the percentage at the end. */
 export function Progress({ download, onClick }: { download: Download; onClick?: () => void }) {
   const progress = progressOf(download)
   return (
     // The button above it does the same for the keyboard.
     <div className="progress" title={onClick && 'Show the details'} onClick={onClick}>
-      <Bar label={`Progress of ${download.name}`} progress={progress} active={download.status === 'active'} />
+      <Bar label={`Progress of ${download.name}`} progress={progress} active={isMoving(download)} />
       <span className="percent">{progress === undefined ? '' : `${Math.floor(progress * 100)}%`}</span>
     </div>
   )
@@ -47,7 +51,7 @@ const RADIUS = 46
 /** The same as a circle around what is in it. */
 export function Ring({ download, children }: { download: Download; children: ReactNode }) {
   const progress = progressOf(download)
-  const active = download.status === 'active'
+  const active = isMoving(download)
   const part = (progress ?? 0) * 100
   const shown = useBatches(progress, active)
   return (
@@ -59,6 +63,7 @@ export function Ring({ download, children }: { download: Download; children: Rea
       data-active={active || undefined}
       data-endless={(progress === undefined && active) || undefined}
       data-quick={shown.quick || undefined}
+      data-full={progress === 1 || undefined}
       data-done={download.status === 'finished' || undefined}
       style={{ '--goal': (shown.progress ?? 0) * 100 } as CSSProperties}
     >

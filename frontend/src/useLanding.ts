@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { Download } from './backend/types'
+import { isComplete } from './checking'
 
 /** How long a full bar stays before the window says that the file is there. In milliseconds. */
 const LANDING = 650
@@ -11,8 +12,13 @@ const LANDING = 650
 export function useLanding(download: Download | undefined, away: RefObject<boolean>): Download | undefined {
   const last = useRef(download)
   const [landed, setLanded] = useState(true)
+  const before = last.current
   const lands =
-    download?.status === 'finished' && last.current?.status === 'active' && !(landed && away.current)
+    download !== undefined &&
+    isComplete(download) &&
+    before?.status === 'active' &&
+    !isComplete(before) &&
+    !(landed && away.current)
   if (!lands) last.current = download
   else if (landed) setLanded(false)
 

@@ -1,12 +1,14 @@
 import { AlarmClock } from 'lucide-react'
 import { type ItemProps, MainAction } from './actions'
 import type { Download } from './backend/types'
+import { mainStateOf } from './checking'
 import { Details } from './Connections'
 import { Dialog } from './Dialog'
 import { FileIcon } from './FileIcon'
 import { averageOf, formatAmount, formatDuration, formatSpeed } from './format'
 import { Progress } from './Progress'
 import { stateOf } from './Row'
+import { SecurityMark } from './security'
 import { formatSoon, isSnoozed } from './waiting'
 
 interface Props {
@@ -29,19 +31,20 @@ export function DetailsDialog({ download, run, onClose }: Props) {
               <FileIcon name={name} kind={kind} torrent={download.torrent ?? download.inside} size={52} />
             </span>
             <h3 title={name}>{name}</h3>
-            <p className="add-facts">
+            <div className="add-facts">
               <span>
                 {snoozed && <AlarmClock size={14} aria-hidden />}
                 {snoozed ? `Starts ${formatSoon(download.startAt!)}` : stateOf(download)}
               </span>
               <span>{formatAmount(download)}</span>
+              <SecurityMark download={download} size={14} />
               {average > 0 && (
                 <span>
                   {formatDuration(download.seconds)} at {formatSpeed(average)}
                 </span>
               )}
-            </p>
-            <MainAction id={id} name={name} status={status} snoozed={snoozed} run={run} />
+            </div>
+            <MainAction id={id} name={name} state={mainStateOf(download)} run={run} />
           </div>
           {status !== 'finished' && <Progress download={download} />}
           {failure && (

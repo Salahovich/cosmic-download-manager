@@ -403,6 +403,17 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
   margin-left: auto;
 }
 
+.small-check[data-bad] {
+  background: var(--danger);
+  color: var(--surface);
+}
+
+.small-place .security {
+  flex: none;
+  margin-right: 16px;
+  color: var(--text);
+}
+
 .small-problem {
   overflow: hidden;
   color: var(--danger);
@@ -416,11 +427,17 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
 }
 
 .small-place {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-width: 0;
   color: var(--muted);
   font-size: 13px;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.small-place > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .small-actions {
@@ -1062,7 +1079,18 @@ button.speed-note:hover {
 }
 
 .row-name {
+  padding: 0;
   font-weight: 500;
+}
+
+/* The name is the button, but all of it is what can be clicked. */
+button:is(.row-name, .card-name):focus-visible {
+  outline: 0;
+}
+
+:is(.row-main, .card-main):has(> * > button.row-name:focus-visible, > .card-name:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .row-site,
@@ -1115,6 +1143,48 @@ button.speed-note:hover {
 
 .row-meta > :not(.row-site) svg {
   opacity: 0.75;
+}
+
+.security {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Never on top of what comes after it. */
+.row-meta > .security {
+  min-width: max-content;
+  padding-right: 12px;
+}
+
+.security svg {
+  flex: none;
+  color: var(--accent-text);
+}
+
+.row-meta > .security svg {
+  opacity: 1;
+}
+
+.security[data-rating='unsure'] svg {
+  color: var(--series-2);
+}
+
+.security[data-rating='bad'] :is(svg, .security-button, h3) {
+  color: var(--danger);
+}
+
+.security-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border-radius: 4px;
+}
+
+.security-button:hover {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 
 .row-verdict[data-verdict='differs'] {
@@ -1326,7 +1396,7 @@ button.speed-note:hover {
   stroke-dasharray: calc(var(--part) * 1px) 100px;
 }
 
-.ring[data-active] .ring-fill {
+.ring:is([data-active], [data-full]) .ring-fill {
   stroke: var(--accent);
 }
 
@@ -1398,8 +1468,10 @@ button.speed-note:hover {
   display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
+  padding: 0;
   font-weight: 500;
   line-height: 1.3;
+  text-align: center;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1714,6 +1786,11 @@ button.speed-note:hover {
   transition:
     translate 300ms var(--out),
     background-color 700ms;
+}
+
+/* Complete, and only looked at now. */
+.bar[data-full] > span {
+  background-color: var(--accent);
 }
 
 .bar[data-active] > span {
@@ -2393,6 +2470,37 @@ button.speed-note:hover {
 .menu {
   min-width: 180px;
   padding: 5px;
+}
+
+/* Why the file is good or bad. */
+.security-panel {
+  position-area: block-end span-inline-end;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  padding: 12px 14px;
+  transform-origin: center left;
+  text-align: start;
+  white-space: normal;
+  cursor: auto;
+}
+
+.security-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.security-panel p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 
 /* As wide as the field it belongs to, and right under it. */

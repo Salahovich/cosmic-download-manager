@@ -4,6 +4,7 @@ import { averageSpeed } from '../shift'
 import { siteOf } from '../sites'
 import { neededFor } from '../staged'
 import { isSnoozed } from '../waiting'
+import { isChecking } from '../checking'
 import { sampleHistory } from './history'
 import { startOfHour, summarise } from './stats'
 import type {
@@ -22,6 +23,7 @@ import type {
   NewDownload,
   Part,
   Quality,
+  Security,
   Settings,
   SmallState,
   Stats,
@@ -78,6 +80,7 @@ const DEFAULTS: Settings = {
   share: 'even',
   knowsTorrents: false,
   autoUpdate: true,
+  securityCheck: true,
 }
 
 const EXTENSION = 'C:\\Users\\You\\AppData\\Local\\Cosmic\\browser\\'
@@ -145,6 +148,28 @@ const torrentOf = (hash: string, files: TorrentFile[], more: Partial<Torrent> = 
   ...more,
 })
 
+/** How long the security check of a file takes, in seconds. */
+const CHECK = 1.4
+
+/** The name of a file decides what is found in it. */
+function judge(name: string): Security {
+  if (name.includes('virus')) {
+    return {
+      rating: 'bad',
+      title: 'Threat found',
+      detail: `Your antivirus found something dangerous in ${name}. Cosmic does not open it, and it may be gone already.`,
+    }
+  }
+  if (name.endsWith('.exe')) {
+    return {
+      rating: 'unsure',
+      title: 'Unknown publisher',
+      detail: `Your antivirus found nothing, but ${name} does not prove who made it. Open it only if you trust the website.`,
+    }
+  }
+  return { rating: 'good', title: 'No threats found', detail: 'Your antivirus found nothing in it.' }
+}
+
 let lastId = 0
 const nextId = (): string => `d${++lastId}`
 const random = (from: number, to: number): number => from + Math.random() * (to - from)
@@ -207,6 +232,7 @@ function samples(): Download[] {
       status: 'finished',
       seconds: size / (speed * MB),
       peakSpeed: speed * 1.6 * MB,
+      security: judge(name ?? nameFromLink(url)),
       finishedAt: Date.now() - minutesAgo * 60_000 + (size / (speed * MB)) * 1000,
     })
   return [
@@ -321,6 +347,34 @@ export function torrentSamples(): Download[] {
   ]
 }
 
+/** A file that is just complete, and one of each result of the security check: open the preview with ?security. */
+export const securitySamples = (): Download[] => {
+  const size = 48 * MB
+  const entry = (name: string, rest: Partial<Download> = {}): Download =>
+    sample(`https://files.example.org/${name}`, 6, {
+      size,
+      received: size,
+      status: 'finished',
+      seconds: 9,
+      peakSpeed: 7 * MB,
+      finishedAt: Date.now() - 300_000,
+      security: judge(name),
+      ...rest,
+    })
+  return [
+    sample('https://files.example.org/virus-tool.zip', 1, {
+      size,
+      status: 'active',
+      split: 4,
+      progress: 0.7,
+    }),
+    entry('film-music.flac'),
+    entry('editor-setup.exe'),
+    entry('virus-invoice.pdf'),
+    ...samples(),
+  ]
+}
+
 /** A long list, to see how the interface copes: open the preview with ?downloads=5000. */
 export const manySamples = (count: number): Download[] => [
   ...samples(),
@@ -356,6 +410,8 @@ export class Simulator implements Backend {
     browser('brave', 'Brave', 'brave://extensions', 'chromium'),
   ]
   private browserListeners = new Set<() => void>()
+  /** How many seconds the check of a file still takes. */
+  private checks = new Map<string, number>()
   private files: FileRecord[]
   private hours: HourRecord[]
 
@@ -597,7 +653,8 @@ export class Simulator implements Backend {
 
   async pause(ids: string[]): Promise<void> {
     this.change(ids, (download) => {
-      if (download.status !== 'active' && download.status !== 'queued') return download
+      if ((download.status !== 'active' && download.status !== 'queued') || isChecking(download))
+        return download
       const kept = download.resumable ? {} : { received: 0 }
       return { ...stopped(download), ...kept, status: 'paused', startAt: undefined }
     })
@@ -878,7 +935,7 @@ export class Simulator implements Backend {
   tick(seconds: number): void {
     this.checkDone()
     const { downloads, settings } = this.state
-    const active = downloads.filter((download) => download.status === 'active')
+    const active = downloads.filter((download) => download.status === 'active' && !isChecking(download))
     const running = active.length
     const waiting = downloads
       .filter((download) => download.status === 'queued' && !isSnoozed(download))
@@ -890,26 +947,39 @@ export class Simulator implements Backend {
       if (!download.oneByOne || taken === 0) next.add(download)
     }
     const giving = downloads.some(({ torrent }) => torrent?.sharing)
-    if (running === 0 && waiting.length === 0 && !giving) return
+    if (running === 0 && waiting.length === 0 && !giving && !downloads.some(isChecking)) return
 
     // The global limit is shared by the downloads that have no limit of their own.
     const sharing = active.filter((download) => download.speedLimit === null).length
     const share = settings.speedLimit ? settings.speedLimit / Math.max(1, sharing) : Infinity
     const after = downloads.map((download) => {
+      if (isChecking(download)) return this.check(download, seconds)
       if (download.torrent?.sharing) return give(download, seconds)
       if (download.status === 'active') {
-        return advance(
+        const next = advance(
           download,
           seconds,
           download.speedLimit === null ? share : download.speedLimit || Infinity,
         )
+        const checks = next.status === 'finished' && settings.securityCheck
+        return checks ? { ...next, status: 'active' as const, step: 'scanning' as const } : next
       }
       if (next.has(download)) return { ...begin(download, settings), startAt: undefined }
       // Shows that its time has come, even when there is no free place.
       return download.status === 'queued' && download.startAt ? { ...download } : download
     })
-    if (running > 0) this.remember(downloads, after, seconds)
+    if (running > 0 || downloads.some(isChecking)) this.remember(downloads, after, seconds)
     this.publish({ downloads: after })
+  }
+
+  private check(download: Download, seconds: number): Download {
+    const left = (this.checks.get(download.id) ?? CHECK) - seconds
+    if (left > 0) {
+      this.checks.set(download.id, left)
+      return download
+    }
+    this.checks.delete(download.id)
+    return { ...download, status: 'finished', step: undefined, security: judge(download.name) }
   }
 
   /** Adds this step to the statistics. */

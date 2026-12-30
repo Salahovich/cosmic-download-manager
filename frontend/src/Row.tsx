@@ -1,12 +1,12 @@
 import {
   AlarmClock,
   ArrowUp,
+  CircleCheck,
+  Fingerprint,
   Gauge,
   HardDrive,
   ListOrdered,
   MonitorPlay,
-  ShieldAlert,
-  ShieldCheck,
   Timer,
   Users,
   WifiOff,
@@ -16,6 +16,7 @@ import { type CSSProperties, memo, type MouseEvent, useCallback, useRef, useStat
 import { type ItemProps, MainAction, MoreActions } from './actions'
 import type { Download } from './backend/types'
 import { Checkbox } from './Checkbox'
+import { isBlocked, isChecking, mainStateOf } from './checking'
 import { FileIcon } from './FileIcon'
 import {
   averageOf,
@@ -29,6 +30,7 @@ import {
 import { qualityName } from './quality'
 import { Progress } from './Progress'
 import { RowDetails } from './RowDetails'
+import { SecurityMark } from './security'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
 import { useFinishMotion } from './useFinishMotion'
@@ -40,6 +42,7 @@ export function stateOf(download: Download): string {
       if (download.step === 'joining') return 'Joining'
       if (download.step === 'looking') return 'Looking'
       if (download.step === 'unpacking') return 'Unpacking'
+      if (isChecking(download)) return 'Download complete'
       if (download.step) return 'Preparing'
       if (download.speed) return formatSpeed(download.speed)
       return download.torrent && !download.torrent.peers ? 'Looking' : 'Connecting'
@@ -53,7 +56,6 @@ export function stateOf(download: Download): string {
     case 'failed':
       return 'Failed'
     case 'finished':
-      if (download.step === 'checking') return 'Checking'
       return formatDateTime(download.finishedAt ?? download.addedAt)
   }
 }
@@ -81,9 +83,11 @@ export function StateLabel({ download }: { download: Download }) {
     ? AlarmClock
     : download.step === 'offline'
       ? WifiOff
-      : download.status === 'queued' && download.oneByOne
-        ? ListOrdered
-        : undefined
+      : isChecking(download)
+        ? CircleCheck
+        : download.status === 'queued' && download.oneByOne
+          ? ListOrdered
+          : undefined
   return (
     <span className="row-state">
       {Icon && <Icon size={14} aria-hidden />}
@@ -99,6 +103,8 @@ export const arrivalStyle = (arrival: number | undefined): CSSProperties | undef
 export const clickOf =
   ({ download: { id }, onSelect, onToggle }: ItemProps) =>
   (event: MouseEvent): void => {
+    // Why a file is good or bad opens on its own.
+    if ((event.target as Element).closest('.security[data-rating]')) return
     if (event.shiftKey || event.ctrlKey || event.metaKey) onSelect(id, event.shiftKey)
     else onToggle(id)
   }
@@ -109,12 +115,12 @@ export const Row = memo(function Row(props: ItemProps) {
   const { id, name, status, failure, speedLimit, quality, verdict, torrent } = download
   const finished = status === 'finished'
   const item = useRef<HTMLLIElement>(null)
-  useFinishMotion(item, status)
+  // There is nothing to celebrate about a dangerous file.
+  useFinishMotion(item, isBlocked(download) ? 'failed' : status)
   // The details stay until they are covered.
   const [detailed, setDetailed] = useState(open)
   if (open && !detailed) setDetailed(true)
   const forget = useCallback(() => setDetailed(false), [])
-  const snoozed = isSnoozed(download)
   const beneath = beneathOf(download)
   const site = siteOf(download.url).name
   const amount = formatAmount(download)
@@ -136,14 +142,15 @@ export const Row = memo(function Row(props: ItemProps) {
     >
       <div className="row-head">
         <Checkbox label={`Select ${name}`} checked={selected} onChange={(range) => onSelect(id, range)} />
-        <button className="row-main" aria-expanded={open} onClick={clickOf(props)}>
+        {/* All of it can be clicked. For the keyboard, the name is the button. */}
+        <div className="row-main" onClick={clickOf(props)}>
           <span className="row-icon" data-icon>
             <FileIcon name={name} kind={download.kind} torrent={torrent ?? download.inside} size={38} />
           </span>
           <span className="row-title">
-            <span className="row-name" title={name}>
+            <button className="row-name" aria-expanded={open} title={name}>
               {name}
-            </span>
+            </button>
             <span className="row-meta">
               <span className="row-site" title={site}>
                 <SiteIcon url={download.url} size={14} />
@@ -153,13 +160,10 @@ export const Row = memo(function Row(props: ItemProps) {
                 {amount && <HardDrive size={13} aria-hidden />}
                 {amount}
               </span>
+              <SecurityMark download={download} />
               {verdict && (
                 <span className="row-verdict" data-verdict={verdict}>
-                  {verdict === 'matches' ? (
-                    <ShieldCheck size={13} aria-hidden />
-                  ) : (
-                    <ShieldAlert size={13} aria-hidden />
-                  )}
+                  <Fingerprint size={13} aria-hidden />
                   {verdict === 'matches' ? 'Checksum fits' : 'Wrong checksum'}
                 </span>
               )}
@@ -205,9 +209,9 @@ export const Row = memo(function Row(props: ItemProps) {
             <StateLabel download={download} />
             {beneath && <span className="row-left">{beneath}</span>}
           </span>
-        </button>
+        </div>
         <div className="row-actions">
-          <MainAction id={id} name={name} status={status} snoozed={snoozed} run={props.run} />
+          <MainAction id={id} name={name} state={mainStateOf(download)} run={props.run} />
           <MoreActions {...props} />
         </div>
       </div>

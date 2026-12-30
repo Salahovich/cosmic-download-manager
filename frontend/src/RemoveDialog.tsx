@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { Download } from './backend/types'
+import { isComplete } from './checking'
 import { Dialog } from './Dialog'
 import { formatBytes } from './format'
 
@@ -24,8 +25,8 @@ export function RemoveDialog({ downloads: current, deleteFiles, run, onClose }: 
     if (gone) onClose()
   }, [gone, onClose])
   const [alsoFiles, setAlsoFiles] = useState(deleteFiles)
-  const finished = downloads.filter((download) => download.status === 'finished')
-  const unfinished = downloads.filter((download) => download.status !== 'finished')
+  const finished = downloads.filter(isComplete)
+  const unfinished = downloads.filter((download) => !isComplete(download))
   const only = downloads.length === 1 ? downloads[0]! : undefined
   const count = finished.reduce(
     (total, { torrent, inside }) =>
@@ -52,7 +53,7 @@ export function RemoveDialog({ downloads: current, deleteFiles, run, onClose }: 
     })
     // What had the focus is gone with the row.
     if (document.activeElement === document.body) {
-      document.querySelector<HTMLElement>('.list .row-main, .list .card-main')?.focus({ preventScroll: true })
+      document.querySelector<HTMLElement>('.list .row-name, .list .card-name')?.focus({ preventScroll: true })
     }
   }
 

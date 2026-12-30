@@ -43,6 +43,7 @@ from a command line.
 | `internal/network` | Knows whether there is internet, and which proxy leads to it | Know about downloads |
 | `internal/power` | Keeps the computer awake, sends it to sleep, shuts it down | Decide when |
 | `internal/disk` | Creates, writes, checks and renames files, cleans file names | Know about HTTP |
+| `internal/guard` | Checks a finished file for threats: antivirus, type and publisher | Ask anyone on the internet, or delete a file |
 | `internal/store` | Reads and writes SQLite | Hold state of its own |
 | `internal/model` | The shapes all of them share, with the JSON of `types.ts` | Do anything |
 
@@ -91,6 +92,34 @@ last minute shows a countdown, and anything new to download takes it back.
 
 A checksum of the person is compared when the file is complete. The file stays even when they differ, because
 the checksum can be the wrong one too, but the list, the notification and the dialog say so.
+
+### Security check
+
+A complete file is checked before anybody hears that it is finished
+([guard](../internal/guard), [security.go](../internal/engine/security.go)). Everything happens on this computer:
+
+| Check | How | When it finds something |
+| --- | --- | --- |
+| Antivirus | Windows hands the file to the antivirus of the person, as it does for browsers | Bad |
+| Type | The first bytes are compared with the name: a program that calls itself a document, or `invoice.pdf.exe` | Bad. A web page instead of the file is only unsure |
+| Publisher | Windows checks the signature of a program | Changed or withdrawn is bad, none is unsure |
+
+The worst finding becomes the result, which is good, unsure or bad, with a title, and a sentence that a click on it shows. A
+folder is checked file by file. Without an antivirus that is on and up to date, the result is unsure and never good.
+
+For the engine the file is finished, with the step `scanning`. For the person it stays in progress until the result is
+there: the row says that the download is complete, and a spinner stands where the result will be. The notification, the
+group, and what comes when everything is done wait for it too. The queue does not: the next
+download starts at once. Three files are checked at the same time at most. The engine saves that a check is due before
+it starts, so one that was interrupted begins again at the next start.
+
+**Cosmic does not open a bad file,** but it never deletes one. That is up to the antivirus and the person. Security
+check in the settings turns all of it off. Then the antivirus still watches the disk, as always, only Cosmic says nothing
+about it. Downloads from before the check, or while it was off, have no result.
+
+The check calls parts of Windows that insist on a thread of their own kind. Notifications can leave a thread in the
+wrong one, so `withCOM` looks for another. Windows also unloads those parts while its own threads still run in them,
+which would end Cosmic, so `stay` keeps them loaded.
 
 ### Proxy
 
@@ -554,6 +583,8 @@ makes Cosmic contact the site. Addresses without a name, such as a router at hom
   option, their own settings files are ignored, and FFmpeg may only open the files it was given.
 - Finished files get the Windows "from the internet" mark (`Zone.Identifier`), so SmartScreen and
   Office protect the person as they do with a browser.
+- Every finished file is [checked](#security-check) by the antivirus, for its type and for its publisher, and Cosmic does not
+  open one that is dangerous.
 - Only the extension with the right id may start Cosmic from a browser, and Cosmic takes only web links from it.
 - Certificates are always checked. There is no switch to turn that off.
 - Nothing from the internet is ever shown in the app window.
@@ -573,6 +604,8 @@ makes Cosmic contact the site. Addresses without a name, such as a router at hom
 - **Torrents.** Several clients on the same computer exchange real torrents, with some files left out, after a pause, and
   while sharing. Nothing leaves the computer.
 - **The extension.** `node --test "extension/*.test.js"` checks what it catches. The Go tests play the browser.
+- **The security check.** Files that pretend to be something else, a changed program, many checks at once, and threads that
+  other parts of Windows have used. The engine tests replace the check, so they do not wake the antivirus.
 - **Race detector** (`-race`, needs gcc), because splitting is where the risk is.
 
 `go test -run xxx -bench . ./internal/fetch` downloads 512 MB from the same computer. On the development

@@ -22,7 +22,7 @@ test('runs no more downloads than the settings allow, oldest first', async () =>
 })
 
 test('parts always cover the whole file exactly, through to the end', async () => {
-  const simulator = new Simulator([])
+  const simulator = new Simulator([], { securityCheck: false })
   await simulator.add([link('a.zip', 8)])
   simulator.tick(0.25)
   let most = 0
@@ -140,4 +140,21 @@ test('downloads in the queue go one after another', async () => {
   await simulator.startNow([last.id])
   simulator.tick(0.25)
   expect((await active()).map(({ name }) => name)).toEqual(['a.zip', 'c.zip'])
+})
+
+test('checks a complete file before it is finished, unless that is turned off', async () => {
+  for (const securityCheck of [true, false]) {
+    const simulator = new Simulator([], { securityCheck })
+    await simulator.add([link('virus.zip')])
+    const seen: string[] = []
+    for (let step = 0; step < 5000 && (await only(simulator)).status !== 'finished'; step++) {
+      simulator.tick(1)
+      const now = (await only(simulator)).step
+      if (now && now !== seen.at(-1)) seen.push(now)
+    }
+    const download = await only(simulator)
+    expect(download.status).toBe('finished')
+    expect(seen).toEqual(securityCheck ? ['scanning'] : [])
+    expect(download.security?.rating).toBe(securityCheck ? 'bad' : undefined)
+  }
 })

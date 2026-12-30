@@ -28,6 +28,7 @@ import {
   type SortKey,
 } from './arrange'
 import { backend } from './backend'
+import { isChecking, isComplete } from './checking'
 import type { Download, Layout } from './backend/types'
 import { Checkbox } from './Checkbox'
 import { KindIcon } from './KindIcon'
@@ -193,11 +194,13 @@ function EverythingActions({ running, paused, failed, shown, onRemoveAll, run }:
 
 function SelectionActions({ selected, onClear, onEdit, onSnooze, onGroup, onRemove, run }: Props) {
   const ids = (statuses: Download['status'][]): string[] =>
-    selected.filter((download) => statuses.includes(download.status)).map((download) => download.id)
+    selected
+      .filter((download) => statuses.includes(download.status) && !isChecking(download))
+      .map((download) => download.id)
   const running = ids(['active', 'queued'])
   const stopped = ids(['paused', 'failed'])
   const snoozed = selected.filter((download) => isSnoozed(download)).map(({ id }) => id)
-  const unfinished = selected.filter(({ status }) => status !== 'finished')
+  const unfinished = selected.filter((download) => !isComplete(download))
   const oneGroup = unfinished.every(({ group }) => group && group === unfinished[0]!.group)
 
   return (

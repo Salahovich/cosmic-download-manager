@@ -1,13 +1,14 @@
 import {
   AlarmClock,
+  Fingerprint,
   FolderOpen,
   Link,
+  type LucideIcon,
   Pause,
   Pencil,
   Play,
   RotateCw,
   Share2,
-  ShieldCheck,
   SquareArrowOutUpRight,
   Trash2,
   Ungroup,
@@ -18,6 +19,7 @@ import { memo, useRef } from 'react'
 import type { Run } from './App'
 import { backend } from './backend'
 import type { Download } from './backend/types'
+import { isBlocked, isComplete, type MainState } from './checking'
 import { Menu, type MenuItem } from './Menu'
 import { copy } from './Toast'
 import { isSnoozed } from './waiting'
@@ -40,13 +42,23 @@ export interface ItemProps {
   run: Run
 }
 
-const MAIN = {
+const MAIN: Record<MainState, { name: string; title: (name: string) => string; icon: LucideIcon }> = {
   snoozed: { name: 'Start now', title: (name: string) => `Start ${name} now`, icon: Play },
   queued: { name: 'Pause', title: (name: string) => `Pause ${name}`, icon: Pause },
   active: { name: 'Pause', title: (name: string) => `Pause ${name}`, icon: Pause },
   paused: { name: 'Resume', title: (name: string) => `Resume ${name}`, icon: Play },
   failed: { name: 'Try again', title: (name: string) => `Try ${name} again`, icon: RotateCw },
   finished: { name: 'Open', title: (name: string) => `Open ${name}`, icon: SquareArrowOutUpRight },
+  checking: {
+    name: 'You can open it after the check',
+    title: (name: string) => `Open ${name}`,
+    icon: SquareArrowOutUpRight,
+  },
+  blocked: {
+    name: 'Show in folder',
+    title: (name: string) => `Show ${name} in its folder`,
+    icon: FolderOpen,
+  },
 }
 
 /** True from the first change on, so that nothing pops in just because a list was drawn. */
@@ -60,19 +72,25 @@ export function useChanged(value: unknown): boolean {
 export const MainAction = memo(function MainAction({
   id,
   name,
-  status,
-  snoozed,
+  state,
   run,
-}: Pick<Download, 'id' | 'name' | 'status'> & { snoozed: boolean; run: Run }) {
-  const { name: action, title, icon: Icon } = MAIN[snoozed ? 'snoozed' : status]
+}: Pick<Download, 'id' | 'name'> & { state: MainState; run: Run }) {
+  const { name: action, title, icon: Icon } = MAIN[state]
   const changed = useChanged(action)
   const act = (): Promise<void> => {
-    if (snoozed) return backend.startNow([id])
-    if (status === 'finished') return backend.open(id)
-    return status === 'active' || status === 'queued' ? backend.pause([id]) : backend.resume([id])
+    if (state === 'snoozed') return backend.startNow([id])
+    if (state === 'finished') return backend.open(id)
+    if (state === 'blocked') return backend.showInFolder(id)
+    return state === 'active' || state === 'queued' ? backend.pause([id]) : backend.resume([id])
   }
   return (
-    <button className="icon-button" aria-label={title(name)} title={action} onClick={() => run(act)}>
+    <button
+      className="icon-button"
+      aria-label={title(name)}
+      title={action}
+      disabled={state === 'checking'}
+      onClick={() => run(act)}
+    >
       {/* The key makes a new icon, which pops in. */}
       <Icon key={action} size={16} className={changed ? 'pop' : undefined} />
     </button>
@@ -89,11 +107,14 @@ export function MoreActions({
   run,
 }: Omit<ItemProps, 'open' | 'selected'>) {
   const { id, name, url, status, torrent, inside } = download
-  const finished = status === 'finished'
+  const finished = isComplete(download)
+  const opens = status === 'finished' && !isBlocked(download)
   const items = (): MenuItem[] => [
     ...(finished
       ? [
-          { label: 'Open', icon: SquareArrowOutUpRight, onSelect: () => run(() => backend.open(id)) },
+          ...(opens
+            ? [{ label: 'Open', icon: SquareArrowOutUpRight, onSelect: () => run(() => backend.open(id)) }]
+            : []),
           { label: 'Show in folder', icon: FolderOpen, onSelect: () => run(() => backend.showInFolder(id)) },
         ]
       : [
@@ -115,7 +136,7 @@ export function MoreActions({
       : []),
     // A folder has none, and a torrent was compared piece by piece already.
     ...(finished && !torrent && !inside?.many
-      ? [{ label: 'Checksum', icon: ShieldCheck, onSelect: () => onCheck(id) }]
+      ? [{ label: 'Checksum', icon: Fingerprint, onSelect: () => onCheck(id) }]
       : []),
     ...(grouped
       ? [{ label: 'Take out of the group', icon: Ungroup, onSelect: () => run(() => backend.ungroup([id])) }]

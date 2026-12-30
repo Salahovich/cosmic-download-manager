@@ -1,4 +1,5 @@
 import type { Download } from './backend/types'
+import { isComplete } from './checking'
 
 const UNITS = ['bytes', 'KB', 'MB', 'GB', 'TB']
 
@@ -77,8 +78,9 @@ export function formatDateTime(time: number, now = Date.now()): string {
 }
 
 /** How much is there: "2.39 of 6.10 GB". The unit is said once when it is the same. */
-export function formatAmount({ size, received, status }: Download): string {
-  if (status === 'finished') return formatBytes(size ?? received)
+export function formatAmount(download: Download): string {
+  const { size, received } = download
+  if (isComplete(download)) return formatBytes(size ?? received)
   if (!size) return received ? `${formatBytes(received)} so far` : ''
   if (!received) return formatBytes(size)
   const [have, all] = [formatBytes(received), formatBytes(size)]
