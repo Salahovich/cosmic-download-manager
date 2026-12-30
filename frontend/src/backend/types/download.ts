@@ -79,6 +79,8 @@ export interface Download {
   torrent?: Torrent
   /** Only when some files of an archive are downloaded. */
   inside?: Inside
+  /** The name of the AI agent that asked for it. */
+  agent?: string
 }
 
 export type Rating = 'good' | 'unsure' | 'bad'
@@ -113,6 +115,8 @@ export interface Group {
 
 export interface NewDownload {
   url: string
+  /** The one of an AI agent that this answers. */
+  question?: string
   name?: string
   folder: string
   connections: number

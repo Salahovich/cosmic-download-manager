@@ -1,5 +1,6 @@
 import {
   Bell,
+  Bot,
   Clapperboard,
   Download as DownloadIcon,
   Folder,
@@ -19,6 +20,7 @@ import type { AppState } from '../backend/types'
 import { run } from '../ui/run'
 import { Titlebar } from '../ui/Titlebar'
 import { AboutSection } from './AboutSection'
+import { AgentsSection } from './AgentsSection'
 import { AppearanceSection } from './AppearanceSection'
 import { BrowsersSection } from './BrowsersSection'
 import { DownloadsSection } from './DownloadsSection'
@@ -37,6 +39,7 @@ export type Section =
   | 'appearance'
   | 'downloads'
   | 'browsers'
+  | 'agents'
   | 'videos'
   | 'torrents'
   | 'speed'
@@ -51,6 +54,7 @@ const SECTIONS: Record<Section, { name: string; icon: LucideIcon }> = {
   appearance: { name: 'Appearance', icon: Palette },
   downloads: { name: 'Downloads', icon: DownloadIcon },
   browsers: { name: 'Browsers', icon: Globe },
+  agents: { name: 'AI agents', icon: Bot },
   videos: { name: 'Video sites', icon: Clapperboard },
   torrents: { name: 'Torrents', icon: Magnet },
   speed: { name: 'Speed limits', icon: Gauge },
@@ -113,6 +117,7 @@ const CONTENT: Record<Section, (props: SectionProps) => ReactNode> = {
   appearance: AppearanceSection,
   downloads: DownloadsSection,
   browsers: BrowsersSection,
+  agents: AgentsSection,
   videos: VideosSection,
   torrents: TorrentsSection,
   speed: SpeedSection,

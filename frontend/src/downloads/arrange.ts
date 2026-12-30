@@ -23,7 +23,12 @@ interface SortChoice {
 
 export const SORTS: Record<SortKey, SortChoice> = {
   default: { label: 'Default order', startsDescending: false },
-  added: { label: 'Date added', ascending: 'Oldest first', descending: 'Newest first', startsDescending: true },
+  added: {
+    label: 'Date added',
+    ascending: 'Oldest first',
+    descending: 'Newest first',
+    startsDescending: true,
+  },
   name: { label: 'Name', ascending: 'A to Z', descending: 'Z to A', startsDescending: false },
   size: { label: 'Size', ascending: 'Smallest first', descending: 'Largest first', startsDescending: true },
   progress: { label: 'Progress', ascending: 'Least first', descending: 'Most first', startsDescending: true },
@@ -49,11 +54,13 @@ export interface Filters {
   /** Website names. Empty means all of them. */
   sites: string[]
   kinds: Kind[]
+  /** Names of AI agents that asked for them. */
+  agents: string[]
   size: keyof typeof SIZES
   age: keyof typeof AGES
 }
 
-export const NO_FILTERS: Filters = { sites: [], kinds: [], size: 'any', age: 'any' }
+export const NO_FILTERS: Filters = { sites: [], kinds: [], agents: [], size: 'any', age: 'any' }
 
 /** Which downloads the list shows, and in which order. */
 export interface Arrangement {
@@ -68,14 +75,19 @@ export const PLAIN: Arrangement = {
   sort: { key: 'default', descending: false },
 }
 
-export const countFilters = ({ sites, kinds, size, age }: Filters): number =>
-  Number(sites.length > 0) + Number(kinds.length > 0) + Number(size !== 'any') + Number(age !== 'any')
+export const countFilters = ({ sites, kinds, agents, size, age }: Filters): number =>
+  Number(sites.length > 0) +
+  Number(kinds.length > 0) +
+  Number(agents.length > 0) +
+  Number(size !== 'any') +
+  Number(age !== 'any')
 
 export function passes(download: Download, filters: Filters, now = Date.now()): boolean {
-  const { sites, kinds, size, age } = filters
+  const { sites, kinds, agents, size, age } = filters
   return (
     (sites.length === 0 || sites.includes(siteOf(download.url).name)) &&
     (kinds.length === 0 || kinds.includes(download.kind)) &&
+    (agents.length === 0 || (download.agent !== undefined && agents.includes(download.agent))) &&
     (size === 'any' || (download.size !== undefined && sizeRange(download.size) === size)) &&
     now - download.addedAt <= AGE_LIMITS[age]
   )

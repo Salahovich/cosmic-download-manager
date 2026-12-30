@@ -67,9 +67,15 @@ export type AddFormState = ReturnType<typeof useAddForm>
 /** What the person has typed and chosen for new downloads, and what they can do with it. */
 export function useAddForm(props: AddProps) {
   const { staged, settings, onChange } = props
+  /** An AI agent can have chosen something already. */
+  const asked = staged[0]?.asked
   const link = useLinkText(staged.length === 0, props.onStage)
+  /** The folder that an agent wants for all of them. It has to be seen, so it belongs to the options for all. */
+  const [folder] = useState(
+    asked?.folder && staged.every((link) => link.own.folder === asked.folder) && asked.folder,
+  )
   const [common, setCommon] = useState<Options>({
-    folder: settings.folder,
+    folder: folder || settings.folder,
     connections: settings.connections,
     speedLimit: null,
     quality: settings.videoQuality,
@@ -79,11 +85,11 @@ export function useAddForm(props: AddProps) {
   /** Undefined until the person types one. */
   const [groupName, setGroupName] = useState<string>()
   /** Waits until nothing else runs. */
-  const [queued, setQueued] = useState(false)
-  const [startAt, setStartAt] = useState<number>()
+  const [queued, setQueued] = useState(asked?.oneByOne ?? false)
+  const [startAt, setStartAt] = useState(asked?.startAt)
   /** What the finished file should have. The field stays open while there is something in it. */
-  const [checksum, setChecksum] = useState('')
-  const [comparing, setComparing] = useState(false)
+  const [checksum, setChecksum] = useState(asked?.checksum ?? '')
+  const [comparing, setComparing] = useState(Boolean(asked?.checksum))
   const [sending, setSending] = useState(false)
   // What was just added does not count as there already while the dialog closes.
   const downloads = sending ? NOTHING : props.downloads
@@ -104,6 +110,15 @@ export function useAddForm(props: AddProps) {
   const reading = chosen.some(isWaiting)
   const group = groupName ?? (chosen.length ? suggestGroup(chosen) : '')
   const sizes = chosen.map((link) => sizeOf(link, optionsOf(link, common).quality))
+
+  const first = useRef(staged)
+  useEffect(() => {
+    if (!folder) return
+    for (const link of first.current) {
+      const { folder: _, ...own } = link.own
+      onChange([link.url], { own })
+    }
+  }, [folder, onChange])
 
   // Enter starts the download as soon as there is something to start.
   const send = useRef<HTMLButtonElement>(null)

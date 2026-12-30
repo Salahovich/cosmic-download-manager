@@ -5,8 +5,14 @@ import { isSameLink, nameFromLink } from '../lib/links'
 import { answer, MOST_ASKED, type StagedLink, stagedLink, swapTorrent, takeFiles } from './staged'
 import { complain } from '../ui/Toast'
 
-const stagedFrom = ({ url, name, info }: BrowserLink): StagedLink[] => {
-  const links = [stagedLink(url, nameFromLink(url), name)]
+const stagedFrom = ({ url, name, info, asked }: BrowserLink): StagedLink[] => {
+  const link = stagedLink(url, nameFromLink(url), name)
+  if (asked) {
+    const { folder, quality, group, skip } = asked
+    link.own = { ...(folder && { folder }), ...(quality && { quality }) }
+    Object.assign(link, { asked, skip, list: group || undefined })
+  }
+  const links = [link]
   return info ? answer(links, url, info) : links
 }
 

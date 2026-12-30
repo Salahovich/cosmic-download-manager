@@ -4,6 +4,7 @@ import { pickCookies, pickFolder } from './dialogs'
 import { call, StateFollower } from './follower'
 import { summarise } from './stats'
 import type {
+  AgentsState,
   Backend,
   Browser,
   BrowserLink,
@@ -167,6 +168,26 @@ export class GoEngine extends StateFollower implements Backend {
 
   showExtension(id: string): Promise<void> {
     return call('ShowExtension', id)
+  }
+
+  agents(): Promise<AgentsState> {
+    return call('Agents')
+  }
+
+  onAgents(listener: () => void): () => void {
+    return Events.On('agents', listener)
+  }
+
+  setUpAgent(id: string): Promise<void> {
+    return call('SetUpAgent', id)
+  }
+
+  disconnectAgent(id: string): Promise<void> {
+    return call('DisconnectAgent', id)
+  }
+
+  declined(questions: string[]): Promise<void> {
+    return call('Declined', questions)
   }
 
   /** Twice the days, to compare with the time before. */

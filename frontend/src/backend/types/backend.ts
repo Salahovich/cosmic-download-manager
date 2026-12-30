@@ -1,7 +1,7 @@
 import type { Checksum, Download, DownloadChanges, Group, NewDownload } from './download'
 import type { BrowserLink, Depth, Finding, LinkInfo, SiteFiles } from './link'
 import type { Settings } from './settings'
-import type { AppState, Browser, DoneAction, SmallState, UpdateStatus } from './state'
+import type { AgentsState, AppState, Browser, DoneAction, SmallState, UpdateStatus } from './state'
 import type { Stats } from './stats'
 import type { Swarm, TorrentApp, TorrentFile } from './torrent'
 
@@ -115,6 +115,18 @@ interface Browsers {
   showExtension(id: string): Promise<void>
 }
 
+/** The AI agents that can ask for downloads. */
+interface Agents {
+  agents(): Promise<AgentsState>
+  /** Calls back when an agent did something. Returns a function that stops it. */
+  onAgents(listener: () => void): () => void
+  /** Adds Cosmic to the settings of an app. */
+  setUpAgent(id: string): Promise<void>
+  disconnectAgent(id: string): Promise<void>
+  /** The person is done with links that agents wanted. Those that were not downloaded count as a no. */
+  declined(questions: string[]): Promise<void>
+}
+
 /** What was downloaded so far. */
 interface Statistics {
   /** Statistics for the last days, today included. */
@@ -134,7 +146,8 @@ interface Updates {
 }
 
 /** Everything the interface can ask of the engine. */
-export interface Backend extends Downloads, Links, SmallWindow, System, Browsers, Statistics, Updates {
+export interface Backend
+  extends Downloads, Links, SmallWindow, System, Browsers, Agents, Statistics, Updates {
   /** True while downloads are made up and nothing reaches the disk. */
   simulated: boolean
 }

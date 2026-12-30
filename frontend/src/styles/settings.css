@@ -238,3 +238,38 @@ kbd {
   font: inherit;
   font-size: 13px;
 }
+
+.agent-log {
+  display: grid;
+  max-height: 232px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-log li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  color: var(--muted);
+}
+
+.agent-log span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-log strong {
+  margin-inline-end: 4px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.agent-log time {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

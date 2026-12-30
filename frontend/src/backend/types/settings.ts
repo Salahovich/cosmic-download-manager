@@ -34,6 +34,10 @@ export interface Settings {
   askBrowserLinks: boolean
   /** Shows a download from a browser in a window of its own instead of the whole app. */
   smallWindow: boolean
+  /** What happens when an AI agent wants a download. */
+  agents: 'ask' | 'start' | 'off'
+  /** Shows agents all downloads, and not only those that agents asked for. */
+  agentsSeeAll: boolean
   notifyWhenFinished: boolean
   notifyWhenFailed: boolean
   /** Chosen for videos until the person picks another one. */

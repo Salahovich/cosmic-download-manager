@@ -89,6 +89,7 @@
 
 .segments {
   display: flex;
+  flex: none;
   padding: 3px;
   border-radius: 10px;
   background: var(--raised);

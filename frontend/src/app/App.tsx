@@ -47,6 +47,8 @@ export function App() {
     (url) => state?.downloads.some((download) => isSameLink(download.url, url)) ?? false,
   )
   const { staged, stage, askAgain, clear } = links
+  /** What AI agents have asked in this dialog. */
+  const questions = useRef<string[]>([])
   /** Links that came while the dialog was closing. They open it again. */
   const late = useRef<(string | BrowserLink)[]>([])
 
@@ -62,6 +64,9 @@ export function App() {
         late.current.push(...links)
         return
       }
+      questions.current.push(
+        ...links.flatMap((link) => (typeof link !== 'string' && link.asked ? [link.asked.question] : [])),
+      )
       stage(links)
       setAdding(true)
     },
@@ -102,6 +107,8 @@ export function App() {
   const closeDialog = (): void => {
     setAdding(false)
     clear()
+    const asked = questions.current.splice(0)
+    if (asked.length) void backend.declined(asked)
     const links = late.current.splice(0)
     // Later, because a new dialog has to be made for them.
     if (links.length) setTimeout(() => receive(links))

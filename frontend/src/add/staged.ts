@@ -1,4 +1,13 @@
-import type { Kind, LinkInfo, NewDownload, OwnLimit, QualityId, SiteFiles, Torrent } from '../backend/types'
+import type {
+  Asked,
+  Kind,
+  LinkInfo,
+  NewDownload,
+  OwnLimit,
+  QualityId,
+  SiteFiles,
+  Torrent,
+} from '../backend/types'
 import { bringsOthers, chosenFiles, neededFor } from '../lib/chosen'
 import { formatBytes } from '../lib/format'
 import { archiveName, archiveOf, isMagnet, isSameLink, kindOf } from '../lib/links'
@@ -26,6 +35,8 @@ export interface StagedLink {
   own: Partial<Options>
   /** The numbers of the files in a torrent, or in an archive, that are not wanted. */
   skip?: number[]
+  /** Only for a link that an AI agent wants. */
+  asked?: Asked
   /** The name of the list it came from. */
   list?: string
   /** True for a file that was found on a page. */
@@ -84,6 +95,7 @@ export function answer(
       ? fresh.map((entry) => ({
           ...stagedLink(entry.url, entry.name),
           own: link.own,
+          asked: link.asked,
           chosen: !has(entry.url),
           list: info.name,
           info: entry,
@@ -97,10 +109,18 @@ export function swapTorrent(all: StagedLink[], url: string): StagedLink[] {
   return all.flatMap((link) => {
     const source = link.info?.source
     if (link.url !== url || (!source && !link.contents)) return [link]
-    const { own, chosen } = link
+    const { own, chosen, asked } = link
     const other: StagedLink = source
-      ? { ...stagedLink(source.url, source.name), own, chosen, list: link.list, info: source, contents: link }
-      : { ...link.contents!, own, chosen }
+      ? {
+          ...stagedLink(source.url, source.name),
+          own,
+          chosen,
+          asked,
+          list: link.list,
+          info: source,
+          contents: link,
+        }
+      : { ...link.contents!, own, chosen, asked }
     return all.some((one) => one !== link && isSameLink(one.url, other.url)) ? [] : [other]
   })
 }
@@ -127,6 +147,13 @@ export function takeFiles(
 export const MOST_ASKED = 200
 
 export const optionsOf = (link: StagedLink, common: Options): Options => ({ ...common, ...link.own })
+
+/** Says that an AI agent wants these links. Undefined when they are the person's own, or not all of one agent. */
+export function agentTitle(links: Pick<StagedLink, 'asked'>[]): string | undefined {
+  const agent = links[0]?.asked?.agent
+  if (!agent || links.some((link) => link.asked?.agent !== agent)) return undefined
+  return `${agent} asks for ${links.length === 1 ? 'a download' : `${links.length} downloads`}`
+}
 
 /** Whether the link can be downloaded as it is now. */
 export const isUsable = ({ name, info, problem }: StagedLink): boolean =>
@@ -171,6 +198,7 @@ export function toDownload(link: StagedLink, common: Options): NewDownload {
   const { quality, ...options } = optionsOf(link, common)
   return {
     url: link.url,
+    ...(link.asked && { question: link.asked.question }),
     name: link.name.trim(),
     ...options,
     ...(link.info?.video && { quality: fitQuality(link.info.qualities, quality) }),
