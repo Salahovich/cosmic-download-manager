@@ -43,6 +43,7 @@ jobs:
   checks:
     name: Checks
     needs: version
+    if: needs.version.outputs.new == 'true'
     uses: ./.github/workflows/checks.yml
 
   publish:
