@@ -1,6 +1,7 @@
 import { ArrowDownUp, Check } from 'lucide-react'
 import { Popover } from '../ui/Popover'
 import { type Sort, type SortKey, SORTS } from './arrange'
+import { t } from '../lib/lang'
 
 export function SortButton({ sort, onSort }: { sort: Sort; onSort: (sort: Sort) => void }) {
   const { label, ascending, descending } = SORTS[sort.key]
@@ -13,7 +14,7 @@ export function SortButton({ sort, onSort }: { sort: Sort; onSort: (sort: Sort) 
     <Popover
       className="button button-quiet"
       panelClassName="menu"
-      label={`Sort: ${label}`}
+      label={t('Sort: {0}', label)}
       trigger={
         <>
           <ArrowDownUp size={15} aria-hidden /> {label}

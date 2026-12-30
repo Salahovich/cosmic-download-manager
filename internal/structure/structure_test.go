@@ -76,7 +76,8 @@ func TestTheEngineDoesNotKnowTheWindow(t *testing.T) {
 
 // What a folder of the interface may use besides itself. Pages use shared parts, never the other way around.
 var layers = map[string][]string{
-	"lib":       {"backend"},
+	// The translations are in internal/lang.
+	"lib":       {"backend", "internal"},
 	"backend":   {"lib"},
 	"icons":     {"lib", "backend"},
 	"ui":        {"lib", "backend", "icons"},

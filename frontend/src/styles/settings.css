@@ -10,7 +10,8 @@
   position: sticky;
   top: 0;
   align-self: start;
-  padding: 4px 10px 8px 0;
+  padding-block: 4px 8px;
+  padding-inline: 0 10px;
 }
 
 .settings-nav .view {
@@ -18,8 +19,9 @@
 }
 
 .settings-content {
-  border-left: 1px solid var(--border);
-  padding: 8px var(--inset) 32px 28px;
+  border-inline-start: 1px solid var(--border);
+  padding-block: 8px 32px;
+  padding-inline: 28px var(--inset);
 }
 
 .settings-column {
@@ -144,7 +146,8 @@
   align-items: center;
   gap: 2px;
   height: 36px;
-  padding: 0 3px 0 12px;
+  padding-block: 0;
+  padding-inline: 12px 3px;
   border-radius: 10px;
   background: var(--raised);
 }

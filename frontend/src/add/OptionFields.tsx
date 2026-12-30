@@ -7,6 +7,7 @@ import { folderName } from '../lib/format'
 import { fitQuality } from '../lib/quality'
 import { QualitySelect } from '../fields/QualitySelect'
 import type { Options } from './staged'
+import { t } from '../lib/lang'
 
 interface Props {
   options: Options
@@ -40,7 +41,7 @@ export function OptionFields({
   return (
     <div className="options">
       {qualities && (
-        <Field name="Quality" icon={MonitorPlay}>
+        <Field name={t('Quality')} icon={MonitorPlay}>
           <QualitySelect
             choices={qualities}
             value={fitQuality(qualities, options.quality)}
@@ -48,7 +49,7 @@ export function OptionFields({
           />
         </Field>
       )}
-      <Field name="Save to" icon={Folder}>
+      <Field name={t('Save to')} icon={Folder}>
         <button
           type="button"
           className="button option-folder"
@@ -62,14 +63,14 @@ export function OptionFields({
         </button>
       </Field>
       {!torrent && (
-        <Field name="Connections" icon={Network}>
+        <Field name={t('Connections')} icon={Network}>
           <ConnectionsField
             value={options.connections}
             onChange={(connections) => onChange({ connections })}
           />
         </Field>
       )}
-      <Field name="Speed limit" icon={Gauge}>
+      <Field name={t('Speed limit')} icon={Gauge}>
         <LimitField
           value={options.speedLimit}
           globalLimit={globalLimit}

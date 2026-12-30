@@ -81,13 +81,15 @@
   display: inline-block;
   width: 14px;
   height: 2px;
-  margin-right: 5px;
+  margin-inline-end: 5px;
   border-radius: 1px;
   vertical-align: 4px;
 }
 
+/* Time goes to the right in a chart, in every language. */
 .chart {
   position: relative;
+  direction: ltr;
   border-radius: 6px;
 }
 
@@ -123,6 +125,10 @@
   stroke-width: 2;
 }
 
+[dir='rtl'] .chart-tip {
+  direction: rtl;
+}
+
 .chart-tip {
   position: absolute;
   top: 0;
@@ -140,7 +146,7 @@
 }
 
 .chart-tip strong {
-  margin-right: 6px;
+  margin-inline-end: 6px;
   color: var(--text);
   font-weight: 600;
 }
@@ -211,7 +217,8 @@
 .ranking-bar {
   grid-column: 2 / -1;
   height: 4px;
-  border-radius: 0 2px 2px 0;
+  border-start-end-radius: 2px;
+  border-end-end-radius: 2px;
   background: var(--series-1);
 }
 

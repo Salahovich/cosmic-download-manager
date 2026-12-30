@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { backKey, onKey } from '../lib/lang'
 
 interface Props {
   /** What the button shows. */
@@ -41,9 +42,9 @@ export function Popover({
     const at = controls.indexOf(document.activeElement as HTMLButtonElement)
     const after = [...controls.slice(at + 1), ...controls.slice(0, at + 1)]
     const next =
-      key === 'ArrowDown' || key === 'ArrowRight'
+      key === 'ArrowDown' || key === onKey
         ? after[0]
-        : key === 'ArrowUp' || key === 'ArrowLeft'
+        : key === 'ArrowUp' || key === backKey
           ? controls.at(at < 0 ? -1 : at - 1)
           : key === 'Home'
             ? controls[0]

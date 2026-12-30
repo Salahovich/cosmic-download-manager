@@ -27,6 +27,7 @@ import {
 } from './staged'
 import { readTorrents } from './torrentFile'
 import { useLinkText } from './useLinkText'
+import { t } from '../lib/lang'
 
 export interface AddProps {
   staged: StagedLink[]
@@ -57,7 +58,7 @@ export interface AddProps {
 }
 
 const NOTHING: Download[] = []
-const NOT_A_CHECKSUM = 'That is not a checksum. Cosmic knows MD5, SHA-1, SHA-256, SHA-384 and SHA-512.'
+const NOT_A_CHECKSUM = t('That is not a checksum. Cosmic knows MD5, SHA-1, SHA-256, SHA-384 and SHA-512.')
 /** Long enough to see the arrow of the button drop. */
 const DROP = 140
 const wait = (time: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, time))

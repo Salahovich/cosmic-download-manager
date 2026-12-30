@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { FileRecord } from '../backend/types'
 import { FileIcon } from '../icons/FileIcon'
 import { formatBytes, formatWhen } from '../lib/format'
+import { many, t } from '../lib/lang'
 
 export function RecordRow(props: { name: string; file?: FileRecord; value: (file: FileRecord) => string }) {
   const { name, file, value } = props
@@ -37,14 +38,18 @@ export function Ranking({ entries }: { entries: RankingEntry[] }) {
             {icon}
             <span className="ranking-name">{name}</span>
             <span className="ranking-size">{formatBytes(bytes)}</span>
-            <span className="ranking-files">{files === 1 ? '1 file' : `${files} files`}</span>
+            <span className="ranking-files">{many(files, '{0} file', '{0} files')}</span>
             <span className="ranking-bar" style={{ width: `${(files / most) * 100}%` }} />
           </li>
         ))}
       </ul>
       {rest.length > 0 && (
         <p className="note">
-          {rest.length} more with {rest.reduce((total, entry) => total + entry.files, 0)} files.
+          {t(
+            '{0} more with {1} files.',
+            rest.length,
+            rest.reduce((total, entry) => total + entry.files, 0),
+          )}
         </p>
       )}
     </>

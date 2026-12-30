@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { formatLimit, formatSpeed } from '../lib/format'
 import { MOVE, still } from '../lib/motion'
 import { HISTORY_SECONDS, useSpeedHistory } from './useSpeedHistory'
+import { t } from '../lib/lang'
 
 const WIDTH = 580
 const HEIGHT = 60
@@ -44,15 +45,15 @@ export function SpeedCard({ speed, limit, onLimit, onHide }: Props) {
   }, [history, peak])
 
   return (
-    <section className="speed" aria-label="Total speed">
+    <section className="speed" aria-label={t('Total speed')}>
       <div className="speed-text">
-        <span className="speed-now">{speed ? formatSpeed(speed) : 'Idle'}</span>
+        <span className="speed-now">{speed ? formatSpeed(speed) : t('Idle')}</span>
         {limit > 0 ? (
-          <button className="speed-note" title="Change the global speed limit" onClick={onLimit}>
-            Limit {formatLimit(limit)}
+          <button className="speed-note" title={t('Change the global speed limit')} onClick={onLimit}>
+            {t('Limit {0}', formatLimit(limit))}
           </button>
         ) : (
-          <span className="speed-note">{peak > 1 ? `Best ${formatSpeed(peak)}` : 'Total speed'}</span>
+          <span className="speed-note">{peak > 1 ? t('Best {0}', formatSpeed(peak)) : t('Total speed')}</span>
         )}
       </div>
       <div className="speed-graph">
@@ -61,7 +62,12 @@ export function SpeedCard({ speed, limit, onLimit, onHide }: Props) {
           <polyline points={points} />
         </svg>
       </div>
-      <button className="icon-button speed-hide" aria-label="Hide the speed" title="Hide" onClick={onHide}>
+      <button
+        className="icon-button speed-hide"
+        aria-label={t('Hide the speed')}
+        title={t('Hide')}
+        onClick={onHide}
+      >
         <X size={14} />
       </button>
     </section>

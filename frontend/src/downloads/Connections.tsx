@@ -3,6 +3,7 @@ import { CommonFacts, Figure, SpeedFigures } from './facts'
 import { archiveName, hostOf } from '../lib/links'
 import { Parts } from './Parts'
 import { isDone } from '../lib/shift'
+import { t } from '../lib/lang'
 
 /** Everything about one download that only the curious want to know. */
 export function Connections({ download }: { download: Download }) {
@@ -18,31 +19,40 @@ export function Connections({ download }: { download: Download }) {
       )}
       {download.inside && (
         <p className="note">
-          {download.inside.files} of {download.inside.all} files in the {archiveName(download.inside.format)}{' '}
-          file on {hostOf(download.url)}. Only their part of it is downloaded.
+          {t(
+            '{0} of {1} files in the {2} file on {3}. Only their part of it is downloaded.',
+            download.inside.files,
+            download.inside.all,
+            archiveName(download.inside.format),
+            hostOf(download.url),
+          )}
         </p>
       )}
       {!download.resumable && download.status !== 'finished' && (
         <p className="note">
-          {hostOf(download.url)} sends this file as one stream, so it uses one connection and starts again
-          from the beginning if you pause it.
+          {t(
+            '{0} sends this file as one stream, so it uses one connection and starts again from the beginning if you pause it.',
+            hostOf(download.url),
+          )}
         </p>
       )}
       {download.status !== 'finished' && (
         <dl className="figures nerd">
           <SpeedFigures download={download} />
           <Figure
-            name="Connections"
+            name={t('Connections')}
             value={
               active && busy.length
-                ? `${busy.length}, ${download.connections ? 'your choice' : 'automatic'}`
+                ? download.connections
+                  ? t('{0}, your choice', busy.length)
+                  : t('{0}, automatic', busy.length)
                 : '–'
             }
           />
         </dl>
       )}
       <dl className="facts">
-        <dt>Link</dt>
+        <dt>{t('Link')}</dt>
         <dd>{download.url}</dd>
         <CommonFacts download={download} />
       </dl>

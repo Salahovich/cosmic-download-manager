@@ -123,7 +123,7 @@ func (s *Service) take(link browser.Link, info *model.LinkInfo, show func()) err
 	if name == "" {
 		name = model.NameFromLink(link.URL)
 	}
-	if err := s.notifier.SendNotification(notifications.NotificationOptions{ID: "browser", Title: "Download started", Body: name}); err != nil {
+	if err := s.notifier.SendNotification(notifications.NotificationOptions{ID: "browser", Title: s.say("Download started"), Body: name}); err != nil {
 		log.Println("could not show a notification:", err)
 	}
 	return nil

@@ -1,5 +1,6 @@
 import type { Download } from '../backend/types'
 import { isComplete } from './checking'
+import { comma, isolate, locale, many, rtl, t } from './lang'
 
 const UNITS = ['bytes', 'KB', 'MB', 'GB', 'TB']
 
@@ -11,26 +12,28 @@ export function formatBytes(bytes: number): string {
     value /= 1024
     unit++
   }
-  if (unit === 0) return bytes === 1 ? '1 byte' : `${Math.round(bytes)} bytes`
-  return `${value < 10 ? value.toFixed(2) : value < 100 ? value.toFixed(1) : Math.round(value)} ${UNITS[unit]}`
+  if (unit === 0) return many(Math.round(bytes), '{0} byte', '{0} bytes')
+  return isolate(
+    `${value < 10 ? value.toFixed(2) : value < 100 ? value.toFixed(1) : Math.round(value)} ${UNITS[unit]}`,
+  )
 }
 
-export const formatSpeed = (bytesPerSecond: number): string => `${formatBytes(bytesPerSecond)}/s`
+export const formatSpeed = (bytesPerSecond: number): string => isolate(`${formatBytes(bytesPerSecond)}/s`)
 
 /** For limits, which people type themselves: 6 MB/s, not 6.00 MB/s. */
 export const formatLimit = (bytesPerSecond: number): string =>
-  `${Number((bytesPerSecond / 1024 ** 2).toFixed(2))} MB/s`
+  isolate(`${Number((bytesPerSecond / 1024 ** 2).toFixed(2))} MB/s`)
 
 export const formatTimeLeft = (seconds: number): string =>
-  Number.isFinite(seconds) ? `${formatDuration(seconds)} left` : ''
+  Number.isFinite(seconds) ? t('{0} left', formatDuration(seconds)) : ''
 
 export function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} sec`
+  if (seconds < 60) return t('{0} sec', Math.max(1, Math.round(seconds)))
   const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${minutes} min`
+  if (minutes < 60) return t('{0} min', minutes)
   const hours = Math.floor(minutes / 60)
-  if (hours < 48) return minutes % 60 ? `${hours} hr ${minutes % 60} min` : `${hours} hr`
-  return `${Math.round(hours / 24)} days`
+  if (hours < 48) return minutes % 60 ? t('{0} hr {1} min', hours, minutes % 60) : t('{0} hr', hours)
+  return t('{0} days', Math.round(hours / 24))
 }
 
 /** The last folder of a path, which is all a label shows: Downloads, or D: for a whole drive. */
@@ -49,12 +52,12 @@ export function formatClock(seconds: number): string {
 
 export function formatWhen(time: number, now = Date.now()): string {
   const then = new Date(time)
-  const clock = then.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  const clock = then.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
   const days = Math.round((startOfDay(now) - startOfDay(time)) / 86_400_000)
   if (days === 0) return clock
-  if (days === 1) return `Yesterday, ${clock}`
+  if (days === 1) return t('Yesterday, {0}', clock)
   const sameYear = then.getFullYear() === new Date(now).getFullYear()
-  return then.toLocaleDateString(undefined, {
+  return then.toLocaleDateString(locale, {
     day: 'numeric',
     month: 'short',
     year: sameYear ? undefined : 'numeric',
@@ -64,28 +67,29 @@ export function formatWhen(time: number, now = Date.now()): string {
 /** The day and the time, for the column of finished downloads. */
 export function formatDateTime(time: number, now = Date.now()): string {
   const then = new Date(time)
-  const clock = then.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  const clock = then.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
   const days = Math.round((startOfDay(now) - startOfDay(time)) / 86_400_000)
-  if (days === 0) return `Today, ${clock}`
-  if (days === 1) return `Yesterday, ${clock}`
+  if (days === 0) return t('Today, {0}', clock)
+  if (days === 1) return t('Yesterday, {0}', clock)
   const sameYear = then.getFullYear() === new Date(now).getFullYear()
-  const day = then.toLocaleDateString(undefined, {
+  const day = then.toLocaleDateString(locale, {
     day: 'numeric',
     month: 'short',
     year: sameYear ? undefined : 'numeric',
   })
-  return `${day}, ${clock}`
+  return `${day}${comma}${clock}`
 }
 
 /** How much is there: "2.39 of 6.10 GB". The unit is said once when it is the same. */
 export function formatAmount(download: Download): string {
   const { size, received } = download
   if (isComplete(download)) return formatBytes(size ?? received)
-  if (!size) return received ? `${formatBytes(received)} so far` : ''
+  if (!size) return received ? t('{0} so far', formatBytes(received)) : ''
   if (!received) return formatBytes(size)
   const [have, all] = [formatBytes(received), formatBytes(size)]
   const [number, unit] = have.split(' ')
-  return `${all.endsWith(` ${unit}`) ? number : have} of ${all}`
+  // Arabic says the unit with both, because the numbers stand in the other order.
+  return t('{0} of {1}', !rtl && all.endsWith(` ${unit}`) ? number! : have, all)
 }
 
 const startOfDay = (time: number): number => new Date(time).setHours(0, 0, 0, 0)

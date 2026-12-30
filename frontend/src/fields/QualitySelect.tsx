@@ -1,6 +1,7 @@
 import type { Quality, QualityId } from '../backend/types'
 import { COMMON, qualityName, shortQualityName } from '../lib/quality'
 import { Select } from '../ui/Select'
+import { t } from '../lib/lang'
 
 interface Props {
   choices?: Quality[]
@@ -15,7 +16,7 @@ export function QualitySelect({ choices = COMMON, value, onChange }: Props) {
   if (!ids.includes(value)) ids.unshift(value)
   return (
     <Select
-      label="Video quality"
+      label={t('Video quality')}
       value={value}
       choices={ids.map((id) => ({ value: id, name: qualityName(id), short: shortQualityName(id) }))}
       onChange={onChange}

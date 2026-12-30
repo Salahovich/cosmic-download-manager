@@ -7,6 +7,7 @@ import { noteFor, titleFor } from './notes'
 import { SiteFiles } from './SiteFiles'
 import { optionsOf, type StagedLink } from './staged'
 import type { AddFormState } from './useAddForm'
+import { t } from '../lib/lang'
 
 interface Props {
   form: AddFormState
@@ -33,7 +34,7 @@ export function OneLink({ form, link }: Props) {
         </p>
         {total > 0 && !search && (
           <span className="add-size">
-            {link.info?.video && <small>About</small>} {formatBytes(total)}
+            {link.info?.video && <small>{t('About {0}', '').trim()}</small>} {formatBytes(total)}
           </span>
         )}
       </div>
@@ -62,7 +63,7 @@ function FindFiles({ form: { props, search, site }, link }: Props) {
       onClick={() => (search ? site.leave() : site.start(link.url, 'page'))}
     >
       {search ? <X size={14} aria-hidden /> : <FileSearch size={14} aria-hidden />}
-      {search ? 'Only the page itself' : 'Find files on this page'}
+      {search ? t('Only the page itself') : t('Find files on this page')}
     </button>
   )
 }

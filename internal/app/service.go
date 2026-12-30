@@ -59,6 +59,8 @@ type Service struct {
 	// updates ends when Cosmic does.
 	updates context.Context
 	stop    context.CancelFunc
+	// relabel gives the menu next to the clock the words of the language.
+	relabel func()
 	// announced is the version that the person was told about.
 	announced atomic.Value
 }
@@ -66,7 +68,7 @@ type Service struct {
 // New keeps its data in the folder. What can be fetched again goes into cache:
 // the programs for video sites, the icons of websites, and newer versions of Cosmic.
 func New(folder, cache, version string, notifier *notifications.NotificationService, bridge *browser.Bridge, apps *agent.Apps) *Service {
-	s := &Service{folder: folder, cache: cache, notifier: notifier, bridge: bridge, agentApps: apps, smalls: map[string]*small{}}
+	s := &Service{folder: folder, cache: cache, notifier: notifier, bridge: bridge, agentApps: apps, smalls: map[string]*small{}, relabel: func() {}}
 	proxy := func(request *http.Request) (*url.URL, error) { return s.engine.Proxy(request) }
 	s.icons = icons.New(filepath.Join(cache, "icons"), proxy)
 	s.updates, s.stop = context.WithCancel(context.Background())
@@ -88,6 +90,7 @@ func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) er
 		return err
 	}
 	s.agents = s.newAgents()
+	s.relabel()
 	go s.updater.Run(s.updates, func() bool { return s.engine.Settings().AutoUpdate })
 	return nil
 }
@@ -106,6 +109,9 @@ func (s *Service) ServiceShutdown() error {
 // changed tells the window what is new. A hidden window does not need to know.
 func (s *Service) changed(change engine.Change) {
 	s.changedSmall(change)
+	if change.Settings != nil {
+		s.relabel()
+	}
 	if change.WhenDone != nil && change.WhenDone.At != nil {
 		// The window only learns about it when it is open.
 		go s.lastMinute(change.WhenDone.Action)
@@ -120,15 +126,15 @@ func (s *Service) ended(d model.Download) {
 		return
 	}
 	settings := s.engine.Settings()
-	options := notifications.NotificationOptions{ID: "download-" + d.ID, Title: "Download finished", Body: d.Name}
+	options := notifications.NotificationOptions{ID: "download-" + d.ID, Title: s.say("Download finished"), Body: d.Name}
 	switch {
 	case d.Security != nil && d.Security.Rating == model.Bad:
-		options.Title, options.Body = d.Security.Title, d.Security.Detail
+		options.Title, options.Body = s.say(d.Security.Title), s.say(d.Security.Detail)
 	case d.Verdict == model.Differs:
-		options.Title, options.Body = "This file is not the right one", d.Name+"\nIts checksum differs from yours."
+		options.Title, options.Body = s.say("This file is not the right one"), d.Name+"\n"+s.say("Its checksum differs from yours.")
 	case d.Status == model.Finished && settings.NotifyWhenFinished:
 	case d.Status == model.Failed && settings.NotifyWhenFailed:
-		options.Title, options.Body = "Download failed", d.Name+"\n"+d.Failure.Message
+		options.Title, options.Body = s.say("Download failed"), d.Name+"\n"+s.say(d.Failure.Message)
 	default:
 		return
 	}

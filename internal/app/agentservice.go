@@ -43,9 +43,9 @@ func (s *Service) newAgents() *agents {
 		},
 		takeBack: s.takeBack,
 		started: func(by string, entries []model.NewDownload) {
-			options := notifications.NotificationOptions{ID: "agent", Title: by + " started a download", Body: entries[0].Name}
+			options := notifications.NotificationOptions{ID: "agent", Title: s.say(by + " started a download"), Body: entries[0].Name}
 			if len(entries) > 1 {
-				options.Title = by + " started " + count(len(entries), "download")
+				options.Title = s.say(by + " started " + count(len(entries), "download"))
 			}
 			s.notify(options)
 		},

@@ -19,7 +19,7 @@ export function Strip({ parts, size, lit, colorOf }: Props) {
               className="strip-part"
               data-lit={part.id === lit?.id || undefined}
               style={{
-                left: `${(part.start / size) * 100}%`,
+                insetInlineStart: `${(part.start / size) * 100}%`,
                 width: `${(part.length / size) * 100}%`,
               }}
             >

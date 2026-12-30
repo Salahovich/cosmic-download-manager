@@ -9,6 +9,7 @@ import { folderName } from '../../lib/format'
 import { LimitField } from '../../fields/LimitField'
 import { findLinks } from '../../lib/links'
 import { QualitySelect } from '../../fields/QualitySelect'
+import { t } from '../../lib/lang'
 
 interface Props {
   download: Download
@@ -42,7 +43,7 @@ export function EditDialog({ download, globalLimit, onClose }: Props) {
   }
 
   return (
-    <Dialog title="Edit download" onClose={onClose}>
+    <Dialog title={t('Edit download')} onClose={onClose}>
       {(close) => (
         <form
           className="fields"
@@ -52,32 +53,34 @@ export function EditDialog({ download, globalLimit, onClose }: Props) {
           }}
         >
           <label className="field">
-            Name
+            {t('Name')}
             <input
               value={name}
               data-focus
               spellCheck={false}
               onChange={(event) => change({ name: event.target.value })}
             />
-            {badName && <span className="field-error">Give the file a name.</span>}
+            {badName && <span className="field-error">{t('Give the file a name.')}</span>}
           </label>
           {unfinished && !torrent && (
             <label className="field">
-              Link
+              {t('Link')}
               <input
                 value={url}
                 spellCheck={false}
                 onChange={(event) => change({ url: event.target.value })}
               />
               {badLink ? (
-                <span className="field-error">Enter one link that starts with http:// or https://.</span>
+                <span className="field-error">
+                  {t('Enter one link that starts with http:// or https://.')}
+                </span>
               ) : (
-                <span className="note">If the link expired, paste a new one for the same file.</span>
+                <span className="note">{t('If the link expired, paste a new one for the same file.')}</span>
               )}
             </label>
           )}
           <div className="field">
-            Save to
+            {t('Save to')}
             <div className="field-row">
               <span className="path" title={folder}>
                 {folderName(folder)}
@@ -92,31 +95,33 @@ export function EditDialog({ download, globalLimit, onClose }: Props) {
                   })
                 }
               >
-                Change
+                {t('Change')}
               </button>
             </div>
           </div>
           {unfinished && quality && (
             <div className="field">
-              Quality
+              {t('Quality')}
               <QualitySelect value={quality} onChange={(quality) => change({ quality })} />
-              <span className="note">Another quality starts the download again.</span>
+              <span className="note">{t('Another quality starts the download again.')}</span>
             </div>
           )}
           {unfinished && (
             <>
               <div className="field">
-                Speed limit
+                {t('Speed limit')}
                 <LimitField
                   value={speedLimit}
                   globalLimit={globalLimit}
                   onChange={(speedLimit) => change({ speedLimit })}
                 />
-                <span className="note">Its own limit replaces the global one, even when it is higher.</span>
+                <span className="note">
+                  {t('Its own limit replaces the global one, even when it is higher.')}
+                </span>
               </div>
               {!torrent && (
                 <div className="field">
-                  Connections
+                  {t('Connections')}
                   <ConnectionsField value={connections} onChange={(connections) => change({ connections })} />
                 </div>
               )}
@@ -124,29 +129,29 @@ export function EditDialog({ download, globalLimit, onClose }: Props) {
           )}
           {unfinished && !quality && !torrent && !download.inside && (
             <label className="field">
-              Checksum
+              {t('Checksum')}
               <input
                 value={checksum}
                 spellCheck={false}
-                placeholder="None"
+                placeholder={t('None')}
                 onChange={(event) => change({ checksum: event.target.value })}
               />
               {badChecksum ? (
-                <span className="field-error">This is not an MD5 or SHA checksum.</span>
+                <span className="field-error">{t('This is not an MD5 or SHA checksum.')}</span>
               ) : (
-                <span className="note">Cosmic compares it when the file is there.</span>
+                <span className="note">{t('Cosmic compares it when the file is there.')}</span>
               )}
             </label>
           )}
           <div className="dialog-actions">
             <button type="button" className="button" onClick={close}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               className="button button-primary"
               disabled={badName || badLink || badChecksum || Object.keys(changes).length === 0}
             >
-              Save changes
+              {t('Save changes')}
             </button>
           </div>
         </form>

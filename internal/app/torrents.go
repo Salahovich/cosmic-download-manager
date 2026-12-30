@@ -30,7 +30,7 @@ func OpenTorrents(s *Service, arguments []string, show func()) {
 			}
 		}
 		log.Println("could not open a torrent:", err)
-		s.notify(notifications.NotificationOptions{ID: "torrent", Title: "Cosmic cannot open this torrent", Body: filepath.Base(path) + "\n" + err.Error()})
+		s.notify(notifications.NotificationOptions{ID: "torrent", Title: s.say("Cosmic cannot open this torrent"), Body: filepath.Base(path) + "\n" + s.say(err.Error())})
 	}
 }
 

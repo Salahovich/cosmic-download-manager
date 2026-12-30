@@ -49,7 +49,9 @@ const Block = memo(function Block({ filled, color = 'var(--landed)', lit, state 
       data-state={state}
       style={
         filled
-          ? { background: `linear-gradient(90deg, ${color} ${filled * 100}%, var(--rest, var(--track)) 0)` }
+          ? {
+              background: `linear-gradient(var(--onward), ${color} ${filled * 100}%, var(--rest, var(--track)) 0)`,
+            }
           : undefined
       }
     />

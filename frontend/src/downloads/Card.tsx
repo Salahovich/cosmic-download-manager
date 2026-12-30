@@ -13,17 +13,22 @@ import { SiteIcon } from '../icons/SiteIcon'
 import { siteOf } from '../lib/sites'
 import { useFinishMotion } from './useFinishMotion'
 import { formatSoon, isSnoozed } from '../lib/waiting'
+import { comma, isolate, say, t } from '../lib/lang'
 
 function noteOf(download: Download): string {
   if (isSnoozed(download)) return formatSoon(download.startAt!)
   const progress = progressOf(download)
   if (download.status === 'finished') return formatAmount(download)
   if (progress === undefined) {
-    return download.received ? `${stateOf(download)}, ${formatBytes(download.received)}` : stateOf(download)
+    return download.received
+      ? `${stateOf(download)}${comma}${formatBytes(download.received)}`
+      : stateOf(download)
   }
-  const percent = `${Math.floor(progress * 100)}%`
-  if (download.status !== 'active') return `${stateOf(download)}, ${percent}`
-  return download.speed && !download.step ? `${percent}, ${formatSpeed(download.speed)}` : stateOf(download)
+  const percent = isolate(`${Math.floor(progress * 100)}%`)
+  if (download.status !== 'active') return `${stateOf(download)}${comma}${percent}`
+  return download.speed && !download.step
+    ? `${percent}${comma}${formatSpeed(download.speed)}`
+    : stateOf(download)
 }
 
 /** One download as an icon. It is pale until the file is complete. */
@@ -45,7 +50,7 @@ export const Card = memo(function Card(props: ItemProps) {
       data-arrival={arrival}
       style={arrivalStyle(arrival)}
     >
-      <div className="card-main" onClick={clickOf(props)} title={failure ? failure.message : name}>
+      <div className="card-main" onClick={clickOf(props)} title={failure ? say(failure.message) : name}>
         <Ring download={download}>
           <span className="card-icon" data-icon>
             <FileIcon
@@ -59,7 +64,7 @@ export const Card = memo(function Card(props: ItemProps) {
         <button className="card-name">{name}</button>
         <span className="card-note">
           {isSnoozed(download) ? (
-            <AlarmClock size={12} aria-label="Snoozed" />
+            <AlarmClock size={12} aria-label={t('Snoozed')} />
           ) : (
             <SiteIcon url={url} size={12} />
           )}
@@ -67,7 +72,7 @@ export const Card = memo(function Card(props: ItemProps) {
           {marked ? <SecurityMark download={download} size={12} /> : <span>{noteOf(download)}</span>}
         </span>
       </div>
-      <Checkbox label={`Select ${name}`} checked={selected} onChange={(range) => onSelect(id, range)} />
+      <Checkbox label={t('Select {0}', name)} checked={selected} onChange={(range) => onSelect(id, range)} />
       <div className="card-actions">
         <MainAction id={id} name={name} state={mainStateOf(download)} />
         <MoreActions {...props} />

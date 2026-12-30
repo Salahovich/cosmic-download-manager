@@ -3,13 +3,14 @@ import { AddForm } from './AddForm'
 import type { AddProps } from './useAddForm'
 import { Dialog, type DialogControl } from '../ui/Dialog'
 import { agentTitle, type StagedLink } from './staged'
+import { t } from '../lib/lang'
 
 const titleOf = (staged: StagedLink[]): string => {
   const asked = agentTitle(staged)
   if (asked) return asked
   const list = staged[0]?.list
-  if (staged.length < 2) return 'New download'
-  return list && staged.every((link) => link.list === list) ? list : 'New downloads'
+  if (staged.length < 2) return t('New download')
+  return list && staged.every((link) => link.list === list) ? list : t('New downloads')
 }
 
 /** The popup for new downloads. The small window shows the same form. */

@@ -14,6 +14,7 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/agent"
 	"github.com/Salahovich/cosmic-download-manager/internal/app"
 	"github.com/Salahovich/cosmic-download-manager/internal/browser"
+	"github.com/Salahovich/cosmic-download-manager/internal/lang"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
@@ -141,19 +142,10 @@ func main() {
 		event.Cancel()
 	})
 
-	menu := cosmic.NewMenu()
-	menu.Add("Open Cosmic").OnClick(func(*application.Context) { show() })
-	menu.AddSeparator()
-	menu.Add("Quit").OnClick(func(*application.Context) { app.Quit(service) })
-
-	tray := cosmic.SystemTray.New()
-	tray.SetIcon(trayIcon)
-	tray.SetTooltip("Cosmic")
-	tray.SetMenu(menu)
-	tray.OnClick(show)
+	app.Tray(service, cosmic, trayIcon, show)
 
 	if err := cosmic.Run(); err != nil {
-		alert("Cosmic could not start.\n\n" + err.Error())
+		alert(lang.Say("system", "Cosmic could not start.") + "\n\n" + err.Error())
 		log.Fatal(err)
 	}
 }

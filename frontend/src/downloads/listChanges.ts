@@ -1,6 +1,7 @@
 import { ENTER, MOVE } from '../lib/motion'
 import { entrance, leave, uncover } from './listEffects'
 import { type Block, blocksOf, type Place } from './places'
+import { rtl } from '../lib/lang'
 
 /** The part of the list that can be seen. */
 type View = Pick<Element, 'scrollTop' | 'clientHeight' | 'scrollHeight'>
@@ -82,7 +83,7 @@ export function turnPage({ places, view }: Change, forward: boolean): void {
   const isVisible = visibleIn(view)
   const enter = entrance()
   // The next page comes from the right, the one before from the left.
-  const from = forward ? 28 : -28
+  const from = forward !== rtl ? 28 : -28
   for (const place of places.values()) if (isVisible(place)) enter(place, from, 0)
 }
 

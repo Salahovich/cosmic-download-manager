@@ -1,4 +1,5 @@
 import type { LinkInfo, Quality, QualityId } from '../backend/types'
+import { t } from './lang'
 
 /** For videos that were not asked yet which qualities they have. */
 export const COMMON: Quality[] = ['best', '2160', '1440', '1080', '720', '480', '360', 'audio'].map((id) => ({
@@ -6,8 +7,8 @@ export const COMMON: Quality[] = ['best', '2160', '1440', '1080', '720', '480', 
 }))
 
 export function qualityName(id: QualityId): string {
-  if (id === 'best') return 'Best quality'
-  if (id === 'audio') return 'Sound only'
+  if (id === 'best') return t('Best quality')
+  if (id === 'audio') return t('Sound only')
   if (id === '4320') return '8K'
   if (id === '2160') return '4K'
   return `${id}p`
@@ -15,7 +16,7 @@ export function qualityName(id: QualityId): string {
 
 /** For the row to choose from. */
 export const shortQualityName = (id: QualityId): string =>
-  id === 'best' ? 'Best' : id === 'audio' ? 'Sound' : qualityName(id)
+  id === 'best' ? t('Best') : id === 'audio' ? t('Sound') : qualityName(id)
 
 const linesOf = (id: QualityId): number => (id === 'best' ? Infinity : id === 'audio' ? 0 : Number(id))
 

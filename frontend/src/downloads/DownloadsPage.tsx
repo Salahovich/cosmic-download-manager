@@ -27,6 +27,7 @@ import { useListMotion } from './useListMotion'
 import { useRoomMotion } from './useRoomMotion'
 import { useSelection } from './useSelection'
 import { WhenDoneButton } from './WhenDone'
+import { t } from '../lib/lang'
 
 interface Props {
   state: AppState
@@ -142,9 +143,9 @@ export function DownloadsPage(props: Props) {
         {downloads.length > 0 && (
           <button
             className="icon-button"
-            aria-label="Total speed"
+            aria-label={t('Total speed')}
             aria-pressed={settings.showSpeed}
-            title={settings.showSpeed ? 'Hide the total speed' : 'Show the total speed'}
+            title={settings.showSpeed ? t('Hide the total speed') : t('Show the total speed')}
             onClick={() => run(() => backend.updateSettings({ showSpeed: !settings.showSpeed }))}
           >
             <Activity size={16} />

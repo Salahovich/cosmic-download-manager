@@ -89,7 +89,7 @@ export function samples(): Download[] {
       split: 6,
       progress: 0.71,
       failure: {
-        message: 'The server closed the connection 5 times.',
+        message: 'The connection to mirror.example.net broke 5 times in a row.',
         advice: 'Try again to continue from where it stopped.',
       },
     }),
@@ -97,7 +97,7 @@ export function samples(): Download[] {
       size: 640 * MB,
       status: 'failed',
       failure: {
-        message: 'Dropbox says this link has expired (403).',
+        message: 'www.dropbox.com says this link has expired or needs a login (403).',
         advice: 'Get a new link, then choose Edit and paste it in.',
       },
     }),

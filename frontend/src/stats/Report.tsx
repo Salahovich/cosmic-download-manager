@@ -8,25 +8,28 @@ import { siteOf } from '../lib/sites'
 import { VIEW_NAMES } from '../lib/views'
 import { ColumnChart, LineChart } from './charts'
 import { Ranking, RecordRow } from './Rankings'
+import { isolate, locale, many, t } from '../lib/lang'
 
 /** Internet plans are sold in megabits, which count in steps of 1000. */
 const formatMegabits = (bytesPerSecond: number): string =>
-  `${Math.round((bytesPerSecond * 8) / 1_000_000)} Mbit/s`
+  isolate(`${Math.round((bytesPerSecond * 8) / 1_000_000)} Mbit/s`)
 
 const formatDay = (time: number): string =>
-  new Date(time).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  new Date(time).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })
 
 const formatShortDay = (time: number): string =>
-  new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+  new Date(time).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
 
 const formatClock = (hour: number): string =>
-  new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric' })
+  new Date(2000, 0, 1, hour).toLocaleTimeString(locale, { hour: 'numeric' })
 
 function comparison(stats: Stats, days: number): string {
   if (!stats.earlierAverageSpeed) return ''
   const change = Math.round((stats.averageSpeed / stats.earlierAverageSpeed - 1) * 100)
-  if (change === 0) return `The same as the ${days} days before.`
-  return `${Math.abs(change)}% ${change > 0 ? 'faster' : 'slower'} than the ${days} days before.`
+  if (change === 0) return t('The same as the {0} days before.', days)
+  return change > 0
+    ? t('{0} faster than the {1} days before.', `${change}%`, days)
+    : t('{0} slower than the {1} days before.', `${-change}%`, days)
 }
 
 function rushHour(hours: Stats['hours']): { best: number; text: string } | undefined {
@@ -36,7 +39,7 @@ function rushHour(hours: Stats['hours']): { best: number; text: string } | undef
   if (known.length < 3) return undefined
   const best = known[0]!.hour
   const worst = known.at(-1)!.hour
-  return { best, text: `Fastest around ${formatClock(best)}, slowest around ${formatClock(worst)}.` }
+  return { best, text: t('Fastest around {0}, slowest around {1}.', formatClock(best), formatClock(worst)) }
 }
 
 export function Report({ stats }: { stats: Stats }) {
@@ -51,103 +54,105 @@ export function Report({ stats }: { stats: Stats }) {
 
   return (
     <div className="stats">
-      {backend.simulated && <p className="preview-note">Preview with made-up numbers.</p>}
+      {backend.simulated && <p className="preview-note">{t('Preview with made-up numbers.')}</p>}
       <div className="stats-lead">
-        <h2>Your internet downloads at {formatSpeed(stats.averageSpeed)} on average</h2>
+        <h2>{t('Your internet downloads at {0} on average', formatSpeed(stats.averageSpeed))}</h2>
         <p>
-          That is {formatMegabits(stats.averageSpeed)}, the unit internet plans use.{' '}
+          {t('That is {0}, the unit internet plans use.', formatMegabits(stats.averageSpeed))}{' '}
           {comparison(stats, days.length)}
         </p>
       </div>
 
       <dl className="figures">
         <Figure
-          name="Highest speed"
-          value={peak ? formatSpeed(peak.speed) : 'None'}
+          name={t('Highest speed')}
+          value={peak ? formatSpeed(peak.speed) : t('None')}
           note={peak && formatDay(peak.at)}
         />
         <Figure
-          name="Downloaded"
+          name={t('Downloaded')}
           value={formatBytes(stats.bytes)}
-          note={stats.files === 1 ? '1 file' : `${stats.files} files`}
+          note={many(stats.files, '{0} file', '{0} files')}
         />
         <Figure
-          name="Average time"
-          value={stats.files ? formatDuration(stats.averageSeconds) : 'None yet'}
-          note="for one file"
+          name={t('Average time')}
+          value={stats.files ? formatDuration(stats.averageSeconds) : t('None yet')}
+          note={t('for one file')}
         />
         <Figure
-          name="Average size"
-          value={stats.files ? formatBytes(stats.averageSize) : 'None yet'}
-          note="for one file"
+          name={t('Average size')}
+          value={stats.files ? formatBytes(stats.averageSize) : t('None yet')}
+          note={t('for one file')}
         />
       </dl>
 
       <Block
-        title="Speed each day"
+        title={t('Speed each day')}
         aside={
           <ul className="legend">
             <li>
-              <i style={{ background: 'var(--series-1)' }} /> Highest
+              <i style={{ background: 'var(--series-1)' }} /> {t('Highest')}
             </li>
             <li>
-              <i style={{ background: 'var(--series-2)' }} /> Average
+              <i style={{ background: 'var(--series-2)' }} /> {t('Average')}
             </li>
           </ul>
         }
       >
         <LineChart
-          label="Highest and average speed each day"
+          label={t('Highest and average speed each day')}
           height={210}
           positions={positions}
           marks={marks}
           unit="/s"
           format={formatSpeed}
           series={[
-            { name: 'Highest', color: 'var(--series-1)', values: days.map((day) => day.peakSpeed) },
-            { name: 'Average', color: 'var(--series-2)', values: days.map((day) => day.averageSpeed) },
+            { name: t('Highest'), color: 'var(--series-1)', values: days.map((day) => day.peakSpeed) },
+            { name: t('Average'), color: 'var(--series-2)', values: days.map((day) => day.averageSpeed) },
           ]}
         />
       </Block>
 
       <div className="stats-pair">
-        <Block title="Speed by time of day" note={rush?.text}>
+        <Block title={t('Speed by time of day')} note={rush?.text}>
           <ColumnChart
-            label="Average speed for each hour of the day"
+            label={t('Average speed for each hour of the day')}
             height={150}
-            positions={hours.map((_, hour) => `${formatClock(hour)} to ${formatClock(hour + 1)}`)}
+            positions={hours.map((_, hour) => t('{0} to {1}', formatClock(hour), formatClock(hour + 1)))}
             marks={[0, 6, 12, 18].map((hour) => ({ at: hour, label: formatClock(hour) }))}
             unit="/s"
             format={formatSpeed}
             highlight={rush?.best}
-            series={[{ name: 'Average speed', color: 'var(--series-1)', values: hours }]}
+            series={[{ name: t('Average speed'), color: 'var(--series-1)', values: hours }]}
           />
         </Block>
         <Block
-          title="Downloaded each day"
-          note={`${formatBytes(stats.bytes / days.length)} a day on average.`}
+          title={t('Downloaded each day')}
+          note={t('{0} a day on average.', formatBytes(stats.bytes / days.length))}
         >
           <ColumnChart
-            label="Amount downloaded each day"
+            label={t('Amount downloaded each day')}
             height={150}
             positions={positions}
             marks={halfMarks}
             format={formatBytes}
-            series={[{ name: 'Downloaded', color: 'var(--series-1)', values: days.map((day) => day.bytes) }]}
+            series={[
+              { name: t('Downloaded'), color: 'var(--series-1)', values: days.map((day) => day.bytes) },
+            ]}
           />
         </Block>
       </div>
 
-      <Block title="Records">
+      <Block title={t('Records')}>
         <ul className="records">
-          <RecordRow name="Largest file" file={stats.largest} value={(file) => formatBytes(file.size)} />
+          <RecordRow name={t('Largest file')} file={stats.largest} value={(file) => formatBytes(file.size)} />
           <RecordRow
-            name="Longest download"
+            name={t('Longest download')}
             file={stats.longest}
             value={(file) => formatDuration(file.seconds)}
           />
           <RecordRow
-            name="Fastest download"
+            name={t('Fastest download')}
             file={stats.fastest}
             value={(file) => formatSpeed(file.size / file.seconds)}
           />
@@ -155,7 +160,7 @@ export function Report({ stats }: { stats: Stats }) {
       </Block>
 
       <div className="stats-pair">
-        <Block title="Most used websites">
+        <Block title={t('Most used websites')}>
           <Ranking
             entries={sites.map(({ url, files, bytes }) => ({
               name: siteOf(url).name,
@@ -165,7 +170,7 @@ export function Report({ stats }: { stats: Stats }) {
             }))}
           />
         </Block>
-        <Block title="Most downloaded file types">
+        <Block title={t('Most downloaded file types')}>
           <Ranking
             entries={kinds.map(({ kind, files, bytes }) => ({
               name: VIEW_NAMES[kind],
@@ -178,14 +183,14 @@ export function Report({ stats }: { stats: Stats }) {
       </div>
 
       <details className="stats-table">
-        <summary>Show the daily numbers as a table</summary>
+        <summary>{t('Show the daily numbers as a table')}</summary>
         <table>
           <thead>
             <tr>
-              <th>Day</th>
-              <th>Downloaded</th>
-              <th>Average speed</th>
-              <th>Highest speed</th>
+              <th>{t('Day')}</th>
+              <th>{t('Downloaded')}</th>
+              <th>{t('Average speed')}</th>
+              <th>{t('Highest speed')}</th>
             </tr>
           </thead>
           <tbody>

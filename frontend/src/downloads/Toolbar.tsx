@@ -11,6 +11,7 @@ import {
   type EverythingProps,
   type SelectionProps,
 } from './ToolbarActions'
+import { many, t } from '../lib/lang'
 
 interface Props extends EverythingProps, SelectionProps {
   /** Every download in this view, before the filters. */
@@ -31,9 +32,9 @@ export function Toolbar(props: Props) {
   const { all, shown, selectable, selected, filters, sort, onSelectAll, onClear } = props
   const everything = selected.length === selectable && selectable > 0
   return (
-    <div className="toolbar" role="toolbar" aria-label="Downloads">
+    <div className="toolbar" role="toolbar" aria-label={t('Downloads')}>
       <Checkbox
-        label={everything ? 'Clear selection' : 'Select all'}
+        label={everything ? t('Clear selection') : t('Select all')}
         checked={everything}
         mixed={selected.length > 0 && !everything}
         disabled={selectable === 0}
@@ -44,18 +45,18 @@ export function Toolbar(props: Props) {
       ) : (
         <>
           <span className="toolbar-count">
-            {shown === all.length ? count(all.length) : `${shown} of ${count(all.length)}`}
+            {shown === all.length ? count(all.length) : t('{0} of {1}', shown, count(all.length))}
           </span>
           {countFilters(filters) > 0 && (
             <button className="text-button" onClick={() => props.onFilters(NO_FILTERS)}>
-              Clear filters
+              {t('Clear filters')}
             </button>
           )}
           <EverythingActions {...props} />
           <div className="toolbar-end">
             <FilterButton all={all} filters={filters} onFilters={props.onFilters} />
             <SortButton sort={sort} onSort={props.onSort} />
-            <ViewSwitch label="View" views={LAYOUTS} value={props.layout} onChange={props.onLayout} />
+            <ViewSwitch label={t('View')} views={LAYOUTS} value={props.layout} onChange={props.onLayout} />
           </div>
         </>
       )}
@@ -63,9 +64,9 @@ export function Toolbar(props: Props) {
   )
 }
 
-const count = (downloads: number): string => (downloads === 1 ? '1 download' : `${downloads} downloads`)
+const count = (downloads: number): string => many(downloads, '{0} download', '{0} downloads')
 
 const LAYOUTS: Record<Layout, { name: string; icon: LucideIcon }> = {
-  list: { name: 'List', icon: LayoutList },
-  cards: { name: 'Icons', icon: LayoutGrid },
+  list: { name: t('List'), icon: LayoutList },
+  cards: { name: t('Icons'), icon: LayoutGrid },
 }

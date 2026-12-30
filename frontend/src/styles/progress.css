@@ -4,7 +4,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 4px 0 -4px var(--row-text);
+  margin-block: 4px -4px;
+  margin-inline: var(--row-text) 0;
   padding: 4px 0;
 }
 
@@ -17,7 +18,7 @@
   background: var(--track);
 }
 
-/* As wide as the bar and pushed to the left, so that the light in it keeps its shape. */
+/* As wide as the bar and pushed out at its start, so that the light in it keeps its shape. */
 .bar > span {
   position: relative;
   display: block;
@@ -25,7 +26,7 @@
   overflow: hidden;
   border-radius: 5px;
   background: var(--idle);
-  translate: calc((var(--progress) - 1) * 100%);
+  translate: calc(var(--way) * (var(--progress) - 1) * 100%);
   transition:
     translate 300ms var(--out),
     background-color 700ms;
@@ -68,7 +69,8 @@
 .bar[data-active] > span::after {
   content: '';
   position: absolute;
-  inset: 0 0 0 auto;
+  inset-block: 0;
+  inset-inline: auto 0;
   width: max(30cqw, 150px);
   background: linear-gradient(90deg, var(--glow));
   animation: light 3s cubic-bezier(0.35, 0, 0.65, 1) infinite;
@@ -117,11 +119,11 @@
 
 @keyframes light {
   from {
-    translate: -100cqw;
+    translate: calc(var(--way) * -100cqw);
   }
   80%,
   to {
-    translate: 100%;
+    translate: calc(var(--way) * 100%);
   }
 }
 
@@ -139,6 +141,6 @@
 
 @keyframes sweep {
   to {
-    translate: calc(100cqw - 100%);
+    translate: calc(var(--way) * (100cqw - 100%));
   }
 }

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Kind } from '../backend/types'
 import { FileIcon } from '../icons/FileIcon'
 import type { View } from '../lib/views'
+import { t } from '../lib/lang'
 
 /** Three files that say what belongs on the page. */
 const EXAMPLES: Record<Kind, string[]> = {
@@ -16,17 +17,17 @@ const EXAMPLES: Record<Kind, string[]> = {
 }
 
 const NOTES: Record<View, string> = {
-  all: 'No downloads yet',
-  unfinished: 'Nothing is running',
-  finished: 'Nothing finished yet',
-  failed: 'Nothing has failed',
-  video: 'No videos yet',
-  image: 'No images yet',
-  audio: 'No sounds yet',
-  document: 'No documents yet',
-  program: 'No programs yet',
-  archive: 'No archives yet',
-  other: 'No other files yet',
+  all: t('No downloads yet'),
+  unfinished: t('Nothing is running'),
+  finished: t('Nothing finished yet'),
+  failed: t('Nothing has failed'),
+  video: t('No videos yet'),
+  image: t('No images yet'),
+  audio: t('No sounds yet'),
+  document: t('No documents yet'),
+  program: t('No programs yet'),
+  archive: t('No archives yet'),
+  other: t('No other files yet'),
 }
 
 const BADGES: Partial<Record<View, LucideIcon>> = {
@@ -75,14 +76,14 @@ export function EmptyView({ view }: { view: View }) {
 
 export function NoMatches({ onReset }: { onReset: () => void }) {
   return (
-    <EmptyPage art={<Badge icon={SearchX} />} note="Nothing matches">
+    <EmptyPage art={<Badge icon={SearchX} />} note={t('Nothing matches')}>
       <button className="button" onClick={onReset}>
-        Show all
+        {t('Show all')}
       </button>
     </EmptyPage>
   )
 }
 
 export const NoStatistics = () => (
-  <EmptyPage art={<Badge icon={ChartLine} />} note="No downloads in this period" />
+  <EmptyPage art={<Badge icon={ChartLine} />} note={t('No downloads in this period')} />
 )

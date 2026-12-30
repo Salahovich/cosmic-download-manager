@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { axisTicks } from '../lib/ticks'
+import { t } from '../lib/lang'
 
 const LEFT = 62
 const RIGHT = 8
@@ -130,7 +131,7 @@ function Plot({ label, height, positions, marks, series, unit = '', format, plac
       className="chart"
       style={{ height }}
       role="group"
-      aria-label={`${label}. Use the arrow keys to read values.`}
+      aria-label={t('{0}. Use the arrow keys to read values.', label)}
       tabIndex={0}
       onPointerMove={point}
       onPointerLeave={() => setAt(undefined)}

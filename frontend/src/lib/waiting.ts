@@ -1,9 +1,10 @@
 import type { Download } from '../backend/types'
+import { locale, t } from './lang'
 
 const HOUR = 3_600_000
 /** "2:00 AM", or "02:00" where people write it that way. */
 const clockOf = (time: number): string =>
-  new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  new Date(time).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
 
 /** Whether it waits for a time that is still to come. */
 export const isSnoozed = ({ status, startAt }: Download, now = Date.now()): boolean =>
@@ -22,12 +23,12 @@ export function dayAfter(time: number, days: number): number {
 
 function dayName(time: number, now: number): string {
   const ahead = [0, 1, 2, 3, 4, 5, 6].findIndex((days) => dayAfter(now, days) === dayAfter(time, 0))
-  if (ahead === 0) return 'Today'
-  if (ahead === 1) return 'Tomorrow'
+  if (ahead === 0) return t('Today')
+  if (ahead === 1) return t('Tomorrow')
   const day = new Date(time)
-  if (ahead > 0) return day.toLocaleDateString(undefined, { weekday: 'long' })
+  if (ahead > 0) return day.toLocaleDateString(locale, { weekday: 'long' })
   const sameYear = day.getFullYear() === new Date(now).getFullYear()
-  return day.toLocaleDateString(undefined, {
+  return day.toLocaleDateString(locale, {
     day: 'numeric',
     month: 'short',
     year: sameYear ? undefined : 'numeric',
@@ -36,12 +37,12 @@ function dayName(time: number, now: number): string {
 
 /** For a time to come: "Tomorrow, 2:00 AM". */
 export const formatSoon = (time: number, now = Date.now()): string =>
-  `${dayName(time, now)}, ${clockOf(time)}`
+  t('{0}, {1}', dayName(time, now), clockOf(time))
 
 /** Times that most people want: in some hours, or in the morning of the next day. */
 export const suggestTimes = (now: number): { name: string; at: number }[] => [
-  ...[1, 2, 4, 8].map((hours) => ({ name: `${hours}h`, at: now + hours * HOUR })),
-  { name: 'Tomorrow', at: new Date(dayAfter(now, 1)).setHours(8, 0, 0, 0) },
+  ...[1, 2, 4, 8].map((hours) => ({ name: t('{0}h', hours), at: now + hours * HOUR })),
+  { name: t('Tomorrow'), at: new Date(dayAfter(now, 1)).setHours(8, 0, 0, 0) },
 ]
 
 /** Midnight of the first day of the month that is this many months later. */
@@ -53,10 +54,10 @@ export function monthAfter(time: number, months: number): number {
 /** The day a week starts with where the person lives: 0 for Sunday, 1 for Monday, 6 for Saturday. */
 export function firstWeekday(): number {
   // Not every version of TypeScript knows it yet.
-  const locale = new Intl.Locale(navigator.language) as Intl.Locale & {
+  const here = new Intl.Locale(locale ?? navigator.language) as Intl.Locale & {
     getWeekInfo?: () => { firstDay: number }
   }
-  return (locale.getWeekInfo?.().firstDay ?? 7) % 7
+  return (here.getWeekInfo?.().firstDay ?? 7) % 7
 }
 
 /** Six whole weeks with the month in them, each day by its midnight. */

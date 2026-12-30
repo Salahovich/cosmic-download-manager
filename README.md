@@ -49,6 +49,10 @@ Settings, Appearance has six themes, each for light and dark.
 
 ![The six themes, with Nebula chosen](docs/themes.png)
 
+Cosmic speaks English and Arabic. It starts in the language of Windows, and Settings, Appearance has the other one.
+
+![Cosmic in Arabic, from right to left](docs/arabic.png)
+
 ## Files on a website
 
 Paste a link to a page and press "Find files on this page". Cosmic lists its pictures, videos, sounds and other files, and

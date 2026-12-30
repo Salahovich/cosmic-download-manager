@@ -24,7 +24,9 @@ type Settings struct {
 	Theme string `json:"theme"`
 	// Palette is one of the coloured themes, see frontend/src/styles/themes.css.
 	Palette string `json:"palette"`
-	Density      string `json:"density"`
+	// Language is "system", "en" or "ar".
+	Language string `json:"language"`
+	Density  string `json:"density"`
 	// Layout is "list" or "cards".
 	Layout string `json:"layout"`
 	// PartsView is how an opened download shows its parts: "blocks" or "line".
@@ -79,6 +81,7 @@ func DefaultSettings(folder string) Settings {
 		Tries:              5,
 		Theme:              "system",
 		Palette:            "cosmic",
+		Language:           "system",
 		Density:            "comfortable",
 		Layout:             "list",
 		PartsView:          "blocks",

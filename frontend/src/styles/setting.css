@@ -65,7 +65,8 @@
 .switch::after {
   content: '';
   position: absolute;
-  inset: 3px auto auto 3px;
+  inset-block: 3px auto;
+  inset-inline: 3px auto;
   width: 15px;
   height: 15px;
   border-radius: 50%;
@@ -84,7 +85,7 @@
 }
 
 .switch:checked::after {
-  translate: 15px;
+  translate: calc(var(--way) * 15px);
 }
 
 .segments {

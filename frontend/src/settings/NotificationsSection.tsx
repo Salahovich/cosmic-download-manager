@@ -1,18 +1,19 @@
 import { type SectionProps, Setting, Switch } from './parts'
+import { t } from '../lib/lang'
 
 export function NotificationsSection({ settings, save }: SectionProps) {
   return (
     <>
-      <Setting title="When a download finishes">
+      <Setting title={t('When a download finishes')}>
         <Switch
-          label="Notify when a download finishes"
+          label={t('Notify when a download finishes')}
           checked={settings.notifyWhenFinished}
           onChange={(notifyWhenFinished) => save({ notifyWhenFinished })}
         />
       </Setting>
-      <Setting title="When a download fails">
+      <Setting title={t('When a download fails')}>
         <Switch
-          label="Notify when a download fails"
+          label={t('Notify when a download fails')}
           checked={settings.notifyWhenFailed}
           onChange={(notifyWhenFailed) => save({ notifyWhenFailed })}
         />

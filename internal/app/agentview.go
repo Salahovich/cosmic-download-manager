@@ -138,7 +138,7 @@ func short(link string) string {
 	if name == "" || name == parsed.Host {
 		return parsed.Host
 	}
-	return cleanLabel(name + " on " + parsed.Host)
+	return cleanLabel(name + " (" + parsed.Host + ")")
 }
 
 // cleanLabel makes one line of a text that an agent wrote.

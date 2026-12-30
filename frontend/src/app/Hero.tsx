@@ -2,6 +2,8 @@ import { Plus } from 'lucide-react'
 import { Logo } from '../ui/Logo'
 import { SiteIcon } from '../icons/SiteIcon'
 import { siteOf } from '../lib/sites'
+import { t } from '../lib/lang'
+import { rich } from '../ui/rich'
 
 interface Props {
   /** Fills the page while there is nothing else on it. */
@@ -35,18 +37,24 @@ export function Hero({ large, dropping, copied, onAdd, onTake, onIgnore }: Props
       {offer ? <SiteIcon url={copied.link} size={large ? 56 : 34} quiet /> : <Logo size={large ? 64 : 40} />}
       <div className="hero-text">
         <h2 title={offer ? copied.link : undefined}>
-          {dropping ? 'Drop it here' : offer ? (copied.name ?? 'You copied a link') : 'Download anything'}
+          {dropping
+            ? t('Drop it here')
+            : offer
+              ? (copied.name ?? t('You copied a link'))
+              : t('Download anything')}
         </h2>
         <p>
           {offer ? (
-            `Copied from ${siteOf(copied.link).name}`
+            t('Copied from {0}', siteOf(copied.link).name)
           ) : (
             <>
-              Paste a link with{' '}
-              <span className="keys">
-                <kbd>Ctrl</kbd> <kbd>V</kbd>
-              </span>
-              <span className="hero-drop">, or drop it anywhere</span>
+              {rich(
+                'Paste a link with {0}',
+                <span className="keys">
+                  <kbd>Ctrl</kbd> <kbd>V</kbd>
+                </span>,
+              )}
+              <span className="hero-drop">{t(', or drop it anywhere')}</span>
             </>
           )}
         </p>
@@ -54,15 +62,15 @@ export function Hero({ large, dropping, copied, onAdd, onTake, onIgnore }: Props
       <div className="hero-actions">
         {offer && (
           <button className="button button-quiet" onClick={onIgnore}>
-            Ignore
+            {t('Ignore')}
           </button>
         )}
         <button className="button button-primary" onClick={offer ? onTake : onAdd}>
           {offer ? (
-            'Download it'
+            t('Download it')
           ) : (
             <>
-              <Plus size={16} aria-hidden /> New download
+              <Plus size={16} aria-hidden /> {t('New download')}
             </>
           )}
         </button>

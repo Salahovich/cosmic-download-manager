@@ -1,12 +1,13 @@
 import { Check } from 'lucide-react'
 import type { Palette } from '../backend/types'
 import { PALETTES } from '../lib/palettes'
+import { t } from '../lib/lang'
 
 /** The themes as small pictures of Cosmic, each drawn in its own colours. */
 export function PaletteChoice(props: { value: Palette; onChange: (value: Palette) => void }) {
   return (
     <fieldset className="palettes">
-      <legend>Theme</legend>
+      <legend>{t('Theme')}</legend>
       {(Object.keys(PALETTES) as Palette[]).map((key) => (
         <label key={key} className="palette" data-palette={key}>
           <span className="palette-picture" aria-hidden>

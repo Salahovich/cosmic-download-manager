@@ -63,7 +63,8 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin: 0 10px 0 12px;
+  margin-block: 0;
+  margin-inline: 12px 10px;
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -79,7 +80,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .icon-button.toolbar-end {
@@ -89,7 +90,7 @@
 .view-switch {
   display: flex;
   gap: 2px;
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 
 .view-switch .icon-button {

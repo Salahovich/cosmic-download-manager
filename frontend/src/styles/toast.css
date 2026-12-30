@@ -1,7 +1,8 @@
 /* A popover, so that dialogs do not cover it. */
 .toast-place {
   position: fixed;
-  inset: auto 0 22px var(--sidebar-width);
+  inset-block: auto 22px;
+  inset-inline: var(--sidebar-width) 0;
   justify-items: center;
   width: auto;
   margin: 0;
@@ -22,7 +23,8 @@
   gap: 8px;
   min-height: 36px;
   max-width: 560px;
-  padding: 6px 15px 6px 12px;
+  padding-block: 6px;
+  padding-inline: 12px 15px;
   border-radius: 12px;
   background: light-dark(#27272a, #f0f0f1);
   color: light-dark(#fff, #18181b);
@@ -35,7 +37,7 @@
 }
 
 .toast[data-problem] {
-  padding-right: 8px;
+  padding-inline-end: 8px;
   background: light-dark(#c8202b, #b81f2a);
   color: #fff;
   pointer-events: auto;
@@ -137,7 +139,7 @@
 .update-notes {
   display: grid;
   gap: 6px;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   list-style: disc;
 }
 

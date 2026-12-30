@@ -13,6 +13,7 @@ import {
   suggestTimes,
   toClock,
 } from '../lib/waiting'
+import { backKey, onKey, t } from '../lib/lang'
 
 interface Props {
   /** The time it is set to already. */
@@ -27,9 +28,9 @@ interface Props {
 function goAlong(event: KeyboardEvent): void {
   const { activeElement } = document
   const next =
-    event.key === 'ArrowRight'
+    event.key === onKey
       ? activeElement?.nextElementSibling
-      : event.key === 'ArrowLeft'
+      : event.key === backKey
         ? activeElement?.previousElementSibling
         : undefined
   if (!(next instanceof HTMLElement)) return
@@ -43,7 +44,7 @@ export function SnoozePicker({ value, onPick, picking, onPicking }: Props) {
   const [now] = useState(Date.now)
   if (picking) return <OwnTime now={now} value={value} onPick={onPick} onBack={() => onPicking(false)} />
   return (
-    <div className="snooze-times" role="group" aria-label="Start in" onKeyDown={goAlong}>
+    <div className="snooze-times" role="group" aria-label={t('Start in')} onKeyDown={goAlong}>
       {suggestTimes(now).map(({ name, at }) => (
         <button
           key={name}
@@ -56,8 +57,8 @@ export function SnoozePicker({ value, onPick, picking, onPicking }: Props) {
       ))}
       <button
         type="button"
-        aria-label="Pick a date and time"
-        title="Pick a date and time"
+        aria-label={t('Pick a date and time')}
+        title={t('Pick a date and time')}
         onClick={() => onPicking(true)}
       >
         <CalendarDays size={16} aria-hidden />
@@ -73,7 +74,11 @@ function OwnTime(props: { now: number; value?: number; onPick: (at: number) => v
   const [clock, setClock] = useState(toClock(first))
   const at = atClock(day, clock)
   const problem =
-    at === undefined ? 'Fill in the time.' : at <= Date.now() ? 'That time has already passed.' : undefined
+    at === undefined
+      ? t('Fill in the time.')
+      : at <= Date.now()
+        ? t('That time has already passed.')
+        : undefined
 
   const pick = (): void => {
     if (at !== undefined && at > Date.now()) onPick(at)
@@ -86,18 +91,24 @@ function OwnTime(props: { now: number; value?: number; onPick: (at: number) => v
   return (
     <div className="snooze-own">
       <Calendar value={day} from={dayAfter(now, 0)} onChange={setDay}>
-        <button type="button" className="icon-button" aria-label="Back" title="Back" onClick={onBack}>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t('Back')}
+          title={t('Back')}
+          onClick={onBack}
+        >
           <ArrowLeft size={16} />
         </button>
       </Calendar>
       <div className="snooze-clock">
         <Stepper
-          less="Half an hour earlier"
-          more="Half an hour later"
+          less={t('Half an hour earlier')}
+          more={t('Half an hour later')}
           onLess={at === undefined || halfHourBefore(at) <= now ? undefined : () => move(halfHourBefore(at))}
           onMore={at === undefined ? undefined : () => move(halfHourAfter(at))}
           type="time"
-          aria-label="Time"
+          aria-label={t('Time')}
           aria-invalid={Boolean(problem) || undefined}
           value={clock}
           onChange={(event) => setClock(event.target.value)}
@@ -112,7 +123,7 @@ function OwnTime(props: { now: number; value?: number; onPick: (at: number) => v
           {problem ?? formatSoon(at!)}
         </p>
         <button type="button" className="button button-primary" disabled={Boolean(problem)} onClick={pick}>
-          Snooze
+          {t('Snooze')}
         </button>
       </div>
     </div>

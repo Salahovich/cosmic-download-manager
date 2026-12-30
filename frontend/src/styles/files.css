@@ -20,8 +20,8 @@
 }
 
 .torrent-note {
-  margin-left: auto;
-  padding-right: 8px;
+  margin-inline-start: auto;
+  padding-inline-end: 8px;
   color: var(--muted);
 }
 
@@ -43,7 +43,8 @@
   align-items: center;
   gap: 11px;
   height: 32px;
-  padding: 0 8px 0 6px;
+  padding-block: 0;
+  padding-inline: 6px 8px;
   border-radius: 8px;
   color: var(--muted);
   font-size: 13px;
@@ -78,7 +79,7 @@
 }
 
 .torrent-file small {
-  margin-left: 9px;
+  margin-inline-start: 9px;
   color: var(--muted);
   font-size: 12px;
 }
@@ -183,7 +184,7 @@
 }
 
 .add-file {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 
 .add-own {

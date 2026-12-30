@@ -11,6 +11,7 @@ import { holdKeys } from '../lib/holdKeys'
 import { still } from '../lib/motion'
 import { Logo } from '../ui/Logo'
 import { run } from '../ui/run'
+import { useLanguage } from '../ui/useLanguage'
 import { useTheme } from '../ui/useTheme'
 import { Toast } from '../ui/Toast'
 import { OpenButton, WindowButtons } from '../ui/WindowButtons'
@@ -18,6 +19,7 @@ import { Asking } from './Asking'
 import { Running } from './Running'
 import { useLanding } from './useLanding'
 import { LOW, close, drawn, pause } from './window'
+import { t } from '../lib/lang'
 
 /**
  * The window of one download that came from a browser or an AI agent. It asks, shows the
@@ -69,6 +71,7 @@ export function SmallWindow({ id }: { id: string }) {
   }, [running, ready, size])
 
   useTheme(state?.settings)
+  useLanguage(state?.settings.language)
 
   useEffect(() => {
     const keyDown = (event: KeyboardEvent): void => {
@@ -124,13 +127,13 @@ export function SmallWindow({ id }: { id: string }) {
 function titleOf(download: Download | undefined): string {
   switch (download?.status) {
     case undefined:
-      return 'New download'
+      return t('New download')
     case 'active':
-      return isChecking(download) ? 'Download complete' : 'Downloading'
+      return isChecking(download) ? t('Download complete') : t('Downloading')
     case 'failed':
-      return 'Download failed'
+      return t('Download failed')
     case 'finished':
-      return isBlocked(download) ? 'Dangerous file' : 'Download complete'
+      return isBlocked(download) ? t('Dangerous file') : t('Download complete')
     default:
       return stateOf(download!)
   }

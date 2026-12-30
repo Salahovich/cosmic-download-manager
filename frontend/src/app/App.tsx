@@ -14,6 +14,7 @@ import { SidebarControl } from '../ui/Titlebar'
 import { Toast } from '../ui/Toast'
 import { UpdateDialog } from '../updates/UpdateDialog'
 import { useUpdates } from '../updates/updates'
+import { useLanguage } from '../ui/useLanguage'
 import { useTheme } from '../ui/useTheme'
 import { Hero } from './Hero'
 import { Sidebar } from './Sidebar'
@@ -24,6 +25,7 @@ import { useDroppedLinks } from './useDroppedLinks'
 import { usePlace } from './usePlace'
 import { useReveal } from './useReveal'
 import { useSidebar } from './useSidebar'
+import { t } from '../lib/lang'
 
 /** The last part of a link only says something when it looks like a file. */
 function fileNameOf(link: string): string | undefined {
@@ -41,6 +43,7 @@ export function App() {
   const [updating, setUpdating] = useState(false)
   const copied = useCopiedLink(state)
   useTheme(state?.settings)
+  useLanguage(state?.settings.language)
 
   const [adding, setAdding] = useState(false)
   const links = useStaged(
@@ -164,7 +167,7 @@ export function App() {
               </div>
               {backend.simulated && (
                 <p className="preview-note">
-                  Preview with sample downloads. Nothing is saved to your disk yet.
+                  {t('Preview with sample downloads. Nothing is saved to your disk yet.')}
                 </p>
               )}
             </DownloadsPage>

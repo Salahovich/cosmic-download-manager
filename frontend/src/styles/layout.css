@@ -26,7 +26,8 @@
   align-items: center;
   gap: 10px;
   height: 48px;
-  padding: 0 12px 0 16px;
+  padding-block: 0;
+  padding-inline: 16px 12px;
   --wails-draggable: drag;
 }
 
@@ -37,14 +38,14 @@
 }
 
 .titlebar[data-window-buttons] {
-  padding-right: 0;
+  padding-inline-end: 0;
 }
 
 .titlebar-actions {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
+  margin-inline-start: auto;
   --wails-draggable: no-drag;
 }
 

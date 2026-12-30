@@ -3,6 +3,7 @@ import { readTorrents } from '../add/torrentFile'
 import type { BrowserLink } from '../backend/types'
 import { findLinks } from '../lib/links'
 import { complain } from '../ui/Toast'
+import { t } from '../lib/lang'
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && target.matches('input:not([type=checkbox]), textarea')
@@ -38,7 +39,7 @@ export function useDroppedLinks(receive: (links: (string | BrowserLink)[]) => vo
       const files = [...(data?.files ?? [])]
       if (links.length) receive(links)
       else if (files.length) readTorrents(files).then(receive, (reason: Error) => complain(reason.message))
-      else complain('There was no link in what you dropped.')
+      else complain(t('There was no link in what you dropped.'))
     }
     const paste = (event: ClipboardEvent): void => {
       if (isTyping(event.target)) return

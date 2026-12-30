@@ -1,9 +1,10 @@
 import { Dialogs } from '@wailsio/runtime'
+import { t } from '../lib/lang'
 
 /** Resolves to undefined when the person cancels. */
 export async function pickFolder(current: string): Promise<string | undefined> {
   const picked = await Dialogs.OpenFile({
-    Title: 'Choose where to save',
+    Title: t('Choose where to save'),
     Directory: current,
     CanChooseDirectories: true,
     CanChooseFiles: false,
@@ -15,9 +16,9 @@ export async function pickFolder(current: string): Promise<string | undefined> {
 /** Resolves to undefined when the person cancels. */
 export async function pickCookies(): Promise<string | undefined> {
   const picked = await Dialogs.OpenFile({
-    Title: 'Choose your cookies.txt file',
+    Title: t('Choose your cookies.txt file'),
     CanChooseFiles: true,
-    Filters: [{ DisplayName: 'Text files', Pattern: '*.txt' }],
+    Filters: [{ DisplayName: t('Text files'), Pattern: '*.txt' }],
   })
   return picked || undefined
 }

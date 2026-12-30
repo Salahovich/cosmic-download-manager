@@ -3,6 +3,7 @@ import { PanelLeft } from 'lucide-react'
 import { createContext, type ReactNode, useContext } from 'react'
 import { drawsWindowButtons, inDesktop } from '../lib/desktop'
 import { WindowButtons } from './WindowButtons'
+import { t } from '../lib/lang'
 
 /** Whether only the icons of the sidebar are shown, and how to change that. */
 export const SidebarControl = createContext({ narrow: false, toggle: (): void => {} })
@@ -20,9 +21,9 @@ export function Titlebar({ title, children }: { title: string; children?: ReactN
     >
       <button
         className="icon-button"
-        aria-label="Sidebar"
+        aria-label={t('Sidebar')}
         aria-expanded={!narrow}
-        title={`${narrow ? 'Expand' : 'Collapse'} the sidebar (Ctrl+B)`}
+        title={narrow ? t('Expand the sidebar (Ctrl+B)') : t('Collapse the sidebar (Ctrl+B)')}
         onClick={toggle}
       >
         <PanelLeft size={16} />

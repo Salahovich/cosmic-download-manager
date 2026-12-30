@@ -1,4 +1,5 @@
 import { Stepper } from '../ui/Stepper'
+import { t } from '../lib/lang'
 
 /** The engine never opens more for one file. */
 const MOST = 32
@@ -9,20 +10,20 @@ export function ConnectionsField({ value, onChange }: { value: number; onChange:
   const more = value < MOST ? () => onChange(value + 1) : undefined
   return (
     <Stepper
-      less="Fewer connections"
-      more="More connections"
+      less={t('Fewer connections')}
+      more={t('More connections')}
       onLess={less}
       onMore={more}
       role="spinbutton"
       inputMode="numeric"
       autoComplete="off"
-      aria-label="Connections for each file"
+      aria-label={t('Connections for each file')}
       aria-valuemin={0}
       aria-valuemax={MOST}
       aria-valuenow={value}
-      aria-valuetext={value ? String(value) : 'Automatic'}
-      title={value ? undefined : 'Automatic: as many as suit the size and the server'}
-      placeholder="Auto"
+      aria-valuetext={value ? String(value) : t('Automatic')}
+      title={value ? undefined : t('Automatic: as many as suit the size and the server')}
+      placeholder={t('Auto')}
       value={value || ''}
       onChange={(event) => {
         const { value } = event.target

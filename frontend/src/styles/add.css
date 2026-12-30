@@ -89,7 +89,7 @@
 .add-name {
   min-width: 0;
   height: 30px;
-  margin-left: -8px;
+  margin-inline-start: -8px;
   padding: 0 8px;
   border: 0;
   border-radius: 8px;
@@ -198,7 +198,8 @@
   align-items: center;
   gap: 10px;
   height: 32px;
-  padding: 0 6px 0 10px;
+  padding-block: 0;
+  padding-inline: 10px 6px;
   margin-bottom: -10px;
   white-space: nowrap;
   color: var(--muted);
@@ -246,7 +247,8 @@
   align-items: center;
   gap: 11px;
   height: 46px;
-  padding: 0 8px 0 10px;
+  padding-block: 0;
+  padding-inline: 10px 8px;
 }
 
 .add-list li[data-off] :is(.add-icon, .add-title, .add-note) {
