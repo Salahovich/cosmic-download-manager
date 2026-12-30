@@ -156,8 +156,9 @@ func (e *Engine) nameTorrent(id string, details torrent.Details) (string, error)
 	return path, e.save(id)
 }
 
-// Swarm returns the files of a torrent and the people it is exchanged with.
-func (e *Engine) Swarm(id string) (model.Swarm, error) {
+// Swarm returns the files of a torrent, the people it is exchanged with, and how
+// far each of so many equal slices is.
+func (e *Engine) Swarm(id string, blocks int) (model.Swarm, error) {
 	e.mu.Lock()
 	found := e.find(id)
 	if found == nil || found.Torrent == nil {
@@ -171,15 +172,18 @@ func (e *Engine) Swarm(id string) (model.Swarm, error) {
 	}
 	e.mu.Unlock()
 
-	swarm := model.Swarm{Files: []model.TorrentFile{}, Peers: []model.Peer{}}
+	swarm := model.Swarm{Files: []model.TorrentFile{}, Peers: []model.Peer{}, Blocks: []model.TorrentBlock{}}
 	received := map[int]int64{}
 	switch {
 	case run != nil:
-		received, swarm.Peers = run.Received(), run.Peers()
+		received, swarm.Peers, swarm.Blocks = run.Received(), run.Peers(), run.Blocks(blocks)
 	case s != nil:
 		swarm.Peers = s.run.Peers()
-	case d.Status != model.Finished && d.Path != "":
-		received = e.torrents.Received(d.URL, d.Path)
+	case d.Status != model.Finished:
+		swarm.Blocks = e.torrents.Blocks(d.URL, d.Path, d.Torrent.Skip, blocks)
+		if d.Path != "" {
+			received = e.torrents.Received(d.URL, d.Path)
+		}
 	}
 	details, ok := e.torrents.Known(d.URL)
 	if !ok {

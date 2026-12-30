@@ -1,6 +1,4 @@
 import { memo, type RefObject, useEffect, useState } from 'react'
-import type { Part } from '../backend/types'
-import { blocksOf } from '../lib/blocks'
 
 /** As high as in details.css, where the room for them is kept before they are drawn. */
 export const ROWS = 6
@@ -8,7 +6,7 @@ export const ROWS = 6
 const STEP = 16
 
 /** How many blocks are next to each other in this width. 0 until it is known. */
-export function useColumns(box: RefObject<HTMLElement | null>, active: boolean): number {
+export function useColumns(box: RefObject<HTMLElement | null>, active = true): number {
   const [columns, setColumns] = useState(0)
   useEffect(() => {
     if (!active) return
@@ -21,38 +19,34 @@ export function useColumns(box: RefObject<HTMLElement | null>, active: boolean):
   return columns
 }
 
-interface Props {
-  /** In the order of the file. */
-  parts: Part[]
-  size: number
-  columns: number
-  /** The stretch under the pointer. */
-  lit?: Part
-  colorOf: (part: Part) => string | undefined
+/** The same for blocks that are there. A tiny torrent has fewer bytes than there is room for. */
+export const columnsOf = (blocks: number): number => Math.ceil(blocks / ROWS)
+
+export interface Square {
+  /** How much of it is there, from 0 to 1. */
+  filled: number
+  color?: string
+  /** Whether it belongs to what is under the pointer. */
+  lit: boolean
+  /** Something about it while it is not full. The styles know them. */
+  state?: 'skipped' | 'nobody'
 }
 
-/** The file as equal blocks, line by line from its first byte to its last. */
-export function Blocks({ parts, size, columns, lit, colorOf }: Props) {
-  return (
-    <div className="blocks" style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
-      {blocksOf(parts, size, columns * ROWS).map(({ part, filled }, index) => (
-        <Square
-          key={index}
-          filled={filled}
-          color={part && colorOf(part)}
-          lit={lit !== undefined && part?.id === lit.id}
-        />
-      ))}
-    </div>
-  )
-}
+/** A whole as equal blocks, line by line from its first byte to its last. */
+export const Blocks = ({ squares }: { squares: Square[] }) => (
+  <div className="blocks" style={{ gridTemplateColumns: `repeat(${columnsOf(squares.length)}, 1fr)` }}>
+    {squares.map((square, index) => (
+      <Block key={index} {...square} />
+    ))}
+  </div>
+)
 
-/** Hundreds of them get the news four times a second, and only a few have changed. */
-const Square = memo(function Square(props: { filled: number; color?: string; lit: boolean }) {
-  const { filled, color = 'var(--landed)', lit } = props
+/** Hundreds of them get the news several times a second, and only a few have changed. */
+const Block = memo(function Block({ filled, color = 'var(--landed)', lit, state }: Square) {
   return (
     <span
       data-lit={lit || undefined}
+      data-state={state}
       style={
         filled
           ? { background: `linear-gradient(90deg, ${color} ${filled * 100}%, var(--track) 0)` }

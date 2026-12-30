@@ -12,7 +12,7 @@ TikTok and many other sites, and torrents. [docs/architecture.md](docs/architect
 Paste a link anywhere in the window, or press New download. Click a download to see what each connection is
 doing: the blocks are the whole file, and each connection fills its own stretch. Blue ones are the
 fastest, red ones the slowest. Point at a stretch to see its speed, or switch to one line with a list of all
-connections.
+connections. For a torrent, the blocks show which pieces are there and whether anybody has the rest.
 
 Several links at once become a group that opens and closes with a click. Unfinished downloads can also be
 selected and grouped later. Websites show their own icon. The headings of the list close with a click too, and `Ctrl` `B` shrinks the

@@ -71,8 +71,8 @@ export class Simulator extends DownloadList implements Backend {
     return this.web.siteIcon(url, ask)
   }
 
-  async swarm(id: string): Promise<Swarm> {
-    return swarmOf(this.state.downloads.find((download) => download.id === id)!)
+  async swarm(id: string, blocks: number): Promise<Swarm> {
+    return swarmOf(this.state.downloads.find((download) => download.id === id)!, blocks)
   }
 
   /** Made from the name, so the same file always has the same one. */

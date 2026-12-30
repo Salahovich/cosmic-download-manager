@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { backend } from '../backend'
 import type { Download, Peer, Swarm, Torrent } from '../backend/types'
+import { ROWS, useColumns } from './Blocks'
 import { CommonFacts, Figure, SpeedFigures } from './facts'
 import { formatBytes, formatSpeed } from '../lib/format'
 import { Shut } from '../ui/Shut'
 import { complain } from '../ui/Toast'
 import { TorrentFiles } from '../fields/TorrentFiles'
+import { TorrentBlocks } from './TorrentBlocks'
 
 /** How often it looks at the others. In milliseconds. */
 const OFTEN = 1000
@@ -13,15 +15,16 @@ const OFTEN = 1000
 const MOST = 8
 
 /** What only the engine knows about a torrent, for as long as somebody looks at it. */
-function useSwarm({ id, status, torrent }: Download): Swarm | undefined {
+function useSwarm({ id, status, torrent }: Download, blocks: number): Swarm | undefined {
   const [swarm, setSwarm] = useState<Swarm>()
   const busy = status === 'active' || torrent?.sharing
   const files = torrent?.files
+  const skipped = torrent?.skip.join()
   useEffect(() => {
     let current = true
     let timer: ReturnType<typeof setTimeout>
     const look = async (): Promise<void> => {
-      const next = await backend.swarm(id).catch(() => undefined)
+      const next = await backend.swarm(id, blocks).catch(() => undefined)
       if (!current) return
       if (next) setSwarm(next)
       if (busy) timer = setTimeout(look, OFTEN)
@@ -31,16 +34,19 @@ function useSwarm({ id, status, torrent }: Download): Swarm | undefined {
       current = false
       clearTimeout(timer)
     }
-  }, [id, busy, status, files])
+  }, [id, busy, status, files, skipped, blocks])
   return swarm
 }
 
 /** Everything about a torrent that only the curious want to know, and the choice of its files. */
 export function TorrentDetails({ download, torrent }: { download: Download; torrent: Torrent }) {
-  const swarm = useSwarm(download)
+  const finished = download.status === 'finished'
+  // Until somebody has told what is in it, there is nothing to cut into blocks.
+  const cut = !finished && torrent.files > 0
+  const picture = useRef<HTMLDivElement>(null)
+  const swarm = useSwarm(download, useColumns(picture, cut) * ROWS)
   /** Another choice of files, until it is used. */
   const [skip, setSkip] = useState<number[]>()
-  const finished = download.status === 'finished'
   const wanted = skip ?? torrent.skip
   const changed = skip !== undefined && [...skip].sort().join() !== [...torrent.skip].sort().join()
   const files = swarm?.files ?? []
@@ -54,6 +60,7 @@ export function TorrentDetails({ download, torrent }: { download: Download; torr
 
   return (
     <div className="details">
+      {cut && <TorrentBlocks download={download} swarm={swarm} picture={picture} />}
       <Shut open={files.length > 1}>
         {() => (
           <>

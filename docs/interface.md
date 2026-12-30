@@ -20,7 +20,7 @@ How the interface talks to the engine, and the rules it is built by. The [overvi
 | `remove` | `Remove(ids, deleteFiles)` | Waits until the file is closed |
 | `open`, `showInFolder` | `Open(id)`, `ShowInFolder(id)` | Take an id, never a path |
 | `updateSettings` | `UpdateSettings(changes)` | Applies to running downloads |
-| `swarm`, `share` | `Swarm(id) Swarm`, `Share(ids, on)` | Files and people of a [torrent](sources.md#torrents), asked each second while its details are open |
+| `swarm`, `share` | `Swarm(id, blocks) Swarm`, `Share(ids, on)` | Files, people and blocks of a [torrent](sources.md#torrents), asked each second while its details are open |
 | `readTorrent` | `ReadTorrent(content) LinkInfo` | A `.torrent` file that was dropped or opened |
 | `torrentApp`, `setTorrentApp`, `chooseTorrentApp` | `TorrentApp()`, `SetTorrentApp(on)`, `ChooseTorrentApp()` | What Windows does with torrents |
 | `getStats` | `History(days) History` | The rows of `files` and `hours`. [stats.ts](../frontend/src/backend/stats.ts) sums them up |
@@ -59,6 +59,12 @@ all downloads. Blocks show how much of the file is there and where. The line wit
 block is an equal slice of the file, not a connection, so their number depends on the width of the window and
 not on the size ([blocks.ts](../frontend/src/lib/blocks.ts)). It has the colour of the stretch that its middle is in. Both
 views tell what is under the pointer by its place in the file, because stretches are split and joined while it rests.
+
+A torrent has blocks too ([TorrentBlocks.tsx](../frontend/src/downloads/TorrentBlocks.tsx)), but no connections to
+compare: its pieces come in no order and from many people. So a block says whether it is there, arriving, missing at
+everybody who is connected, or not wanted, and the pointer lights up the whole file. The engine cuts the torrent into as
+many blocks as the window has room for ([blocks.go](../internal/torrent/blocks.go)), so the list of pieces, which can have
+tens of thousands, never leaves it.
 
 **The security check** is part of the state of a download, so it is under the state at the right end of a row. The
 speed and the time keep their columns.

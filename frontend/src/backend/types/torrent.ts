@@ -54,6 +54,22 @@ export interface Swarm {
   /** Empty while nobody has told. */
   files: TorrentFile[]
   peers: Peer[]
+  /** Equal slices of an unfinished torrent, in order. */
+  blocks: TorrentBlock[]
+}
+
+/** One slice of a torrent. */
+export interface TorrentBlock {
+  /** The number of the file in the middle of it, or -1 for none. */
+  file: number
+  /** False when it only has bytes of files that are skipped. */
+  wanted: boolean
+  /** How much of what is wanted is there, from 0 to 1. */
+  filled: number
+  /** Whether a piece in it is there in part. */
+  arriving: boolean
+  /** How many have the rarest missing piece in it. Undefined when nothing is missing or nobody is connected. */
+  people?: number
 }
 
 /** Whether Windows opens torrents with Cosmic. */

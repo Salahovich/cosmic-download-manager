@@ -90,4 +90,21 @@ type Peer struct {
 type Swarm struct {
 	Files []TorrentFile `json:"files"`
 	Peers []Peer        `json:"peers"`
+	// Blocks are equal slices of an unfinished torrent, in order.
+	Blocks []TorrentBlock `json:"blocks"`
+}
+
+// TorrentBlock is one slice of a torrent.
+type TorrentBlock struct {
+	// File is the number of the file in the middle of it, or -1 for none.
+	File int `json:"file"`
+	// Wanted is false when it only has bytes of files that are skipped.
+	Wanted bool `json:"wanted"`
+	// Filled is how much of what is wanted is there, from 0 to 1.
+	Filled float64 `json:"filled"`
+	// Arriving is true while a piece in it is there in part.
+	Arriving bool `json:"arriving"`
+	// People tells how many have the rarest piece that is missing here. It is
+	// nil when nothing is missing or nobody is connected.
+	People *int `json:"people,omitempty"`
 }
