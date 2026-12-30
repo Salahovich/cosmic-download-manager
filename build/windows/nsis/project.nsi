@@ -20,6 +20,9 @@ SetCompressor /SOLID lzma
 !ifndef DATA_NAME
     !define DATA_NAME "Cosmic" # The folder with the list and the settings.
 !endif
+!ifndef APP_ID
+    !define APP_ID "com.salahovich.cosmic" # The same as in main.go.
+!endif
 !ifndef OUTPUT
     !define OUTPUT "..\..\..\bin\Cosmic-${INFO_PRODUCTVERSION}-setup.exe"
 !endif
@@ -66,7 +69,11 @@ UninstPage custom un.askData un.answerData
 Var askData
 Var deleteData
 
-# Ends the Cosmic that is open, and waits until its file is free.
+# Ends the Cosmic that is open, and waits until it is gone.
+#
+# Apps with AI agents have a Cosmic of their own running, which ends when they do.
+# It only passes on what an agent asks, so it can go on: Windows does not let
+# anybody delete or change its file, but it can get another name.
 !macro quit PREFIX
 Function ${PREFIX}quit
     IfFileExists "$INSTDIR\${PRODUCT_EXECUTABLE}" 0 free
@@ -74,10 +81,21 @@ Function ${PREFIX}quit
     DetailPrint "Closing ${INFO_PRODUCTNAME}"
     ExecWait '"$INSTDIR\${PRODUCT_EXECUTABLE}" --quit'
     StrCpy $1 0
+    StrCpy $3 0
     try:
         ClearErrors
         FileOpen $0 "$INSTDIR\${PRODUCT_EXECUTABLE}" a
         IfErrors 0 opened
+        # There is one for as long as the real Cosmic is open.
+        System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "wails-app-${APP_ID}-sim") p .r2'
+        StrCmp $2 0 0 open
+            # It may still be saving something.
+            IntOp $3 $3 + 1
+            IntCmp $3 16 free 0 free
+            Goto wait
+        open:
+            System::Call 'kernel32::CloseHandle(p r2)'
+        wait:
         IntOp $1 $1 + 1
         Sleep 250
         IntCmp $1 120 0 try
@@ -109,9 +127,18 @@ Section
     SetOutPath $INSTDIR
     ClearErrors
     File "/oname=${PRODUCT_EXECUTABLE}.new" "${ARG_WAILS_AMD64_BINARY}"
+    IfErrors failed
+    # Those of earlier updates, unless an app still uses them.
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}.old*"
     Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    ${If} ${FileExists} "$INSTDIR\${PRODUCT_EXECUTABLE}"
+        System::Call 'kernel32::GetTickCount() i .r3'
+        Rename "$INSTDIR\${PRODUCT_EXECUTABLE}" "$INSTDIR\${PRODUCT_EXECUTABLE}.old$3"
+    ${EndIf}
+    ClearErrors
     Rename "$INSTDIR\${PRODUCT_EXECUTABLE}.new" "$INSTDIR\${PRODUCT_EXECUTABLE}"
     IfErrors 0 written
+    failed:
         Delete "$INSTDIR\${PRODUCT_EXECUTABLE}.new"
         SetErrorLevel 2
         Abort "The files could not be written."
@@ -145,11 +172,20 @@ FunctionEnd
 Section "uninstall"
     SetShellVarContext current
     Call un.quit
-    # Takes Cosmic out of the browsers, the start of Windows and the programs for torrents.
+    # Takes Cosmic out of the browsers, the apps with AI agents, the start of Windows and the programs for torrents.
     ExecWait '"$INSTDIR\${PRODUCT_EXECUTABLE}" --uninstall'
 
     # Only what the installer has put there: the person may keep other files in this folder.
     Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}.old*"
+    # What an app still uses goes where Windows cleans up later.
+    System::Call 'kernel32::GetTickCount() i .r3'
+    FindFirst $0 $1 "$INSTDIR\${PRODUCT_EXECUTABLE}*"
+    ${DoWhile} $1 != ""
+        Rename "$INSTDIR\$1" "$TEMP\$1.$3.tmp"
+        FindNext $0 $1
+    ${Loop}
+    FindClose $0
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
     # What Windows needs for notifications.
