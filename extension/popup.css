@@ -4,7 +4,7 @@
   font-weight: 100 1000;
 }
 
-/* The same colours as in Cosmic, see frontend/src/styles.css. */
+/* The same colours as in Cosmic, see frontend/src/styles/base.css. */
 :root {
   color-scheme: light dark;
   --surface: light-dark(#ffffff, #111111);

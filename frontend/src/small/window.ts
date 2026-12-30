@@ -1,7 +1,7 @@
 import { Window } from '@wailsio/runtime'
 import { inDesktop } from '../lib/desktop'
 
-/** The heights of the window, also in small.go: as always, with the notice about torrents, and with a list of files. */
+/** The heights of the window, also in internal/app/small.go: as always, with the notice about torrents, and with a list of files. */
 export const [LOW, NOTED, TALL] = [250, 344, 480]
 
 export const close = (): void => void (inDesktop && Window.Close())

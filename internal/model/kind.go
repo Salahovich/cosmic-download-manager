@@ -14,7 +14,7 @@ const (
 	Other Kind = "other"
 )
 
-// The same lists as in frontend/src/links.ts. A test compares them.
+// The same lists as in frontend/src/lib/links.ts. A test compares them.
 var extensions = map[Kind]string{
 	Video:      "mp4 mkv webm mov avi m4v mpg mpeg ts flv wmv 3gp 3g2 ogv vob mts m2ts f4v asf rmvb",
 	Audio:      "mp3 flac wav m4a ogg opus aac wma aiff aif alac ape mka amr mid midi weba m4b aax m3u m3u8 pls",

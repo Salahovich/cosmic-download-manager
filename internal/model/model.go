@@ -1,5 +1,5 @@
 // Package model holds the shapes that the interface, the engine and the
-// database share. The JSON matches frontend/src/backend/types.ts.
+// database share. The JSON matches frontend/src/backend/types.
 package model
 
 type Status string

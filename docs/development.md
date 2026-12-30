@@ -1,0 +1,58 @@
+# Tests, installer and updates
+
+How Cosmic is checked and how it gets to people. The [overview](architecture.md) shows the parts.
+
+## Tests
+
+`go test ./internal/...` runs everything. It covers:
+
+- **A bad server on purpose.** It ignores ranges, drops connections, stalls, refuses extra
+  connections in four ways, changes the file halfway, or gives every connection another `ETag`. Every
+  download must end with the right SHA-256, or with a clear failure.
+- **Kill test.** A separate process downloads and is killed at random moments, again and again. The
+  finished file must be right.
+- **A fake video site.** The test program plays yt-dlp and FFmpeg, and the site lets addresses expire,
+  changes its formats and streams in pieces. `COSMIC_TOOLS=<folder of the tools> go test -run RealSites -v
+  ./internal/video` downloads from the real sites.
+- **Torrents.** Several clients on the same computer exchange real torrents, with some files left out, after a pause, and
+  while sharing. Nothing leaves the computer.
+- **The extension.** `node --test "extension/*.test.js"` checks what it catches, and which stream belongs to a video. The
+  Go tests play the browser.
+- **The security check.** Files that pretend to be something else, a changed program, many checks at once, and threads that
+  other parts of Windows have used. The engine tests replace the check, so they do not wake the antivirus.
+- **The structure.** No file is too long, the engine does not know the window, and the folders of the interface only use
+  those below them.
+- **Race detector** (`-race`, needs gcc), because splitting is where the risk is.
+
+`go test -run xxx -bench . ./internal/fetch` downloads 512 MB from the same computer. On the development
+computer that reached 1,440 MB/s with one connection and 2,230 MB/s with four, so the internet is the
+limit and not Cosmic. In the window, 40 MB/s over 8 connections used about 5 % of one processor core.
+
+## Installer and updates
+
+`wails3 package` makes `bin/Cosmic-<version>-setup.exe` from `build/windows/nsis/project.nsi`. It installs for one
+person, in `%LOCALAPPDATA%\Programs\Cosmic`, so it never asks for an administrator. That is also why Cosmic can
+replace itself.
+
+**Installing over a running Cosmic.** The installer starts `cosmic … --quit`. The Cosmic that is open gets that
+message, saves its work and ends. The installer waits until the file is free, writes the new program next to the old
+one, and only then swaps them.
+
+**Uninstalling.** `--uninstall` takes Cosmic out of the browsers, out of the start of Windows and out of the programs
+for torrents. The list, the settings and the history stay unless the person ticks a box. Downloaded files always stay,
+and so does everything in the folder of the program that the installer did not put there.
+
+**Updates** (`internal/update`). An installed Cosmic reads one small file, `latest.json`, half a minute after its start
+and then twice a day. The request says which version asks, and nothing else.
+
+- The file has the version, the address, the size, the SHA-256 and what is new, and an ed25519 signature of exactly
+  that text. Cosmic only believes the key that was built into it. Someone who gets into the server or the connection
+  cannot replace the program.
+- The installer is downloaded to `%LOCALAPPDATA%\Cosmic\update`, compared with the SHA-256, and compared again just
+  before it starts.
+- It is installed when the person quits Cosmic in the menu next to the clock, or at once with **Restart now**. A
+  shutdown of Windows leaves it for later.
+- A copy that was not installed never looks for updates. It has no `uninstall.exe` next to it.
+
+The private key is a file outside of the project. Whoever has it can replace Cosmic on every computer, and without it
+nobody gets updates any more.

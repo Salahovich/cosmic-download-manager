@@ -7,7 +7,7 @@ import (
 )
 
 func TestKindsMatchTheInterface(t *testing.T) {
-	source, err := os.ReadFile("../../frontend/src/links.ts")
+	source, err := os.ReadFile("../../frontend/src/lib/links.ts")
 	if err != nil {
 		t.Fatal(err)
 	}

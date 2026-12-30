@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	// The page has the same heights, in SmallWindow.tsx. It is tall while there are files to choose from.
+	// The page has the same heights, in frontend/src/small/window.ts. It is tall while there are files to choose from.
 	smallWidth, smallHeight, tallHeight = 640, 250, 480
 	// The page moves for as long, see motion.ts.
 	sizeTime = 280 * time.Millisecond

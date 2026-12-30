@@ -103,7 +103,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | `npm test` in `frontend` | Tests the interface |
 | `node --test "extension/*.test.js"` | Tests the rules of the browser extension |
 | `npm run site-icons` in `frontend` | Rebuilds the website icons after a change in `scripts/site-icons.mjs` |
-| `npm run brand-glyphs` in `frontend` | Rebuilds the logos on file icons after a change in `src/fileTypes.ts` |
+| `npm run brand-glyphs` in `frontend` | Rebuilds the logos on file icons after a change in `src/icons/fileTypes.ts` |
 
 | Folder | Holds |
 | --- | --- |
@@ -111,11 +111,10 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 | `internal` | Download engine |
 | `extension` | Browser extension. `go run ./cmd/extension` packs it for the stores |
 | `store` | Texts, pictures and privacy policy for the extension stores |
-| `cmd/testfiles` | Server with test files |
-| `frontend/src` | Interface |
-| `frontend/src/backend` | Connection to the engine, and the simulator |
-| `docs` | Architecture and its diagrams |
-| `build` | Icons, app details and build steps |
+| `cmd` | Small programs for the work on Cosmic: test files, licences, versions, the extension |
+| `frontend/src` | Interface, with a folder for each part |
+| `docs` | How it works. Begin with [architecture.md](docs/architecture.md), which also lists all packages and folders |
+| `build` | Icons, app details and the installer |
 
 ### A new version
 
