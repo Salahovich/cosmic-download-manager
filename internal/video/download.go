@@ -44,6 +44,8 @@ func Clean(folder string) error {
 
 type Options struct {
 	Link, Quality string
+	// Access is how a browser has asked for the link, or nil.
+	Access *model.Access
 	// Folder exists and is only for this video. What an earlier run left in it is used.
 	Folder string
 	// Named is called with the title of the video and its final extension.
@@ -107,7 +109,7 @@ func New(reader *Reader, options Options) *Download {
 
 // Run downloads until the video is complete, and returns the path of the file.
 func (d *Download) Run(ctx context.Context) (string, error) {
-	page, at, err := d.reader.read(ctx, d.options.Link, freshFor)
+	page, at, err := d.reader.read(ctx, d.options.Link, d.options.Access, freshFor)
 	if err != nil {
 		return "", err
 	}
@@ -127,7 +129,7 @@ func (d *Download) Run(ctx context.Context) (string, error) {
 			return "", failure("%s refused to send this video.", "Try again later. If it keeps happening, update the video tools in Settings, Video sites.", siteOf(d.options.Link))
 		}
 		d.setStep(model.Preparing)
-		if page, at, err = d.reader.read(ctx, d.options.Link, 0); err != nil {
+		if page, at, err = d.reader.read(ctx, d.options.Link, d.options.Access, 0); err != nil {
 			return "", err
 		}
 	}

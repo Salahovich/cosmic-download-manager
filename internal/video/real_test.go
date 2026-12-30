@@ -48,7 +48,7 @@ func TestRealSites(t *testing.T) {
 			t.Run(site, func(t *testing.T) {
 				t.Parallel()
 				started := time.Now()
-				info, err := reader.Inspect(t.Context(), link)
+				info, err := reader.Inspect(t.Context(), link, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

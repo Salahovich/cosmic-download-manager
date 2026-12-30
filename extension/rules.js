@@ -1,9 +1,11 @@
 // What to catch and what to leave alone. Nothing in here needs a browser, so
-// `node --test extension` can check it.
+// `node --test "extension/*.test.js"` can check it.
 
 export const DEFAULTS = {
   /** Takes over what the browser is about to download. */
   catching: true,
+  /** Shows a button on a video that is playing. */
+  button: true,
   /** Smaller files are done before Cosmic could be asked. In bytes. */
   smallest: 1024 * 1024,
   /** Websites whose downloads stay in the browser. */

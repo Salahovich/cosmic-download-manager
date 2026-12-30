@@ -289,7 +289,8 @@ through `fetch`, so videos get the same connections, limits, retries and statist
   A pause loses the pieces of a stream that are still on their way.
 
 Links to well-known sites go straight to yt-dlp. For any other link that turns out to be a web page,
-Cosmic asks yt-dlp too, and downloads the page itself when there is no video in it.
+Cosmic asks yt-dlp too, and downloads the page itself when there is no video in it. The list of an HLS or DASH stream is
+read as a video as well, wherever it is.
 
 **The tools are not part of Cosmic.** On the first video link, the interface offers to get them from
 their releases on GitHub: yt-dlp 24 MB, Deno 44 MB (yt-dlp needs it for YouTube) and FFmpeg 95 MB, unless
@@ -337,6 +338,21 @@ catching off for everything or for one website.
 **Links the person sends** come from the menu of a link, a picture, a video, a selection or a page, and from the panel,
 which finds all files on a page. They open in the New download window.
 
+**A video that is playing** gets a button, [player.js](../extension/player.js), which comes and goes like the controls of
+a player. Behind most players is a stream: a list of pieces, in HLS or DASH. Three parts find it:
+
+1. The script in the page sees which addresses the page has asked for, in the browser's own list of them. When the
+   person presses the button, it reads those that can be streams, from the memory of the browser.
+2. [streams.js](../extension/streams.js) picks one. A page also asks for the streams of advertisements, and for one of
+   every quality. So it takes the list that leads to the others and is as long as the video.
+3. Cosmic gets that address, the title, and the page when it is about this video. The page of a
+   [known site](#video-sites) goes first, because it has more qualities, and new addresses when the old ones expire. In a
+   feed, that is the post around the video. Everything else is read as a stream, asked for as the browser did.
+
+Nothing is watched in the background, so this needs no permission to see the traffic of the browser. There is no button on
+live streams, on protected videos (DRM), and on decoration without sound. The panel and the menu of the extension find
+the same video. A list that a worker of the page has loaded is not seen, and then Cosmic gets the page.
+
 **The small window** ([small.go](../internal/app/small.go), [SmallWindow.tsx](../frontend/src/SmallWindow.tsx)) shows
 one link from a browser without opening the rest of Cosmic. It has three states in the same place:
 
@@ -368,11 +384,12 @@ its progress, or a notification says so.
 
 **Cookies** can hold a login. The extension only sends those of the website of the link. They stay in memory until the
 download is added. Then they are saved with it, locked with DPAPI so that only this Windows user can open them, and
-deleted when it is finished. They go to the website they belong to and nowhere else, also after a redirect. Video
-pages do not use them yet.
+deleted when it is finished. They go to the website they belong to and nowhere else, also after a redirect. yt-dlp gets
+them too, in a file that is deleted at once, but not for the known video sites: there, the person decides about the
+[sign-in](#video-sites).
 
 The extension asks for access to all websites, because a download can come from any of them. It reads a page only when
-the person uses its menu or opens its panel.
+the person uses its menu, its panel or the button on a video.
 
 | Checked with the real extension (December 2026) | |
 | --- | --- |
@@ -603,7 +620,8 @@ makes Cosmic contact the site. Addresses without a name, such as a router at hom
   ./internal/video` downloads from the real sites.
 - **Torrents.** Several clients on the same computer exchange real torrents, with some files left out, after a pause, and
   while sharing. Nothing leaves the computer.
-- **The extension.** `node --test "extension/*.test.js"` checks what it catches. The Go tests play the browser.
+- **The extension.** `node --test "extension/*.test.js"` checks what it catches, and which stream belongs to a video. The
+  Go tests play the browser.
 - **The security check.** Files that pretend to be something else, a changed program, many checks at once, and threads that
   other parts of Windows have used. The engine tests replace the check, so they do not wake the antivirus.
 - **Race detector** (`-race`, needs gcc), because splitting is where the risk is.
@@ -653,7 +671,4 @@ range of a file.
 2. A certificate for the installer. Without one, Windows warns about it the first time.
 3. A place for the updates. Until `internal/update/feed.json` has an address and a key, Cosmic does not look for any.
 4. A sign-in window for video sites, so that nobody needs Firefox or a `cookies.txt` file.
-5. The browser extension in the stores of Chrome, Edge and Firefox, and its cookies for video pages.
-6. A video that plays on a website yt-dlp does not know. The extension watches which addresses the page
-   asks for, and offers "Download this video". That needs the permission `webRequest`, so the stores
-   review the extension again. DRM-protected video stays out.
+5. The browser extension in the stores of Chrome, Edge and Firefox.

@@ -56,6 +56,9 @@ Waterfox, Zen and Floorp with a small extension. From then on, Cosmic takes over
 also files behind a sign-in. A right click on a link, a selection or a page with a video sends it to Cosmic, and the
 button in the toolbar lists all files on a page. If Cosmic cannot get a file, the browser downloads it as always.
 
+A video that is playing gets a button, Download video, on almost any website. Live streams and protected videos (DRM)
+have none.
+
 ![The small window: a new download, its progress, and the finished file](docs/small-window.png)
 
 Such a download gets a small window of its own, so Cosmic itself stays in the tray. Close it and it comes back when the

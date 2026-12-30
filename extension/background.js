@@ -5,10 +5,12 @@ import {
   DEFAULTS,
   fileLinks,
   hostOf,
+  isIgnored,
   isWeb,
   referrerFor,
   shouldCatch,
 } from './rules.js'
+import { linkFor } from './streams.js'
 
 /** The name under which Cosmic has registered itself. */
 const HOST = 'com.salahovich.cosmic'
@@ -30,16 +32,35 @@ async function accessTo(links, referrer) {
   return { referrer, agent: navigator.userAgent, cookies: [...cookies.values()] }
 }
 
+async function add(links) {
+  const reply = await tell('add', { links }).catch(({ message }) => {
+    throw new Error(/native messaging host/i.test(message) ? 'Set up this browser in Cosmic first' : message)
+  })
+  if (!reply?.ok) throw new Error(reply?.reason || 'Cosmic did not take it.')
+}
+
 /** Sends links that the person has asked for. */
 async function send(links, page) {
   const wanted = cleanLinks(links).slice(0, 500)
   if (!wanted.length) throw new Error('There are no links in it.')
-  const reply = await tell('add', {
-    links: await Promise.all(
+  await add(
+    await Promise.all(
       wanted.map(async ({ url }) => ({ url, access: await accessTo([url], referrerFor(url, page)) })),
     ),
-  })
-  if (!reply?.ok) throw new Error(reply?.reason || 'Cosmic did not take it.')
+  )
+}
+
+/** Sends a video that is playing, as player.js has described it. */
+async function sendVideo(video, tab) {
+  const link = linkFor(video, tab)
+  await add([{ ...link, access: await accessTo([link.url], referrerFor(link.url, video.page)) }])
+}
+
+/** The largest video that is playing in a tab, or in one of its frames. */
+async function videoIn(tabId, frameId) {
+  const target = frameId === undefined ? { tabId, allFrames: true } : { tabId, frameIds: [frameId] }
+  const frames = await chrome.scripting.executeScript({ target, func: () => globalThis.cosmicVideo?.() })
+  return frames.flatMap(({ result }) => result ?? []).sort((a, b) => b.size - a.size)[0]
 }
 
 /** Offers Cosmic what the browser is about to download. Resolves to whether it took it. */
@@ -139,11 +160,14 @@ function hello() {
   tell('hello').catch(() => {})
 }
 
-chrome.contextMenus.onClicked.addListener(async ({ menuItemId, linkUrl, srcUrl, pageUrl }, tab) => {
+chrome.contextMenus.onClicked.addListener(async ({ menuItemId, linkUrl, srcUrl, pageUrl, frameId }, tab) => {
   try {
     if (menuItemId === 'selection') await send(await readLinks(tab.id, true), pageUrl)
-    // A player often makes its own address, and then the page is what Cosmic can read.
-    else if (menuItemId === 'media') await send([{ url: isWeb(srcUrl) ? srcUrl : pageUrl }], pageUrl)
+    else if (menuItemId === 'media' && !isWeb(srcUrl)) {
+      // The player makes its own address, so the extension looks for the real one.
+      const video = await videoIn(tab.id, frameId).catch(() => undefined)
+      await (video ? sendVideo(video, tab) : send([{ url: pageUrl }], pageUrl))
+    } else if (menuItemId === 'media') await send([{ url: srcUrl }], pageUrl)
     else await send([{ url: linkUrl ?? pageUrl }], pageUrl)
   } catch (reason) {
     await warn(reason.message)
@@ -168,12 +192,19 @@ const ANSWERS = {
   files: async ({ tabId }) => fileLinks(await readLinks(tabId, false)).length,
   sendFiles: async ({ tabId, page }) => send(fileLinks(await readLinks(tabId, false)), page),
   sendPage: ({ page }) => send([{ url: page }], page),
+  hasVideo: async ({ tabId }) => Boolean(await videoIn(tabId)),
+  sendPlaying: async ({ tabId }) => sendVideo(await videoIn(tabId), await chrome.tabs.get(tabId)),
+  sendVideo: ({ video }, { tab }) => sendVideo(video, tab),
+  mayOffer: async ({ page }, { tab }) => {
+    const { button, ignored } = await settings()
+    return button && ![page, tab.url].some((link) => isIgnored(hostOf(link), ignored))
+  },
 }
 
 chrome.runtime.onMessage.addListener((message, sender, answer) => {
   const act = ANSWERS[message.type]
   if (!act || sender.id !== chrome.runtime.id) return false
-  Promise.resolve(act(message)).then(
+  Promise.resolve(act(message, sender)).then(
     (value) => answer({ value }),
     (reason) => answer({ problem: reason.message }),
   )

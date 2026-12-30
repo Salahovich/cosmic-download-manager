@@ -7,6 +7,7 @@ import (
 	"github.com/Salahovich/cosmic-download-manager/internal/assoc"
 	"github.com/Salahovich/cosmic-download-manager/internal/browser"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
+	"github.com/Salahovich/cosmic-download-manager/internal/video"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
@@ -58,7 +59,9 @@ func (s *Service) answer(request browser.Request, show func()) browser.Reply {
 		}
 		return browser.Reply{OK: true, Taken: true}
 	case browser.Add:
-		for _, link := range request.Links {
+		for index := range request.Links {
+			request.Links[index] = playing(request.Links[index])
+			link := request.Links[index]
 			if err := s.engine.CheckLink(link.URL); err != nil {
 				return browser.Reply{Reason: err.Error()}
 			}
@@ -88,6 +91,15 @@ func (s *Service) answer(request browser.Request, show func()) browser.Reply {
 		return browser.Reply{Reason: "This Cosmic does not know what the extension asks. Install the newest one."}
 	}
 	return browser.Reply{OK: true}
+}
+
+// playing chooses between the stream of a video and the page it is on. The page
+// of a known site gives more: all qualities, and new addresses when the old ones expire.
+func playing(link browser.Link) browser.Link {
+	if link.Page != "" && video.IsPage(link.Page) {
+		return browser.Link{URL: link.Page}
+	}
+	return link
 }
 
 // take downloads a file at once, or asks in the window, whatever the person has chosen.

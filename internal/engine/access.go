@@ -76,6 +76,8 @@ func (e *Engine) Fits(ctx context.Context, link, contentType string, size, least
 			return &found, nil
 		}
 		return nil, errors.New("the server sends no torrent")
+	case video.IsStream(info.Name, info.ContentType):
+		return nil, errors.New("the file only lists the pieces of a video")
 	case info.Size > 0 && info.Size < least:
 		return nil, errors.New("the file is small")
 	case info.ContentType == "text/html":

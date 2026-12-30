@@ -31,7 +31,7 @@ func (e *Engine) downloadVideo(ctx context.Context, j *job, d model.Download) (s
 	}
 	now.Path, now.Resumable = folder, true
 	run := video.New(e.videos, video.Options{
-		Link: d.URL, Quality: d.Quality, Folder: folder, Tries: e.settings.Tries,
+		Link: d.URL, Access: d.Access, Quality: d.Quality, Folder: folder, Tries: e.settings.Tries,
 		Connections: e.connections(now), Limiter: e.limiter(now),
 		Named: func(title, extension string) { e.nameVideo(d.ID, title, extension) },
 	})

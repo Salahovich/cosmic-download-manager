@@ -1,0 +1,98 @@
+/* The button on a playing video. It lives in a shadow tree, so nothing here touches the website. */
+cosmic-download-button {
+  all: initial !important;
+  position: fixed !important;
+  z-index: 2147483647 !important;
+}
+
+cosmic-download-button::part(pill) {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 2px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 11px;
+  background: rgb(17 17 17 / 92%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 35%);
+  color: #f5f5f5;
+  font:
+    500 13px/1 system-ui,
+    sans-serif;
+  animation: cosmic-download-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+cosmic-download-button::part(main),
+cosmic-download-button::part(dismiss) {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  margin: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+cosmic-download-button::part(main) {
+  gap: 8px;
+  padding: 0 8px;
+}
+
+cosmic-download-button::part(dismiss) {
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+  color: #b4b4b4;
+}
+
+cosmic-download-button::part(main):hover,
+cosmic-download-button::part(dismiss):hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+cosmic-download-button::part(main):focus-visible,
+cosmic-download-button::part(dismiss):focus-visible {
+  outline: 2px solid #7ea2ff;
+}
+
+cosmic-download-button::part(failed) {
+  color: #ffb4b0;
+}
+
+cosmic-download-button::part(busy) {
+  color: #b4b4b4;
+}
+
+cosmic-download-button::part(logo-0) {
+  fill: #ff6250;
+}
+
+cosmic-download-button::part(logo-1) {
+  fill: #4f86ff;
+}
+
+cosmic-download-button::part(logo-2) {
+  fill: #c9c4de;
+}
+
+cosmic-download-button::part(close-0) {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+@keyframes cosmic-download-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  cosmic-download-button::part(pill) {
+    animation: none;
+  }
+}

@@ -35,7 +35,7 @@ func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, erro
 	}
 	if video.IsPage(link) {
 		if !e.videos.Ready() {
-			return model.LinkInfo{URL: link, Name: model.NameFromLink(link), Kind: model.Video, Video: true, NeedsTools: true}, nil
+			return needsTools(link), nil
 		}
 		return e.inspectVideo(ctx, link)
 	}
@@ -57,6 +57,12 @@ func (e *Engine) Inspect(ctx context.Context, link string) (model.LinkInfo, erro
 			return found, nil
 		}
 	}
+	if video.IsStream(info.Name, info.ContentType) {
+		if !e.videos.Ready() {
+			return needsTools(link), nil
+		}
+		return e.inspectVideo(asked, link)
+	}
 	// yt-dlp knows many more sites than the list of video.IsPage.
 	if info.ContentType == "text/html" && model.KindOf(model.NameFromLink(link)) == model.Other && e.videos.Ready() {
 		if found, err := e.inspectVideo(asked, link); err == nil {
@@ -77,8 +83,12 @@ func describe(link string, info fetch.Info) model.LinkInfo {
 	return result
 }
 
+func needsTools(link string) model.LinkInfo {
+	return model.LinkInfo{URL: link, Name: model.NameFromLink(link), Kind: model.Video, Video: true, NeedsTools: true}
+}
+
 func (e *Engine) inspectVideo(ctx context.Context, link string) (model.LinkInfo, error) {
-	info, err := e.videos.Inspect(ctx, link)
+	info, err := e.videos.Inspect(ctx, link, e.accessTo(link))
 	if err != nil {
 		return model.LinkInfo{}, explain(err, link, 1)
 	}

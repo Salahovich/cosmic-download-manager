@@ -13,6 +13,7 @@ func TestForStore(t *testing.T) {
 		}
 		var manifest struct {
 			Key      string
+			Scripts  []struct{ JS, CSS []string } `json:"content_scripts"`
 			Settings struct {
 				Gecko struct {
 					ID   string
@@ -25,6 +26,13 @@ func TestForStore(t *testing.T) {
 		}
 		if manifest.Key != "" {
 			t.Error("a store refuses a key")
+		}
+		for _, script := range manifest.Scripts {
+			for _, file := range append(script.JS, script.CSS...) {
+				if files[file] == nil {
+					t.Error("the manifest names a file that is not there:", file)
+				}
+			}
 		}
 		gecko := manifest.Settings.Gecko
 		if firefox && (gecko.ID != FirefoxID || len(gecko.Data.Required) != len(firefoxData)) {

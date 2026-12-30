@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -64,9 +63,10 @@ func (r *Reader) Ready() bool {
 	return ready
 }
 
-// Inspect tells what is at a link before it is downloaded.
-func (r *Reader) Inspect(ctx context.Context, link string) (model.LinkInfo, error) {
-	found, _, err := r.read(ctx, link, freshFor)
+// Inspect tells what is at a link before it is downloaded. Access is how a
+// browser has asked for it, or nil.
+func (r *Reader) Inspect(ctx context.Context, link string, access *model.Access) (model.LinkInfo, error) {
+	found, _, err := r.read(ctx, link, access, freshFor)
 	if err != nil {
 		return model.LinkInfo{}, err
 	}
@@ -124,7 +124,7 @@ func (p *page) name() string {
 
 // read asks yt-dlp, unless it answered the same question a moment ago. It also
 // tells when the answer was given.
-func (r *Reader) read(ctx context.Context, link string, notOlder time.Duration) (*page, time.Time, error) {
+func (r *Reader) read(ctx context.Context, link string, access *model.Access, notOlder time.Duration) (*page, time.Time, error) {
 	r.mu.Lock()
 	known, ok := r.pages[link]
 	r.mu.Unlock()
@@ -141,7 +141,7 @@ func (r *Reader) read(ctx context.Context, link string, notOlder time.Duration) 
 	case <-ctx.Done():
 		return nil, time.Time{}, context.Cause(ctx)
 	}
-	found, err := r.ask(ctx, paths, link)
+	found, err := r.ask(ctx, paths, link, access)
 	if err != nil {
 		return nil, time.Time{}, err
 	}
@@ -157,7 +157,7 @@ func (r *Reader) read(ctx context.Context, link string, notOlder time.Duration) 
 	return found, now, nil
 }
 
-func (r *Reader) ask(ctx context.Context, paths tools.Paths, link string) (*page, error) {
+func (r *Reader) ask(ctx context.Context, paths tools.Paths, link string, access *model.Access) (*page, error) {
 	ctx, cancel := context.WithTimeout(ctx, readTime)
 	defer cancel()
 	address, item := splitItem(link)
@@ -176,8 +176,8 @@ func (r *Reader) ask(ctx context.Context, paths tools.Paths, link string) (*page
 		if paths.Cache != "" {
 			arguments = append(arguments, "--cache-dir", paths.Cache)
 		}
-		cookies, forget := r.cookies()
-		arguments = append(arguments, cookies...)
+		signedIn, forget := r.signedIn(link, access)
+		arguments = append(arguments, signedIn...)
 		var environment []string
 		if r.Environment != nil {
 			environment = r.Environment()
@@ -224,32 +224,37 @@ func (p *page) check(link string) error {
 	return nil
 }
 
-// cookies tells yt-dlp where the person is signed in. It writes to a file of
-// cookies that it gets, so it only gets a copy.
-func (r *Reader) cookies() (arguments []string, forget func()) {
-	from := r.SignIn()
+// signedIn makes yt-dlp ask like the browser that sent the link. The known sites
+// have their own setting for that, because some block accounts that download.
+func (r *Reader) signedIn(link string, access *model.Access) (arguments []string, forget func()) {
 	nothing := func() {}
-	switch from {
-	case "":
-		return nil, nothing
-	case "firefox":
-		return []string{"--cookies-from-browser", "firefox"}, nothing
+	var text []byte
+	if access != nil && !access.Empty() && !IsPage(link) {
+		arguments = headersOf(link, access)
+		if len(access.Cookies) == 0 {
+			return arguments, nothing
+		}
+		text = cookieFile(access.Cookies)
+	} else {
+		switch from := r.SignIn(); from {
+		case "":
+			return nil, nothing
+		case "firefox":
+			return []string{"--cookies-from-browser", "firefox"}, nothing
+		default:
+			var err error
+			if text, err = os.ReadFile(from); err != nil {
+				log.Println("could not read the file with cookies:", err)
+				return nil, nothing
+			}
+		}
 	}
-	text, err := os.ReadFile(from)
+	file, forget, err := lend(text)
 	if err != nil {
-		log.Println("could not read the file with cookies:", err)
-		return nil, nothing
+		log.Println("could not copy the cookies:", err)
+		return arguments, nothing
 	}
-	folder, err := os.MkdirTemp("", "cosmic-*")
-	if err != nil {
-		log.Println("could not copy the file with cookies:", err)
-		return nil, nothing
-	}
-	copied := filepath.Join(folder, "cookies.txt")
-	if err := os.WriteFile(copied, text, 0o600); err != nil {
-		log.Println("could not copy the file with cookies:", err)
-	}
-	return []string{"--cookies", copied}, func() { os.RemoveAll(folder) }
+	return append(arguments, "--cookies", file), forget
 }
 
 func hostOf(link string) string {

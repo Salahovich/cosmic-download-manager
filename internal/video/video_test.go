@@ -453,7 +453,7 @@ func TestInspect(t *testing.T) {
 	os.WriteFile(secret, []byte("secret"), 0o600)
 	r := s.reader(t, secret)
 	for range 2 {
-		info, err := r.Inspect(t.Context(), s.URL+"/watch")
+		info, err := r.Inspect(t.Context(), s.URL+"/watch", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -484,7 +484,7 @@ func TestInspectLists(t *testing.T) {
 			map[string]any{"_type": "url", "url": "file:///C:/x", "title": "Bad"},
 		}
 	}
-	info, err := s.reader(t, "").Inspect(t.Context(), s.URL+"/watch#t=5")
+	info, err := s.reader(t, "").Inspect(t.Context(), s.URL+"/watch#t=5", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -496,7 +496,7 @@ func TestInspectLists(t *testing.T) {
 		t.Errorf("%+v", item)
 	}
 	s.change = func(page map[string]any) { page["entries"] = []any{video} }
-	one, err := s.reader(t, "").Inspect(t.Context(), item.URL)
+	one, err := s.reader(t, "").Inspect(t.Context(), item.URL, nil)
 	if err != nil || one.Name != "Post" || len(one.Entries) != 0 {
 		t.Errorf("%+v, %v", one, err)
 	}
@@ -518,7 +518,7 @@ func TestInspectRefuses(t *testing.T) {
 		s := newSite(t)
 		s.change = change
 		var failure *model.Failure
-		if _, err := s.reader(t, "").Inspect(t.Context(), s.URL+"/watch"); !errors.As(err, &failure) || !strings.Contains(failure.Message, want) {
+		if _, err := s.reader(t, "").Inspect(t.Context(), s.URL+"/watch", nil); !errors.As(err, &failure) || !strings.Contains(failure.Message, want) {
 			t.Errorf("%s: %v", want, err)
 		}
 	}

@@ -46,7 +46,9 @@ type Link struct {
 	Type string `json:"type"`
 	Size int64  `json:"size"`
 	// Least is the size from which on the person wants Cosmic to take files.
-	Least  int64         `json:"least"`
+	Least int64 `json:"least"`
+	// Page is where one video can be watched. It is there for a video that was playing.
+	Page   string        `json:"page"`
 	Access *model.Access `json:"access"`
 }
 

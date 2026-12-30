@@ -92,3 +92,42 @@ func TestCookiesStayWithTheirWebsite(t *testing.T) {
 		t.Errorf("the first got %q, the other one %q", a, b)
 	}
 }
+
+// A stream on a website that yt-dlp does not know, as the extension finds it.
+func TestStreamFromTheBrowser(t *testing.T) {
+	t.Parallel()
+	c := newChannel(t, 0)
+	told := make(chan string, 10)
+	player := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		arguments := r.Header.Get("Arguments")
+		if arguments == "" {
+			w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+			w.Write([]byte("#EXTM3U"))
+			return
+		}
+		told <- arguments
+		http.Redirect(w, r, c.URL+"/watch", http.StatusFound)
+	}))
+	t.Cleanup(player.Close)
+	f := setupVideos(t, c)
+	link := player.URL + "/list?id=1"
+	f.Remember(link, &model.Access{Referrer: "https://films.example/one"})
+	if _, err := f.Fits(t.Context(), link, "", 0, 0); err == nil {
+		t.Error("the list is taken for the video")
+	}
+	info, err := f.Inspect(t.Context(), link)
+	f.check(err)
+	if !info.Video || len(info.Qualities) == 0 {
+		t.Errorf("found %+v", info)
+	}
+	if arguments := <-told; !strings.Contains(arguments, "Referer:https://films.example/one") {
+		t.Errorf("asked with %s", arguments)
+	}
+	f.check(f.Add([]model.NewDownload{{URL: link, Name: "The film", Quality: "480"}}, ""))
+	d := f.State().Downloads[0]
+	f.is(d.ID, model.Finished)
+	if d = f.get(d.ID); d.Name != "The film.mp4" {
+		t.Errorf("it is called %s", d.Name)
+	}
+	f.film(d.ID, 2, 3)
+}

@@ -38,8 +38,10 @@ const save = (changes) => chrome.storage.local.set(Object.assign(settings, chang
 
 const paint = () => {
   $('catching').checked = settings.catching
-  $('here').checked = settings.catching && !isIgnored(host, settings.ignored)
-  $('here').disabled = !settings.catching
+  const on = settings.catching || settings.button
+  $('button').checked = settings.button
+  $('here').checked = on && !isIgnored(host, settings.ignored)
+  $('here').disabled = !on
 }
 $('siteRow').hidden = !web
 $('site').textContent = host
@@ -60,6 +62,10 @@ $('catching').onchange = async ({ target }) => {
   await save({ catching: target.checked })
   paint()
 }
+$('button').onchange = async ({ target }) => {
+  await save({ button: target.checked })
+  paint()
+}
 $('here').onchange = async ({ target }) => {
   const others = settings.ignored.filter((site) => host !== site && !host.endsWith(`.${site}`))
   await save({ ignored: target.checked ? others : [...others, host] })
@@ -67,12 +73,27 @@ $('here').onchange = async ({ target }) => {
 }
 $('page').disabled = !web
 $('page').onclick = ({ currentTarget }) => act(currentTarget, () => ask('sendPage', { page }))
+if (web) {
+  ask('hasVideo', { tabId: tab.id }).then(
+    (playing) => {
+      if (!playing) return
+      $('pageTitle').textContent = 'Download the video'
+      $('pageAbout').textContent = 'The one that is open on this page'
+      $('page').onclick = ({ currentTarget }) =>
+        act(currentTarget, () => ask('sendPlaying', { tabId: tab.id }))
+    },
+    () => {},
+  )
+}
 $('files').disabled = true
-$('files').onclick = ({ currentTarget }) => act(currentTarget, () => ask('sendFiles', { tabId: tab.id, page }))
+$('files').onclick = ({ currentTarget }) =>
+  act(currentTarget, () => ask('sendFiles', { tabId: tab.id, page }))
 $('open').onclick = ({ currentTarget }) => act(currentTarget, () => ask('show'))
 
 const showFiles = (count) => {
-  $('count').textContent = count ? `${count} ${count === 1 ? 'link' : 'links'} to choose from` : 'No links to files here'
+  $('count').textContent = count
+    ? `${count} ${count === 1 ? 'link' : 'links'} to choose from`
+    : 'No links to files here'
   $('files').disabled = !count
 }
 if (web) ask('files', { tabId: tab.id }).then(showFiles, () => showFiles(0))

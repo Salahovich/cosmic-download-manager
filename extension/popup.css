@@ -40,6 +40,8 @@ body {
   gap: 14px;
   width: 320px;
   padding: 16px;
+  /* Browsers make the text of extensions smaller. */
+  font: inherit;
   user-select: none;
 }
 

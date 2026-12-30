@@ -25,7 +25,7 @@
     <section id="actions" class="actions">
       <button id="page" class="action">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>
-        <span><b>Download this page</b><small>For a page with a video, or a file</small></span>
+        <span><b id="pageTitle">Download this page</b><small id="pageAbout">For a page with a video, or a file</small></span>
       </button>
       <button id="files" class="action">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg>
@@ -38,14 +38,18 @@
         <span>Catch downloads<small>Cosmic takes over from the browser</small></span>
         <input id="catching" type="checkbox" role="switch" />
       </label>
-      <label id="siteRow">
-        <span>Also on <b id="site"></b></span>
-        <input id="here" type="checkbox" role="switch" />
-      </label>
       <div class="sizes">
         <span id="sizeLabel">From this size on</span>
         <div role="radiogroup" aria-labelledby="sizeLabel" id="sizes"></div>
       </div>
+      <label>
+        <span>Button on videos<small>Shows while a video is playing</small></span>
+        <input id="button" type="checkbox" role="switch" />
+      </label>
+      <label id="siteRow">
+        <span>Also on <b id="site"></b></span>
+        <input id="here" type="checkbox" role="switch" />
+      </label>
     </section>
 
     <p id="problem" role="alert" hidden></p>
