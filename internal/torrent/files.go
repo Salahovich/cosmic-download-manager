@@ -20,6 +20,7 @@ type layout struct {
 	names []string
 	skip  map[int]bool
 	// starts are the first bytes of the files, counted over the whole torrent.
+	// In newer torrents each file begins with a piece, so there are gaps before them.
 	starts []int64
 	byPath map[string]int
 }
@@ -27,10 +28,8 @@ type layout struct {
 func layoutOf(info *metainfo.Info, skip []int) *layout {
 	l := &layout{info: info, files: info.UpvertedFiles(), skip: setOf(skip), byPath: map[string]int{}}
 	taken := map[string]bool{}
-	var start int64
 	for index, file := range l.files {
-		l.starts = append(l.starts, start)
-		start += file.Length
+		l.starts = append(l.starts, file.TorrentOffset)
 		l.byPath[key(&file)] = index
 		if strings.Contains(file.Attr, "p") {
 			l.names = append(l.names, "")
@@ -70,6 +69,12 @@ func (l *layout) pieces(index int) (from, to int) {
 	}
 	length := l.info.PieceLength
 	return int(l.starts[index] / length), int((l.starts[index]+l.files[index].Length-1)/length) + 1
+}
+
+// end is the byte after the last one, with the gaps.
+func (l *layout) end() int64 {
+	last := len(l.files) - 1
+	return l.starts[last] + l.files[last].Length
 }
 
 // needed tells for each piece whether it has something of a wanted file.
