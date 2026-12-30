@@ -1,0 +1,115 @@
+.safe {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3rem clamp(2rem, 6vw, 6rem);
+  padding-bottom: clamp(5rem, 11vw, 9rem);
+}
+
+.safe h2 {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  line-height: 1.1;
+}
+
+.safe p {
+  max-width: 52ch;
+  margin-top: 1rem;
+  color: var(--dim);
+}
+
+/* It ends where it began: under the meteors, only close now. */
+.get {
+  position: relative;
+  overflow: clip;
+  padding-block: clamp(6rem, 14vw, 12rem);
+  background: linear-gradient(200deg, #1f2a66, var(--night-2) 70%);
+}
+
+.get-mark {
+  position: absolute;
+  top: 50%;
+  right: -12%;
+  width: clamp(22rem, 54vw, 56rem);
+  aspect-ratio: 1;
+  translate: 0 -50%;
+}
+
+.get .wide {
+  position: relative;
+}
+
+.get h2 {
+  margin-bottom: 2rem;
+  font-size: clamp(3.25rem, 8vw, 7rem);
+  letter-spacing: -0.04em;
+}
+
+.get .fine {
+  margin-top: 1rem;
+  color: var(--pale);
+}
+
+.get details {
+  max-width: 30rem;
+  margin-top: 1.75rem;
+  font-size: 0.9375rem;
+}
+
+.get summary {
+  width: fit-content;
+  padding-block: 0.5rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.get details[open] {
+  padding: 0.75rem 1.25rem 1.25rem;
+  border-radius: 16px;
+  background: var(--night);
+}
+
+.get details p {
+  margin-top: 0.5rem;
+}
+
+.get code {
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+}
+
+.get code[data-sum=''] {
+  display: none;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  padding-block: 2.5rem;
+  color: var(--dim);
+  font-size: 0.9375rem;
+}
+
+.footer-note {
+  margin-left: auto;
+}
+
+@media (width < 860px) {
+  .safe {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The words stay readable above it. */
+  .get-mark {
+    top: auto;
+    right: -30%;
+    bottom: -12rem;
+    translate: none;
+    opacity: 0.5;
+  }
+
+  .footer-note {
+    margin-left: 0;
+  }
+}

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cosmic, a download manager for Windows</title>
+    <meta
+      name="description"
+      content="Cosmic splits each file over many connections and shows you what every one of them is doing. Files, videos, torrents, and downloads from your browser. For Windows."
+    />
+    <meta name="theme-color" content="#0a0d1f" />
+    <link rel="canonical" href="https://salahovich.github.io/cosmic-download-manager/" />
+    <meta property="og:title" content="Cosmic. Download anything." />
+    <meta property="og:description" content="A download manager for Windows that uses all the speed you have." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://salahovich.github.io/cosmic-download-manager/" />
+    <meta property="og:image" content="https://salahovich.github.io/cosmic-download-manager/images/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="images/icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/hero.css" />
+    <link rel="stylesheet" href="styles/demo.css" />
+    <link rel="stylesheet" href="styles/lab.css" />
+    <link rel="stylesheet" href="styles/browser.css" />
+    <link rel="stylesheet" href="styles/parts.css" />
+    <link rel="stylesheet" href="styles/end.css" />
+    <script type="module" src="scripts/main.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <svg class="shapes" aria-hidden="true">
+      <symbol id="mark" viewBox="1 1 24 24">
+        <path fill="#ff7d6e" d="M11.48 1.52L2.35 7.08A2.6 2.6 0 1 0 5.92 10.65Z" />
+        <path fill="#5c8fff" d="M21.64 2.36L5.96 12.25A4.2 4.2 0 1 0 11.75 18.04Z" />
+        <path fill="#e4e0f4" d="M23.78 11.62L14.65 17.18A2.6 2.6 0 1 0 18.22 20.75Z" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 4v11m-5-4.5 5 5 5-5M5 20h14" />
+      </symbol>
+    </svg>
+
+    <header class="bar">
+      <div class="bar-in">
+      <a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark" /></svg>Cosmic</a>
+      <nav aria-label="Page">
+        <a href="#demo">Demo</a>
+        <a href="#speed">Speed</a>
+        <a href="#browser">Browser</a>
+        <a href="#sources">Sources</a>
+        <a href="{{repository}}">GitHub</a>
+      </nav>
+      <a class="button small" href="{{download}}">Download</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <canvas class="sky" aria-hidden="true"></canvas>
+        <div class="hero-words">
+          <h1>Download anything.</h1>
+          <p>
+            Cosmic is a download manager for Windows. It splits a file over many connections and shows you what each
+            of them is doing.
+          </p>
+          <div class="actions">
+            <a class="button" href="{{download}}"><svg aria-hidden="true"><use href="#arrow" /></svg>Download for Windows</a>
+            <a class="button quiet try" href="#demo">Try it on this page</a>
+          </div>
+          <p class="fine">{{about}}</p>
+        </div>
+        <div class="file" role="img" aria-label="A drawing of one file. Several connections fill it at the same time, blue ones fast and red ones slow.">
+          <div class="file-facts" aria-hidden="true">
+            <b class="file-name">sky-survey-1998.zip</b>
+            <span class="file-doing">8 connections</span>
+            <span class="file-percent">0%</span>
+          </div>
+          <div class="file-blocks"></div>
+          <div class="file-tip" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="demo wide" id="demo">
+        <div class="head">
+          <h2>This is the app, not a picture of it.</h2>
+          <p>
+            The whole interface runs here with made-up downloads. Open one, point at its blocks, change the theme, add a
+            link. Nothing is saved on your computer.
+          </p>
+          <p class="on-phone">Cosmic is made for the screen of a computer. Come back with one, and the whole interface runs right here.</p>
+        </div>
+        <div class="tabs" role="group" aria-label="What the demo shows">
+          <button type="button" data-view="?demo" aria-pressed="true">Downloads</button>
+          <button type="button" data-view="?demo&amp;torrents" aria-pressed="false">Torrents</button>
+          <button type="button" data-view="?demo&amp;security" aria-pressed="false">Security check</button>
+          <button type="button" data-view="?demo&amp;downloads=5000" aria-pressed="false">5,000 files</button>
+        </div>
+        <div class="stage">
+          <img src="images/cosmic.png" width="1120" height="900" loading="lazy" alt="Cosmic with several downloads. One is open and shows its file as blocks in the colours of its connections." />
+          <button class="button stage-start" type="button">Start the demo</button>
+        </div>
+        <p class="demo-open"><a href="demo/?demo">Open the demo on its own page</a></p>
+      </section>
+
+      <section class="lab" id="speed">
+        <div class="wide">
+          <div class="head">
+            <h2>Why more than one connection?</h2>
+            <p>
+              Many servers slow down each connection, not each person. Then one connection leaves most of your line empty.
+              Move the handle and see.
+            </p>
+          </div>
+          <div class="lab-model">
+            <div class="lab-line">
+              <div class="lab-pipe" aria-hidden="true"></div>
+              <div class="lab-scale" aria-hidden="true"><span>0</span><span class="lab-most">Your line: 40 MB/s</span></div>
+            </div>
+            <div class="lab-controls">
+              <label class="lab-count">
+                <span class="lab-now"><b class="lab-number">1</b> <span class="lab-word">connection</span></span>
+                <input type="range" min="1" max="16" value="1" />
+              </label>
+              <fieldset class="lab-lines">
+                <legend>Your line</legend>
+                <label><input type="radio" name="line" value="20" />20 MB/s</label>
+                <label><input type="radio" name="line" value="40" checked />40 MB/s</label>
+                <label><input type="radio" name="line" value="70" />70 MB/s</label>
+              </fieldset>
+              <button class="button dark" type="button">Let Cosmic choose</button>
+            </div>
+            <p class="lab-answer" aria-live="polite"></p>
+            <p class="fine">
+              A calculated example with a server that gives each connection 5 MB/s. Some servers do not split files at all, and
+              then every program gets one connection.
+            </p>
+          </div>
+          <div class="lab-rules">
+            <p><b>It adds while adding helps.</b> Cosmic starts with 4 connections and opens more as long as the total grows, up to 16.</p>
+            <p><b>Nobody waits for the slowest.</b> A connection that is done takes over half of what the slowest one has left.</p>
+            <p><b>It keeps its place.</b> Lose the internet or the power, and the download goes on from where it was.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="browser wide" id="browser">
+        <div class="head">
+          <h2>Click in the browser. Cosmic does the rest.</h2>
+          <p>
+            A small extension hands downloads to Cosmic, also the ones behind a sign-in. You get one small window, and the app
+            stays in the tray. Try both buttons on this invented page.
+          </p>
+        </div>
+        <div class="page">
+          <div class="page-bar" aria-hidden="true"><i></i><i></i><i></i><span>observatory.example/archive</span></div>
+          <div class="page-body">
+            <div class="film">
+              <canvas aria-hidden="true"></canvas>
+              <button type="button" class="pill" data-link="https://observatory.example/film/night">
+                <svg aria-hidden="true"><use href="#mark" /></svg>Download video
+              </button>
+              <span class="film-name">Night over the observatory</span>
+            </div>
+            <div class="page-files">
+              <h3>Plates of 1998</h3>
+              <p>All pictures of the northern sky, unprocessed.</p>
+              <button type="button" class="page-link" data-link="https://observatory.example/archive/plates-1998.zip">plates-1998.zip</button>
+              <button type="button" class="page-link" data-link="https://observatory.example/archive/catalogue-1998.pdf">catalogue-1998.pdf</button>
+            </div>
+          </div>
+          <div class="popup" hidden>
+            <button type="button" class="popup-close" aria-label="Close the small window">Close</button>
+          </div>
+        </div>
+        <p class="browser-list">
+          Chrome, Edge, Firefox, Opera, Opera GX, Brave, Vivaldi, Chromium, LibreWolf, Waterfox, Zen and Floorp. The extension is
+          not in the stores yet, so Cosmic shows you how to load it from a folder.
+        </p>
+      </section>
+
+      <section class="sources wide" id="sources">
+        <div class="head">
+          <h2>Take the part you want.</h2>
+          <p>A link is rarely just one file. Cosmic looks inside first, and lets you leave the rest where it is.</p>
+        </div>
+        <div class="sources-grid">
+          <article class="archive">
+            <div>
+              <h3>Files inside an archive</h3>
+              <p>Tick what you need from a ZIP, 7z, RAR or ISO file. Only that is downloaded and unpacked.</p>
+            </div>
+            <div class="picker" role="group" aria-label="Files in plates-1998.zip"></div>
+            <p class="picker-sum" aria-live="polite"></p>
+          </article>
+          <article class="torrent">
+            <div>
+              <h3>Torrents and magnet links</h3>
+              <p>Choose files, now or later, and see which pieces are there and whether anybody has the rest.</p>
+            </div>
+            <div class="pieces" aria-hidden="true"></div>
+            <ul class="legend">
+              <li><i class="is-there"></i>Complete</li>
+              <li><i class="is-coming"></i>Arriving</li>
+              <li><i class="is-nobody"></i>Nobody has it now</li>
+              <li><i class="is-skipped"></i>Not wanted</li>
+            </ul>
+          </article>
+          <article class="video">
+            <div>
+              <h3>Videos and playlists</h3>
+              <p>
+                Paste the link of a video or a whole playlist. Choose a quality for all of them or for each one, or take only the
+                sound. Protected videos (DRM) never work.
+              </p>
+            </div>
+            <div class="qualities" role="radiogroup" aria-label="Quality, an example"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="later wide" aria-labelledby="later">
+        <h2 id="later">Then forget about it.</h2>
+        <dl>
+          <div><dt>Snooze</dt><dd>Start a download tonight, tomorrow, or at a minute you pick.</dd></div>
+          <div><dt>One after another</dt><dd>Queue a long list, and it runs when nothing else does.</dd></div>
+          <div><dt>When all is done</dt><dd>Put the computer to sleep or shut it down.</dd></div>
+          <div><dt>Speed limits</dt><dd>For everything, or for the one file that takes too much.</dd></div>
+          <div><dt>Groups</dt><dd>Several links at once stay together under one name.</dd></div>
+          <div><dt>Whole pages</dt><dd>List every file a page links to, and tick the ones you want.</dd></div>
+          <div><dt>Checksums</dt><dd>Paste one, and Cosmic compares the file with it.</dd></div>
+          <div><dt>Statistics</dt><dd>What came in each day, and how fast it was.</dd></div>
+        </dl>
+      </section>
+
+      <section class="safe wide" aria-labelledby="safe">
+        <div>
+          <h2 id="safe">Every file is checked before you open it.</h2>
+          <p>
+            Your antivirus looks at it. Cosmic compares what it is with what it calls itself, and looks who made a program. All of
+            that happens on your computer, and a bad file does not open from Cosmic.
+          </p>
+        </div>
+        <div>
+          <h2>Yours, and nobody else's business.</h2>
+          <p>
+            No account, no ads, no analytics. The cookies of a download are encrypted and deleted when it is finished. An update is
+            installed only with the right signature.
+          </p>
+        </div>
+      </section>
+
+      <section class="get" id="download">
+        <svg class="get-mark" aria-hidden="true"><use href="#mark" /></svg>
+        <div class="wide">
+          <h2>Get Cosmic.</h2>
+          <a class="button" href="{{download}}"><svg aria-hidden="true"><use href="#arrow" /></svg>Download for Windows</a>
+          <p class="fine">{{about}}</p>
+          <details>
+            <summary>Windows shows a warning?</summary>
+            <p>
+              The installer has no paid certificate yet, so Windows does not know it. Choose <b>More info</b>, then
+              <b>Run anyway</b>. To be sure that you have the right file, compare its SHA-256 first:
+            </p>
+            <p><code data-sum="{{sum}}">{{sum}}</code> <a href="{{repository}}/releases/latest">It is on the page of the release, too.</a></p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wide">
+      <span>© 2026 Muhammad Salah</span>
+      <a href="{{repository}}/releases">What is new</a>
+      <a href="{{repository}}">GitHub</a>
+      <a href="privacy.html">Privacy of the extension</a>
+      <span class="footer-note">Download only what you are allowed to.</span>
+    </footer>
+  </body>
+</html>

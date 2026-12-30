@@ -1,0 +1,123 @@
+# Publishes a version as soon as master has one that is not out yet. The number is in frontend/package.json,
+# and `go run ./cmd/release version` writes it. What was tested is what gets published: nothing is built again.
+name: Release
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Look for a new version
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.look.outputs.number }}
+      new: ${{ steps.look.outputs.new }}
+      first: ${{ steps.look.outputs.first }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number=$(jq -er .version frontend/package.json)
+          releases=$(gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')
+          new=true
+          if grep -qxF "v$number" <<<"$releases"; then new=false; fi
+          first=false
+          if [ -z "$releases" ]; then first=true; fi
+          printf 'number=%s\nnew=%s\nfirst=%s\n' "$number" "$new" "$first" | tee -a "$GITHUB_OUTPUT"
+
+  checks:
+    name: Checks
+    needs: version
+    uses: ./.github/workflows/checks.yml
+
+  publish:
+    name: Publish ${{ needs.version.outputs.number }}
+    needs: [version, checks]
+    if: needs.version.outputs.new == 'true'
+    # The signature of the update needs a package that is only for Windows.
+    runs-on: windows-2022
+    timeout-minutes: 15
+    environment:
+      name: release
+      url: ${{ steps.publish.outputs.url }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      NUMBER: ${{ needs.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: bin
+      - run: go build -o "$RUNNER_TEMP/release.exe" ./cmd/release
+      - name: Sign the update
+        env:
+          COSMIC_UPDATE_KEY: ${{ secrets.COSMIC_UPDATE_KEY }}
+          FIRST: ${{ needs.version.outputs.first }}
+        run: |
+          if [ -z "$COSMIC_UPDATE_KEY" ]; then
+            # Nobody has Cosmic before the first version, so nobody misses that update.
+            if [ "$FIRST" = true ]; then
+              echo "::warning::The secret COSMIC_UPDATE_KEY is missing. The next version needs it."
+              exit 0
+            fi
+            echo "::error::The secret COSMIC_UPDATE_KEY is missing, so no installed Cosmic would get this version."
+            exit 1
+          fi
+          "$RUNNER_TEMP/release.exe" feed -url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$NUMBER"
+      - name: Say where the files come from
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            bin/Cosmic-*-setup.exe
+            bin/cosmic-extension-*.zip
+      - id: publish
+        name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          installer="Cosmic-$NUMBER-setup.exe"
+          {
+            "$RUNNER_TEMP/release.exe" notes
+            printf '\n**Download `%s`** and open it. It needs Windows 10 or 11 and no administrator.\n' "$installer"
+            printf '\nSHA-256: `%s`\n' "$(sha256sum "bin/$installer" | cut -d ' ' -f 1)"
+          } > "$RUNNER_TEMP/notes.md"
+          # It stays a draft until all files are there, so an update never finds half of a release.
+          url=$(gh release create "v$NUMBER" --target "$GITHUB_SHA" --title "Cosmic $NUMBER" --notes-file "$RUNNER_TEMP/notes.md" --latest bin/*)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+  site:
+    name: Website
+    needs: publish
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/site.yml
