@@ -8,13 +8,13 @@ import { drawsWindowButtons, inDesktop } from './desktop'
 import { FileIcon } from './FileIcon'
 import { averageOf, folderName, formatAmount, formatDuration, formatSpeed, progressOf } from './format'
 import { holdKeys } from './holdKeys'
-import { isMagnet } from './links'
 import { Logo } from './Logo'
+import { still } from './motion'
 import { Bar } from './Progress'
 import { beneathOf, StateLabel, stateOf } from './Row'
 import { SiteIcon } from './SiteIcon'
 import { siteOf } from './sites'
-import { isTorrent, isZip, type StagedLink } from './staged'
+import { isTorrent, listsFiles, type StagedLink } from './staged'
 import { complain, Toast } from './Toast'
 import { useLanding } from './useLanding'
 import { useStaged } from './useStaged'
@@ -37,7 +37,7 @@ const run = async (action: () => Promise<unknown>): Promise<boolean> => {
 /**
  * The window of one download that came from a browser. It asks, shows the
  * progress, and says when the file is there, always in the same place and size.
- * Only a torrent or an opened ZIP file has more to choose from, so its question is taller.
+ * It is only taller while there are files to choose from, or something to read about torrents.
  */
 export function SmallWindow({ id }: { id: string }) {
   const [state, setState] = useState<SmallState>()
@@ -66,8 +66,7 @@ export function SmallWindow({ id }: { id: string }) {
     [id],
   )
 
-  const [tall, setTall] = useState(false)
-  const grow = useCallback(() => setTall(true), [])
+  const size = useCallback((height: number) => backend.sizeSmall(id, height, still.matches), [id])
   const isReady = useRef(false)
   const ready = useCallback(async () => {
     if (isReady.current) return
@@ -79,8 +78,10 @@ export function SmallWindow({ id }: { id: string }) {
   }, [id])
   const running = Boolean(state?.download)
   useEffect(() => {
-    if (running) void ready()
-  }, [running, ready])
+    if (!running) return
+    void size(LOW)
+    void ready()
+  }, [running, ready, size])
 
   const theme = state?.settings.theme ?? 'system'
   useEffect(() => {
@@ -112,10 +113,7 @@ export function SmallWindow({ id }: { id: string }) {
   const openInCosmic = (): void => void run(() => backend.openInCosmic(id, []))
 
   return (
-    <div
-      className="small"
-      data-tall={(state && !download && (tall || isMagnet(state.link.url))) || undefined}
-    >
+    <div className="small" data-asking={(state && !download) || undefined}>
       <header className="small-bar">
         <Logo size={16} />
         <h1>{title}</h1>
@@ -131,7 +129,7 @@ export function SmallWindow({ id }: { id: string }) {
         (download ? (
           <Running download={download} first={first.current === shows} />
         ) : (
-          <Asking id={id} state={state} onAdded={load} onReady={ready} onTall={grow} />
+          <Asking id={id} state={state} onAdded={load} onReady={ready} onSize={size} />
         ))}
       <Toast />
     </div>
@@ -160,28 +158,26 @@ function Asking(props: {
   onAdded: () => Promise<void>
   /** Called when the form says what the file is, or when that takes too long to wait for. */
   onReady: () => Promise<void>
-  /** Called when there are files to choose from after all. */
-  onTall: () => void
+  /** Called with the height it needs. */
+  onSize: (height: number) => Promise<void>
 }) {
-  const { id, state, onAdded, onReady, onTall } = props
+  const { id, state, onAdded, onReady, onSize } = props
   const { staged, stage, change, unstage, askQualities, lookInside, swap } = useStaged(
     () => false,
     state.link,
   )
   const known = staged.some(({ info, problem }) => info || problem)
   const [knowsTorrents, setKnowsTorrents] = useState(state.settings.knowsTorrents)
+  const height = staged.some(listsFiles) ? TALL : staged.some(isTorrent) && !knowsTorrents ? NOTED : LOW
+  const sized = useRef<Promise<void>>(undefined)
   useEffect(() => {
-    const timer = setTimeout(() => void onReady(), known ? 0 : PATIENCE)
+    sized.current = onSize(height)
+  }, [height, onSize])
+  useEffect(() => {
+    // It has its size before anybody sees it.
+    const timer = setTimeout(() => void sized.current?.then(onReady), known ? 0 : PATIENCE)
     return () => clearTimeout(timer)
   }, [known, onReady])
-
-  // A torrent can also turn out to be behind a link to a website.
-  const hasFiles = staged.some((link) => isTorrent(link) || (isZip(link) && link.info?.files))
-  useEffect(() => {
-    if (!hasFiles) return
-    onTall()
-    void backend.growSmall(id)
-  }, [hasFiles, id, onTall])
 
   // Several files need room to choose from, and the video tools are set up in Cosmic.
   const large = staged.length > 1 || staged.some(({ info }) => info?.needsTools)
@@ -234,6 +230,8 @@ const drawn = async (): Promise<void> => {
 }
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
+/** The heights of the window, also in small.go: as always, with the notice about torrents, and with a list of files. */
+const [LOW, NOTED, TALL] = [250, 344, 480]
 /** A server that has not answered by then is asked in front of the person. In milliseconds. */
 const PATIENCE = 500
 const pause = (time: number) => new Promise((resolve) => setTimeout(resolve, time))

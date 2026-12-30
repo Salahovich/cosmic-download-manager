@@ -1,8 +1,14 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { MOVE } from './motion'
 
+interface Props {
+  open: boolean
+  className?: string
+  children: () => ReactNode
+}
+
 /** Opens and closes downwards. What is in it is only made while it can be seen. */
-export function Shut({ open, children }: { open: boolean; children: () => ReactNode }) {
+export function Shut({ open, className = '', children }: Props) {
   const [there, setThere] = useState(open)
   if (open && !there) setThere(true)
   useEffect(() => {
@@ -11,7 +17,7 @@ export function Shut({ open, children }: { open: boolean; children: () => ReactN
     return () => clearTimeout(timer)
   }, [open])
   return (
-    <div className="shut" data-open={open || undefined} inert={!open}>
+    <div className={`shut ${className}`} data-open={open || undefined} inert={!open}>
       {there && children()}
     </div>
   )

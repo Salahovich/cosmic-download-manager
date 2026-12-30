@@ -309,7 +309,7 @@ catching off for everything or for one website.
 which finds all files on a page. They open in the New download window.
 
 **The small window** ([small.go](../internal/app/small.go), [SmallWindow.tsx](../frontend/src/SmallWindow.tsx)) shows
-one link from a browser without opening the rest of Cosmic. It has three states with the same place and size:
+one link from a browser without opening the rest of Cosmic. It has three states in the same place:
 
 1. New download, with the very form of the popup in Cosmic ([AddForm.tsx](../frontend/src/AddForm.tsx)).
 2. Its progress, with Pause and Delete. The taskbar shows the percentage. Closing it only hides it.
@@ -320,6 +320,10 @@ It is never seen empty or half done. What the server said when Cosmic checked th
 (`BrowserLink.info`), so nobody asks twice. The page of a hidden window draws nothing, so Cosmic shows the window
 cloaked, which means that Windows keeps it invisible, tells the page (event `smallVisible`), and takes the cloak away
 once the page has drawn itself (`SmallPainted`) or after 0.4 seconds.
+
+It is only taller while there are files to choose from, or the first notice about torrents. The page says which height
+it needs (`SizeSmall`), and Go moves the lower edge there with the same curve as the page. The list has no height of its
+own in this window: it takes what comes free, so both always move together.
 
 It follows only its own download (event `small`), never the whole list. The calendar to snooze fits in it too. The
 button to open Cosmic moves on to the main window (event `reveal`), which opens the section and the group that the
@@ -476,7 +480,7 @@ Links can contain secret tokens. They are stored for resuming, but never written
 | `installTools` | `InstallTools()` | Returns at once, the progress comes with the changes |
 | `siteIcon` | `SiteIcon(ctx, link, ask) string` | See website icons below |
 | `onLinks` | event `links`, `TakeLinks() []BrowserLink` | Links from the [browser extension](#browser-extension) |
-| `small`, `onSmall`, `smallReady`, `onSmallVisible`, `addFromSmall`, `openInCosmic` | `Small(key)`, event `small`, `SmallReady(key)`, event `smallVisible` and `SmallPainted(key)`, `AddFromSmall(key, NewDownload)`, `OpenInCosmic(key, links)` | For one small window |
+| `small`, `onSmall`, `smallReady`, `onSmallVisible`, `sizeSmall`, `addFromSmall`, `openInCosmic` | `Small(key)`, event `small`, `SmallReady(key)`, event `smallVisible` and `SmallPainted(key)`, `SizeSmall(key, height, still)`, `AddFromSmall(key, NewDownload)`, `OpenInCosmic(key, links)` | For one small window |
 | `onReveal` | event `reveal` | The main window shows this download |
 | `browsers`, `onBrowsers` | `Browsers() []Browser`, event `browsers` | The event comes when an extension speaks |
 | `setUpBrowser`, `disconnectBrowser`, `showExtension` | `SetUpBrowser(id)`, `DisconnectBrowser(id)`, `ShowExtension(id)` | |

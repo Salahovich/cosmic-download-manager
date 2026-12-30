@@ -2,22 +2,22 @@ package app
 
 import (
 	"errors"
+	"math"
 	"net/url"
 	"strconv"
 	"time"
 
 	"github.com/Salahovich/cosmic-download-manager/internal/engine"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
-	"github.com/Salahovich/cosmic-download-manager/internal/torrent"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 const (
-	// The page has the same numbers, in SmallWindow.tsx.
-	smallWidth, smallHeight = 640, 250
-	// The question about a torrent has files to choose from.
-	tallHeight = 480
+	// The page has the same heights, in SmallWindow.tsx. It is tall while there are files to choose from.
+	smallWidth, smallHeight, tallHeight = 640, 250, 480
+	// The page moves for as long, see motion.ts.
+	sizeTime = 280 * time.Millisecond
 	// More links than this at the same time go to the window of Cosmic.
 	mostSmall = 8
 	// A new window appears this much to the right of and below the last one.
@@ -37,8 +37,8 @@ type small struct {
 	// download is its id, once it was added.
 	download string
 	shown    bool
-	// tall is true while it asks about a torrent, or about the files in a ZIP file.
-	tall bool
+	// height is what it has, or what it is moving to. Sizing counts the moves, so that a new one ends the last.
+	height, sizing int
 }
 
 // SmallState is what the page of a small window has to know.
@@ -82,11 +82,7 @@ func (s *Service) openSmall(link BrowserLink, id string) bool {
 	}
 	s.opened++
 	key := strconv.Itoa(s.opened*mostSmall + place)
-	w := &small{key: key, link: link, download: id, tall: id == "" && torrent.IsLink(link.URL)}
-	height := smallHeight
-	if w.tall {
-		height = tallHeight
-	}
+	w := &small{key: key, link: link, download: id, height: smallHeight}
 	s.smalls[key] = w
 	s.mu.Unlock()
 
@@ -97,11 +93,11 @@ func (s *Service) openSmall(link BrowserLink, id string) bool {
 		}
 		window := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
 			Name: "small-" + key, Title: "Cosmic", URL: "/?small=" + url.QueryEscape(key),
-			Width: smallWidth, Height: height, DisableResize: true, Frameless: true, Hidden: true,
+			Width: smallWidth, Height: smallHeight, DisableResize: true, Frameless: true, Hidden: true,
 			MaximiseButtonState: application.ButtonDisabled,
 			InitialPosition:     application.WindowXY,
 			X:                   area.X + (area.Width-smallWidth)/2 + place*step,
-			Y:                   area.Y + (area.Height-height)/2 + place*step,
+			Y:                   area.Y + (area.Height-smallHeight)/2 + place*step,
 			BackgroundColour:    s.surface(),
 		})
 		window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
@@ -269,19 +265,51 @@ func (s *Service) SmallPainted(key string) {
 	}
 }
 
-// GrowSmall makes room for the files in a torrent or a ZIP file.
-func (s *Service) GrowSmall(key string) {
+// SizeSmall gives a small window the height that its page needs. Its lower edge moves there, unless still is true.
+func (s *Service) SizeSmall(key string, height int, still bool) {
+	height = min(max(height, smallHeight), tallHeight)
 	s.mu.Lock()
 	w := s.smalls[key]
-	grows := w != nil && w.window != nil && w.download == "" && !w.tall
-	if grows {
-		w.tall = true
+	if w == nil || w.window == nil || w.height == height {
+		s.mu.Unlock()
+		return
 	}
+	w.height = height
+	w.sizing++
+	sizing, window, shown := w.sizing, w.window, w.shown
 	s.mu.Unlock()
-	if grows {
-		x, y := w.window.Position()
-		w.window.SetSize(smallWidth, tallHeight)
-		w.window.SetPosition(x, max(y-(tallHeight-smallHeight)/2, 0))
+
+	from := window.Bounds()
+	to := from
+	to.Height = height
+	if !shown {
+		to.Y = max(from.Y-(height-from.Height)/2, 0)
+		window.SetBounds(to)
+		return
+	}
+	if screen, err := window.GetScreen(); err == nil && screen != nil && height > from.Height {
+		// It goes up when there is no room below.
+		area := screen.WorkArea
+		to.Y = min(from.Y, max(area.Y+area.Height-height, area.Y))
+	}
+	if still {
+		window.SetBounds(to)
+		return
+	}
+	ticker := time.NewTicker(8 * time.Millisecond)
+	defer ticker.Stop()
+	for start := time.Now(); ; <-ticker.C {
+		part := min(float64(time.Since(start))/float64(sizeTime), 1)
+		// The same curve as in the page.
+		gone := 1 - math.Pow(1-part, 5)
+		between := func(a, b int) int { return a + int(math.Round(float64(b-a)*gone)) }
+		if s.small(key).sizing != sizing {
+			return
+		}
+		window.SetBounds(application.Rect{X: from.X, Y: between(from.Y, to.Y), Width: from.Width, Height: between(from.Height, to.Height)})
+		if part == 1 {
+			return
+		}
 	}
 }
 
@@ -297,12 +325,9 @@ func (s *Service) AddFromSmall(key string, entry model.NewDownload) error {
 	}
 	s.mu.Lock()
 	if w := s.smalls[key]; w != nil {
-		w.download, w.tall = id, false
+		w.download = id
 	}
 	s.mu.Unlock()
-	if w.tall && w.window != nil {
-		w.window.SetSize(smallWidth, smallHeight)
-	}
 	return nil
 }
 

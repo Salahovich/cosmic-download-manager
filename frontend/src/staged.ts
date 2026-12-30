@@ -154,6 +154,9 @@ export function chosenFiles(files: TorrentFile[], skip: number[] = []): TorrentF
   return files.filter(({ index }) => !skipped.has(index))
 }
 
+/** Whether there is more than one file to choose from. */
+export const listsFiles = ({ info }: StagedLink): boolean => (info?.files?.length ?? 0) > 1
+
 /** False when every file of a torrent was left out. */
 export const hasFiles = ({ info, skip }: StagedLink): boolean =>
   !info?.files?.length || chosenFiles(info.files, skip).length > 0

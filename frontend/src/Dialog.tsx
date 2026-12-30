@@ -65,11 +65,21 @@ async function settle(dialog: HTMLDialogElement): Promise<void> {
   await Promise.race([Promise.allSettled(own.map(({ finished }) => finished)), enough])
 }
 
+/** Whether a Shut in it opens or closes. The size follows that by itself. */
+const isFolding = (element: HTMLElement): boolean =>
+  element
+    .getAnimations({ subtree: true })
+    .some(
+      ({ effect }) =>
+        effect instanceof KeyframeEffect && effect.target?.matches('.shut') && !effect.pseudoElement,
+    )
+
 /** Grows and shrinks to a new size instead of jumping there, after every change of what is in it. */
 export function useSmoothSize(ref: RefObject<HTMLElement | null>): void {
   const last = useRef<{ width: number; height: number; move?: Animation }>(undefined)
   useLayoutEffect(() => {
     const element = ref.current!
+    if (isFolding(element)) return
     const before = last.current
     const size = () => ({ width: element.offsetWidth, height: element.offsetHeight })
     const shown = before?.move?.playState === 'running' ? size() : before
@@ -81,9 +91,17 @@ export function useSmoothSize(ref: RefObject<HTMLElement | null>): void {
     const px = ({ width, height }: typeof next) => ({ width: `${width}px`, height: `${height}px` })
     last.current.move = element.animate([px(shown), px(next)], MOVE)
   })
-  // It has no size before it is open.
+  // It has no size before it is open, and what folds in it changes its size later.
   useEffect(() => {
-    last.current = { width: ref.current!.offsetWidth, height: ref.current!.offsetHeight }
+    const element = ref.current!
+    const keep = (): void => {
+      if (last.current?.move?.playState === 'running') return
+      last.current = { width: element.offsetWidth, height: element.offsetHeight }
+    }
+    keep()
+    const observer = new ResizeObserver(keep)
+    observer.observe(element)
+    return () => observer.disconnect()
   }, [ref])
 }
 

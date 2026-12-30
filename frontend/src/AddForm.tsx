@@ -58,6 +58,7 @@ import {
   isUsable,
   isWaiting,
   isZip,
+  listsFiles,
   type Options,
   optionsOf,
   sizeOf,
@@ -313,18 +314,30 @@ export function AddForm(props: AddProps) {
     />
   )
 
-  const filesOf = (link: StagedLink) =>
-    link.info?.files &&
-    link.info.files.length > 1 && (
-      <TorrentFiles
-        files={link.info.files}
-        skip={link.skip ?? []}
-        note={
-          isZip(link) ? (takesSome(link) ? 'They come unpacked' : 'The ZIP file stays as it is') : undefined
+  const filesOf = (link: StagedLink) => {
+    // They can still be seen while they fold away.
+    const { url, info, skip = [] } = link.contents ?? link
+    return (
+      <Shut className="add-files" open={listsFiles(link)}>
+        {() =>
+          info?.files && (
+            <TorrentFiles
+              files={info.files}
+              skip={skip}
+              note={
+                isZip(link)
+                  ? takesSome(link)
+                    ? 'They come unpacked'
+                    : 'The ZIP file stays as it is'
+                  : undefined
+              }
+              onChange={(skip) => onChange([url], { skip })}
+            />
+          )
         }
-        onChange={(skip) => onChange([link.url], { skip })}
-      />
+      </Shut>
     )
+  }
 
   const lookInside = (link: StagedLink) =>
     isZip(link) &&
@@ -423,7 +436,7 @@ export function AddForm(props: AddProps) {
         <VideoSetup tools={props.tools} onInstall={props.onInstallTools} />
       )}
 
-      {explains && <TorrentNotice onKnow={props.onKnowTorrents} />}
+      <Shut open={explains}>{() => <TorrentNotice onKnow={props.onKnowTorrents} />}</Shut>
 
       {only && (
         <>

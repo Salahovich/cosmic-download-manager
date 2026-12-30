@@ -285,8 +285,8 @@ export class GoEngine implements Backend {
     return call('StopFinding')
   }
 
-  growSmall(id: string): Promise<void> {
-    return call('GrowSmall', id)
+  sizeSmall(id: string, height: number, still: boolean): Promise<void> {
+    return call('SizeSmall', id, height, still)
   }
 
   /** The new state is there when the action resolves. */

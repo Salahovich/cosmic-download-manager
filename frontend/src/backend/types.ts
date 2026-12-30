@@ -540,8 +540,8 @@ export interface Backend {
   installUpdate(): Promise<void>
   /** The files in a ZIP file that is still on its server. */
   lookInside(url: string): Promise<TorrentFile[]>
-  /** Makes room for them in the small window. */
-  growSmall(id: string): Promise<void>
+  /** Moves the small window to this height, or lets it jump there when still is true. */
+  sizeSmall(id: string, height: number, still: boolean): Promise<void>
   /** Looks for files on a page. Only one search runs at a time. */
   findFiles(url: string, depth: Depth): Promise<SiteFiles>
   /** Calls back with how far the search is. Returns a function that stops that. */

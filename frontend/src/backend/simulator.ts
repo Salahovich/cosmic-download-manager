@@ -491,7 +491,7 @@ export class Simulator implements Backend {
     this.search++
   }
 
-  async growSmall(): Promise<void> {}
+  async sizeSmall(): Promise<void> {}
 
   async installTools(): Promise<void> {
     const { size } = this.state.tools

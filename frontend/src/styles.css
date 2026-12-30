@@ -258,7 +258,7 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
   color: #fff;
 }
 
-/* The small window of one download. All its states have the same size. */
+/* The small window of one download. Only choosing from files makes it taller. */
 
 .small {
   --sidebar-width: 0px;
@@ -294,16 +294,19 @@ input:not([type='checkbox'], [type='radio']):focus-visible,
   padding: 6px 20px 18px;
 }
 
-/* A torrent has files to choose from. Go makes its window this tall. */
-.small[data-tall] {
+/* Go moves the lower edge of the window, and the list of files takes what comes free. */
+.small[data-asking] {
   grid-template-rows: 40px minmax(0, 1fr);
 }
 
-.small[data-tall] .torrent-files {
+.small .add-files:not(:empty) {
+  display: grid;
   flex: 1 1 0;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
 }
 
-.small[data-tall] .torrent-files ul {
+.small .add-files ul {
   max-height: none;
 }
 
@@ -3503,6 +3506,8 @@ dialog[data-closing] {
 /* Opens downwards, and closes the same way back. */
 .shut {
   height: 0;
+  /* Otherwise it would stay as high as its content where it is one of several in a column. */
+  min-height: 0;
   overflow: clip;
   interpolate-size: allow-keywords;
   transition: height 280ms var(--out);
@@ -3510,6 +3515,27 @@ dialog[data-closing] {
 
 .shut[data-open] {
   height: auto;
+}
+
+/* The gap after it goes with it. */
+:is(.add-form, .add-own) > .shut {
+  --gap: 16px;
+  margin-bottom: calc(-1 * var(--gap));
+  opacity: 0;
+  transition:
+    height 280ms var(--out),
+    margin-bottom 280ms var(--out),
+    opacity 200ms var(--out);
+}
+
+.add-own > .shut {
+  --gap: 12px;
+  width: 100%;
+}
+
+:is(.add-form, .add-own) > .shut[data-open] {
+  margin-bottom: 0;
+  opacity: 1;
 }
 
 .add-group {
