@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/Salahovich/cosmic-download-manager/internal/agent"
 	"github.com/Salahovich/cosmic-download-manager/internal/browser"
 	"github.com/Salahovich/cosmic-download-manager/internal/disk"
 	"github.com/Salahovich/cosmic-download-manager/internal/engine"
@@ -38,6 +39,11 @@ type Service struct {
 
 	bridge   *browser.Bridge
 	listener io.Closer
+
+	agents        *agents
+	agentApps     *agent.Apps
+	agentListener io.Closer
+
 	// show brings the window of Cosmic to the front.
 	show func()
 	mu   sync.Mutex
@@ -59,8 +65,8 @@ type Service struct {
 
 // New keeps its data in the folder. What can be fetched again goes into cache:
 // the programs for video sites, the icons of websites, and newer versions of Cosmic.
-func New(folder, cache, version string, notifier *notifications.NotificationService, bridge *browser.Bridge) *Service {
-	s := &Service{folder: folder, cache: cache, notifier: notifier, bridge: bridge, smalls: map[string]*small{}}
+func New(folder, cache, version string, notifier *notifications.NotificationService, bridge *browser.Bridge, apps *agent.Apps) *Service {
+	s := &Service{folder: folder, cache: cache, notifier: notifier, bridge: bridge, agentApps: apps, smalls: map[string]*small{}}
 	proxy := func(request *http.Request) (*url.URL, error) { return s.engine.Proxy(request) }
 	s.icons = icons.New(filepath.Join(cache, "icons"), proxy)
 	s.updates, s.stop = context.WithCancel(context.Background())
@@ -81,6 +87,7 @@ func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) er
 	if err != nil {
 		return err
 	}
+	s.agents = s.newAgents()
 	go s.updater.Run(s.updates, func() bool { return s.engine.Settings().AutoUpdate })
 	return nil
 }
@@ -88,8 +95,10 @@ func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) er
 // ServiceShutdown is called by Wails when the app quits.
 func (s *Service) ServiceShutdown() error {
 	s.stop()
-	if s.listener != nil {
-		_ = s.listener.Close()
+	for _, listener := range []io.Closer{s.listener, s.agentListener} {
+		if listener != nil {
+			_ = listener.Close()
+		}
 	}
 	return s.engine.Close()
 }
@@ -145,7 +154,12 @@ func (s *Service) Inspect(ctx context.Context, url string) (model.LinkInfo, erro
 func (s *Service) Sync() int64 { return s.engine.Sync() }
 
 func (s *Service) Add(downloads []model.NewDownload, group string) error {
-	return s.engine.Add(downloads, group)
+	s.agents.questions.sign(downloads)
+	ids, err := s.engine.AddAll(downloads, group)
+	if err == nil {
+		s.agents.questions.answered(downloads, ids)
+	}
+	return err
 }
 
 func (s *Service) Group(ids []string, name string) error { return s.engine.Group(ids, name) }

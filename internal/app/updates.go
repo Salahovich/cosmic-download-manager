@@ -3,6 +3,7 @@ package app
 import (
 	"log"
 
+	"github.com/Salahovich/cosmic-download-manager/internal/agent"
 	"github.com/Salahovich/cosmic-download-manager/internal/assoc"
 	"github.com/Salahovich/cosmic-download-manager/internal/browser"
 	"github.com/Salahovich/cosmic-download-manager/internal/update"
@@ -60,8 +61,15 @@ func Quit(s *Service) {
 	application.Get().Quit()
 }
 
-// Uninstall forgets the browsers, the start with Windows, and the torrents. It works before the app runs.
-func Uninstall(bridge *browser.Bridge) {
+// Uninstall forgets the browsers, the apps with AI agents, the start with Windows, and the torrents. It works before the app runs.
+func Uninstall(bridge *browser.Bridge, apps *agent.Apps) {
+	for _, app := range apps.List() {
+		if app.SetUp {
+			if err := apps.Disconnect(app.ID); err != nil {
+				log.Println("could not take Cosmic out of an app:", err)
+			}
+		}
+	}
 	for _, b := range bridge.Browsers() {
 		if b.SetUp {
 			if err := bridge.Disconnect(b.ID); err != nil {

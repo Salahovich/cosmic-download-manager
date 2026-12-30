@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"log"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/Salahovich/cosmic-download-manager/internal/agent"
 	"github.com/Salahovich/cosmic-download-manager/internal/app"
 	"github.com/Salahovich/cosmic-download-manager/internal/browser"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -45,16 +47,28 @@ func main() {
 		}
 		return
 	}
-	settings, err := os.UserConfigDir()
-	if err != nil {
-		log.Fatal(err)
-	}
 	var project struct{ Version string }
 	if err := json.Unmarshal(details, &project); err != nil {
 		log.Fatal(err)
 	}
+	agents := filepath.Join(folder, "agent")
+	if name, yes := agent.Started(os.Args[1:]); yes {
+		if err := agent.New(agents, name).Run(context.Background(), project.Version); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	settings, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	program, err := os.Executable()
+	if err != nil {
+		log.Fatal(err)
+	}
+	apps := agent.NewApps(agents, program, agent.Here())
 	notifier := notifications.New()
-	service := app.New(filepath.Join(settings, "Cosmic"), folder, project.Version, notifier, bridge)
+	service := app.New(filepath.Join(settings, "Cosmic"), folder, project.Version, notifier, bridge, apps)
 
 	var window *application.WebviewWindow
 	show := func() {
@@ -94,7 +108,7 @@ func main() {
 		return
 	}
 	if slices.Contains(os.Args[1:], app.UninstallFlag) {
-		app.Uninstall(bridge)
+		app.Uninstall(bridge, apps)
 		return
 	}
 
@@ -115,6 +129,7 @@ func main() {
 	})
 	cosmic.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		app.ListenToBrowsers(service, show)
+		app.ListenToAgents(service, agents)
 		app.OpenTorrents(service, os.Args[1:], show)
 	})
 	notifier.OnNotificationResponse(func(notifications.NotificationResult) { show() })
