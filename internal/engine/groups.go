@@ -88,7 +88,7 @@ func (e *Engine) tidyGroups() (loose []string) {
 	}
 	busy := map[string]bool{}
 	for _, d := range e.list {
-		if d.Status != model.Finished {
+		if d.Status != model.Finished || d.Step != "" {
 			busy[d.Group] = true
 		}
 	}

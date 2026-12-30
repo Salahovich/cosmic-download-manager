@@ -112,8 +112,10 @@ type Engine struct {
 	// awake is what Busy was called with last. Only the loop changes it.
 	awake    bool
 	whenDone model.WhenDone
-	// checking counts the files that are compared with their checksum.
+	// checking counts the files that are compared with their checksum, or checked for threats.
 	checking int
+	// scans has a place for each file that is checked for threats at the same time.
+	scans chan struct{}
 	// life ends when Cosmic closes.
 	life context.Context
 	end  context.CancelFunc
@@ -152,7 +154,7 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 	}
 	e := &Engine{
 		client: fetch.NewClient(), store: db, events: events,
-		asking: make(chan struct{}, inspections), wake: make(chan struct{}, 1), quit: make(chan struct{}), ended: make(chan struct{}),
+		asking: make(chan struct{}, inspections), scans: make(chan struct{}, mostScans), wake: make(chan struct{}, 1), quit: make(chan struct{}), ended: make(chan struct{}),
 		jobs: map[string]*job{}, shares: map[string]*share{}, changed: map[string]bool{}, access: map[string]*model.Access{}, looked: map[string]looked{},
 		settings: model.DefaultSettings(downloadsFolder), outage: outage{known: network.Offline, local: network.IsLocal},
 	}
@@ -179,10 +181,13 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 		switch {
 		case d.Status == model.Active:
 			d.Status = model.Queued
-		case d.Status == model.Finished && d.Checksum != "" && d.Verdict == "":
-			e.verify(d)
-		case d.Status == model.Finished && d.Torrent != nil && d.Torrent.Sharing:
-			e.share(d)
+		case d.Status == model.Finished:
+			if unverified(d) {
+				e.verify(d)
+			}
+			if d.Torrent != nil && d.Torrent.Sharing {
+				e.share(d)
+			}
 		}
 	}
 	e.tidyGroups()
@@ -749,7 +754,7 @@ func (e *Engine) relink(d *model.Download, link string) {
 
 // restart throws away what a download received. Call it with the lock.
 func (e *Engine) restart(d *model.Download) {
-	d.Received, d.Parts, d.Resumable = 0, []model.Part{}, true
+	d.Received, d.Parts, d.Resumable, d.Security = 0, []model.Part{}, true, nil
 	if j := e.jobs[d.ID]; j != nil {
 		j.startOver = true
 	}
@@ -860,7 +865,7 @@ func (e *Engine) limiter(d *model.Download) *fetch.Limiter {
 	return fetch.NewLimiter(*d.SpeedLimit)
 }
 
-// Path is where a finished file is.
+// Path is where a finished file is. Openable is the one for opening it.
 func (e *Engine) Path(id string) (string, error) {
 	e.mu.Lock()
 	d := e.find(id)

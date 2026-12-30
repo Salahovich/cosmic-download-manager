@@ -25,6 +25,8 @@ const (
 	Checking Step = "checking"
 	// Unpacking is for files out of an archive.
 	Unpacking Step = "unpacking"
+	// Scanning is for a finished one that is checked for threats.
+	Scanning Step = "scanning"
 )
 
 // Part is one stretch of a file, fetched by one connection.
@@ -87,6 +89,8 @@ type Download struct {
 	Checksum string `json:"checksum,omitempty"`
 	// Verdict is Matches or Differs once the file was compared with it.
 	Verdict string `json:"verdict,omitempty"`
+	// Security is what the check of the finished file has found. Nil when nobody wanted one.
+	Security *Security `json:"security,omitempty"`
 	// Torrent is set for a download that comes from other people.
 	Torrent *Torrent `json:"torrent,omitempty"`
 	// Inside is set when only some files of an archive are wanted.
@@ -110,6 +114,25 @@ func (d *Download) FindKind() Kind {
 		return d.Inside.Kind
 	}
 	return KindOf(d.Name)
+}
+
+// Rating is how a security check ends.
+type Rating string
+
+const (
+	Good Rating = "good"
+	// Unsure is for a file that nothing speaks against, but nothing proves it either.
+	Unsure Rating = "unsure"
+	Bad    Rating = "bad"
+)
+
+// Security is the result of a security check, in words for a person. It is
+// never changed in place, because copies of a download share it.
+type Security struct {
+	// Rating is empty until the check is done.
+	Rating Rating `json:"rating"`
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
 }
 
 // Torrent is what a download has on top when it comes from other people. It is
@@ -373,6 +396,8 @@ type Settings struct {
 	KnowsTorrents bool `json:"knowsTorrents"`
 	// AutoUpdate looks for a newer Cosmic from time to time.
 	AutoUpdate bool `json:"autoUpdate"`
+	// SecurityCheck looks for threats in each finished file.
+	SecurityCheck bool `json:"securityCheck"`
 }
 
 func DefaultSettings(folder string) Settings {
@@ -394,6 +419,7 @@ func DefaultSettings(folder string) Settings {
 		Proxy:              "system",
 		Share:              ShareEven,
 		AutoUpdate:         true,
+		SecurityCheck:      true,
 	}
 }
 

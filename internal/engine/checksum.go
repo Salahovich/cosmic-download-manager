@@ -114,26 +114,45 @@ func sumOf(ctx context.Context, path string, hasher hash.Hash) (string, error) {
 	}
 }
 
-// verify compares a file that just finished with the checksum it should have.
-// Nobody hears that it is finished before that. Call it with the lock.
+// verify compares a file that just finished with the checksum it should have,
+// and has it checked for threats. Nobody hears that it is finished before that.
+// Call it with the lock.
 func (e *Engine) verify(d *model.Download) {
-	d.Step = model.Checking
+	compares := d.Checksum != "" && d.Verdict == ""
+	d.Step = model.Scanning
+	if compares {
+		d.Step = model.Checking
+	}
 	e.checking++
 	e.touch(d)
 	id, expected := d.ID, d.Checksum
 	e.running.Go(func() {
-		_, err := e.Checksum(e.life, id, expected)
-		if err != nil && e.life.Err() == nil {
-			log.Println("could not check a file:", err)
+		if compares {
+			if _, err := e.Checksum(e.life, id, expected); err != nil && e.life.Err() == nil {
+				log.Println("could not check a file:", err)
+			}
 		}
+		e.scan(id)
 		e.mu.Lock()
-		defer e.mu.Unlock()
 		e.checking--
-		if d := e.find(id); d != nil {
+		if d := e.find(id); d != nil && d.Status == model.Finished {
 			d.Step = ""
-			e.justEnded = append(e.justEnded, *d)
+			// Otherwise it goes on after the next start.
+			if d.Security == nil || d.Security.Rating != "" {
+				e.justEnded = append(e.justEnded, *d)
+			}
 			e.touch(d)
 		}
+		loose := e.tidyGroups()
 		e.nudge()
+		e.mu.Unlock()
+		if err := errors.Join(e.save(id), e.saveLoose(loose)); err != nil {
+			log.Println("could not save a download:", err)
+		}
 	})
+}
+
+// unverified tells whether a finished file still has to be looked at. Call it with the lock.
+func unverified(d *model.Download) bool {
+	return d.Checksum != "" && d.Verdict == "" || d.Security != nil && d.Security.Rating == ""
 }

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -24,6 +25,9 @@ import (
 func TestMain(m *testing.M) {
 	fake.Main()
 	prepareTorrents = func(c *torrent.Client) { c.Local = true }
+	// Tests must not wake the antivirus of this computer.
+	inspect = func(context.Context, string, string) model.Security { return model.Security{Rating: model.Good} }
+	leastScan = 0
 	os.Exit(m.Run())
 }
 

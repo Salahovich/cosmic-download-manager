@@ -91,6 +91,8 @@ ALTER TABLE downloads ADD COLUMN verdict TEXT NOT NULL DEFAULT '';
 ALTER TABLE downloads ADD COLUMN torrent TEXT NOT NULL DEFAULT '';
 `, `
 ALTER TABLE downloads ADD COLUMN inside TEXT NOT NULL DEFAULT '';
+`, `
+ALTER TABLE downloads ADD COLUMN security TEXT NOT NULL DEFAULT '';
 `}
 
 // inside is everything about a choice of files in an archive. It never changes,
@@ -166,7 +168,7 @@ func (s *Store) change(work func(*sql.Tx) error) error {
 func (s *Store) Downloads() ([]*model.Download, error) {
 	rows, err := s.db.Query(`SELECT id, url, name, folder, path, status, size, received, resumable, etag,
 		last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, finished_at, quality, group_id,
-		start_at, one_by_one, access, checksum, verdict, torrent, inside FROM downloads ORDER BY added_at, id`)
+		start_at, one_by_one, access, checksum, verdict, torrent, inside, security FROM downloads ORDER BY added_at, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -177,10 +179,10 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 		d := &model.Download{Parts: []model.Part{}}
 		var failure model.Failure
 		var access []byte
-		var torrent, chosen string
+		var torrent, chosen, security string
 		if err := rows.Scan(&d.ID, &d.URL, &d.Name, &d.Folder, &d.Path, &d.Status, &d.Size, &d.Received, &d.Resumable, &d.ETag,
 			&d.LastModified, &d.Connections, &d.SpeedLimit, &d.Seconds, &d.PeakSpeed, &failure.Message, &failure.Advice,
-			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group, &d.StartAt, &d.OneByOne, &access, &d.Checksum, &d.Verdict, &torrent, &chosen); err != nil {
+			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group, &d.StartAt, &d.OneByOne, &access, &d.Checksum, &d.Verdict, &torrent, &chosen, &security); err != nil {
 			return nil, err
 		}
 		if failure.Message != "" {
@@ -199,6 +201,11 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 			}
 			d.Inside = all.Inside
 			d.Inside.Plan = all.Plan
+		}
+		if security != "" {
+			if err := json.Unmarshal([]byte(security), &d.Security); err != nil {
+				return nil, err
+			}
 		}
 		d.Kind = d.FindKind()
 		list = append(list, d)
@@ -268,10 +275,10 @@ func (s *Store) Save(downloads ...model.Download) error {
 			result, err := tx.Exec(`UPDATE downloads SET url = ?, name = ?, folder = ?, path = ?, status = ?, size = ?,
 				received = ?, resumable = ?, etag = ?, last_modified = ?, connections = ?, speed_limit = ?, seconds = ?,
 				peak_speed = ?, failure = ?, advice = ?, finished_at = ?, quality = ?, group_id = ?,
-				start_at = ?, one_by_one = ?, access = ?, checksum = ?, verdict = ?, torrent = ? WHERE id = ?`,
+				start_at = ?, one_by_one = ?, access = ?, checksum = ?, verdict = ?, torrent = ?, security = ? WHERE id = ?`,
 				d.URL, d.Name, d.Folder, d.Path, d.Status, d.Size, d.Received, d.Resumable, d.ETag, d.LastModified,
 				d.Connections, d.SpeedLimit, d.Seconds, d.PeakSpeed, failure.Message, failure.Advice, d.FinishedAt, d.Quality, d.Group,
-				d.StartAt, d.OneByOne, seal(d.Access), d.Checksum, d.Verdict, noteOf(d.Torrent), d.ID)
+				d.StartAt, d.OneByOne, seal(d.Access), d.Checksum, d.Verdict, noteOf(d.Torrent), securityOf(d.Security), d.ID)
 			if err != nil {
 				return err
 			}
@@ -286,6 +293,17 @@ func (s *Store) Save(downloads ...model.Download) error {
 		}
 		return nil
 	})
+}
+
+func securityOf(security *model.Security) string {
+	if security == nil {
+		return ""
+	}
+	text, err := json.Marshal(security)
+	if err != nil {
+		return ""
+	}
+	return string(text)
 }
 
 // noteOf leaves out what is only true while others are connected.

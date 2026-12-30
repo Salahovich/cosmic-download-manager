@@ -379,8 +379,11 @@ func (e *Engine) finish(j *job, id, path string, err error) {
 			d.Received, d.Parts, d.Path = 0, []model.Part{}, ""
 		}
 	}
+	if d.Status == model.Finished && e.settings.SecurityCheck {
+		d.Security = &model.Security{}
+	}
 	over := *d
-	if d.Status == model.Finished && d.Checksum != "" {
+	if d.Status == model.Finished && unverified(d) {
 		e.verify(d)
 	} else if d.Status == model.Finished || d.Status == model.Failed {
 		e.justEnded = append(e.justEnded, over)

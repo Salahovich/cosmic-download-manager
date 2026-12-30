@@ -38,6 +38,7 @@ func TestEverythingComesBack(t *testing.T) {
 	d.Parts = []model.Part{{ID: 0, Start: 0, Length: 50, Received: 30}, {ID: 1, Start: 50, Length: 50}}
 	d.StartAt, d.OneByOne = new(int64(77)), true
 	d.Access = &model.Access{Referrer: "https://a.com/", Cookies: []model.Cookie{{Name: "session", Value: "very-secret", Domain: ".a.com"}}}
+	d.Security = &model.Security{Rating: model.Unsure, Title: "Unknown publisher", Detail: "Nobody signed it."}
 	d.Kind, other.Kind = "video", "archive"
 	check(t, s.Save(*d))
 	check(t, s.Close())

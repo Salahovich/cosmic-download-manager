@@ -140,7 +140,7 @@ func (s *Service) goesOn(key string) bool {
 		return false
 	}
 	d, ok := s.engine.Download(w.download)
-	return ok && (d.Status == model.Active || d.Status == model.Queued)
+	return ok && (d.Status == model.Active || d.Status == model.Queued || d.Step != "")
 }
 
 // small returns a copy, which is empty when there is none.

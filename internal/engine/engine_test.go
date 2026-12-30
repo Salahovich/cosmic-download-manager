@@ -438,7 +438,7 @@ func TestChangesAddUp(t *testing.T) {
 		last = c.Number
 		for _, d := range c.Downloads {
 			seen[d.ID] = d
-			if d.Status == model.Finished {
+			if d.Status == model.Finished && d.Step == "" {
 				done <- true
 			}
 		}

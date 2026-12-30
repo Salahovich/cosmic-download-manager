@@ -14,6 +14,7 @@ import (
 
 	"github.com/Salahovich/cosmic-download-manager/internal/disk"
 	"github.com/Salahovich/cosmic-download-manager/internal/fetch"
+	"github.com/Salahovich/cosmic-download-manager/internal/guard"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
 	"github.com/Salahovich/cosmic-download-manager/internal/torrent"
 	"github.com/Salahovich/cosmic-download-manager/internal/video"
@@ -107,6 +108,8 @@ func explain(err error, link string, tries int) *model.Failure {
 		return &model.Failure{Message: "The proxy does not answer.", Advice: "Check the proxy in Settings, Network, then try again."}
 	case errors.As(err, &status):
 		return explainStatus(status.Code, host)
+	case guard.Infected(err):
+		return &model.Failure{Message: "Your antivirus found something dangerous in this file.", Advice: "Look for it on another website."}
 	case errors.As(err, &space):
 		return &model.Failure{
 			Message: fmt.Sprintf("There is not enough space on the drive. The file needs %s, and %s is free.", size(space.Need), size(space.Free)),

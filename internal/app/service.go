@@ -113,6 +113,8 @@ func (s *Service) ended(d model.Download) {
 	settings := s.engine.Settings()
 	options := notifications.NotificationOptions{ID: "download-" + d.ID, Title: "Download finished", Body: d.Name}
 	switch {
+	case d.Security != nil && d.Security.Rating == model.Bad:
+		options.Title, options.Body = d.Security.Title, d.Security.Detail
 	case d.Verdict == model.Differs:
 		options.Title, options.Body = "This file is not the right one", d.Name+"\nIts checksum differs from yours."
 	case d.Status == model.Finished && settings.NotifyWhenFinished:
@@ -222,7 +224,7 @@ func (s *Service) ReadTorrent(content []byte) (model.LinkInfo, error) {
 // Open and ShowInFolder take an id and never a path, so a page can only reach
 // files that Cosmic downloaded.
 func (s *Service) Open(id string) error {
-	path, err := s.engine.Path(id)
+	path, err := s.engine.Openable(id)
 	if err != nil {
 		return err
 	}
