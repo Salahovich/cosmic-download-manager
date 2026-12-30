@@ -1,0 +1,40 @@
+/* Icons of files and websites */
+
+.file-icon {
+  display: block;
+  flex: none;
+}
+
+.file-icon text {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.site-icon {
+  display: block;
+  flex: none;
+}
+
+/* The icon of the website itself. Many are made for a white page only. */
+.site-own {
+  display: block;
+  flex: none;
+  border-radius: 3px;
+  background: light-dark(transparent, rgb(255 255 255 / 14%));
+  object-fit: contain;
+}
+
+/* Like in a browser, for a website without an icon. */
+.site-none {
+  display: block;
+  flex: none;
+  color: var(--muted);
+}
+
+.site-none:not([data-asked]) {
+  animation: appear 200ms 500ms backwards;
+}
+
+.site-none svg {
+  display: block;
+}

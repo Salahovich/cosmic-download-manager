@@ -1,0 +1,300 @@
+/* The list */
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  padding: 14px var(--inset) 4px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.section-heading:first-child {
+  padding-top: 0;
+}
+
+.section-heading h2 button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px 0 5px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.section-heading h2 button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.section-count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.section-heading .text-button {
+  margin-left: auto;
+}
+
+.row,
+.group {
+  position: relative;
+  /* Where the file name starts: checkbox, icon, and the gaps after them. */
+  --row-text: 71px;
+  padding: 9px var(--inset) 11px;
+  border-radius: 14px;
+}
+
+.row[data-status='finished'] {
+  padding-block: 11px;
+}
+
+[data-density='compact'] .row {
+  padding-block: 4px 6px;
+}
+
+[data-density='compact'] .row[data-status='finished'] {
+  padding-block: 4px;
+}
+
+[data-density='compact'] .row-icon .file-icon {
+  height: 32px;
+}
+
+[data-density='compact'] .progress {
+  margin-top: 1px;
+}
+
+.row:hover {
+  background: var(--hover);
+}
+
+.row[data-open] {
+  background: var(--raised);
+}
+
+.row[data-selected] {
+  background: var(--accent-wash);
+}
+
+.row[data-selected]:hover {
+  background: linear-gradient(var(--hover) 0 0), var(--accent-wash);
+}
+
+/* A thin line between two files or groups, from their icons on. A group has none before its first file. */
+.lines:not(.cards) > :is(.row, .group) + :is(.row, .group) {
+  margin-top: 5px;
+}
+
+.lines:not(.cards) > :is(.row, .group) + :is(.row, .group)::after {
+  content: '';
+  position: absolute;
+  inset: -3px var(--inset) auto 42px;
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+.row-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The widths are the same for every row, so the columns line up. */
+.row-main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 31px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.row-icon {
+  display: grid;
+}
+
+.row-title {
+  display: grid;
+  min-width: 0;
+}
+
+/* Without a bar beneath, the two lines need a little more air. */
+.row[data-status='finished'] .row-title {
+  gap: 4px;
+}
+
+[data-density='compact'] .row[data-status='finished'] .row-title {
+  gap: 1px;
+}
+
+.row-state svg {
+  display: inline;
+  margin-right: 5px;
+  vertical-align: -2px;
+  color: var(--accent-text);
+}
+
+.row-name,
+.row-site > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-name {
+  padding: 0;
+  font-weight: 500;
+}
+
+/* The name is the button, but all of it is what can be clicked. */
+button:is(.row-name, .card-name):focus-visible {
+  outline: 0;
+}
+
+:is(.row-main, .card-main):has(> * > button.row-name:focus-visible, > .card-name:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.row-site,
+.row-size,
+.row-side,
+.row-meta {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.row-site {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.row-side {
+  display: grid;
+  min-width: 92px;
+  text-align: end;
+}
+
+/* Everything under a name is one step from what is before it, in every row. What does not fit is left out. */
+.row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  height: 1lh;
+  overflow: hidden;
+}
+
+.row-meta > * {
+  display: flex;
+  flex: 0 0 var(--step, 150px);
+  align-items: center;
+  gap: 5px;
+  height: 1lh;
+}
+
+.row-meta > .row-site {
+  gap: 7px;
+  padding-right: 12px;
+}
+
+.row-meta > :last-child {
+  flex-basis: auto;
+}
+
+.row-meta > :not(.row-site) svg {
+  opacity: 0.75;
+}
+
+.security {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Never on top of what comes after it. */
+.row-meta > .security {
+  min-width: max-content;
+  padding-right: 12px;
+}
+
+.security svg {
+  flex: none;
+  color: var(--accent-text);
+}
+
+.row-meta > .security svg {
+  opacity: 1;
+}
+
+.security[data-rating='unsure'] svg {
+  color: var(--series-2);
+}
+
+.security[data-rating='bad'] :is(svg, .security-button, h3) {
+  color: var(--danger);
+}
+
+.security-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border-radius: 4px;
+}
+
+.security-button:hover {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.row-verdict[data-verdict='differs'] {
+  color: var(--danger);
+}
+
+.row[data-status='active'] .row-state,
+.group:has([data-active]) .row-state {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.row[data-status='failed'] .row-state,
+.group-failed {
+  color: var(--danger);
+}
+
+.row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.row-failure {
+  margin: 8px 0 0 var(--row-text);
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.row-failure span {
+  color: var(--muted);
+}
+
+/* On its way out, behind what takes its place. Its entrance must not start again. */
+[data-leaving] {
+  z-index: -1;
+}
+
+[data-leaving],
+[data-leaving] * {
+  animation: none !important;
+}

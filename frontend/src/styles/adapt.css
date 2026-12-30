@@ -1,0 +1,99 @@
+@media (max-width: 860px) {
+  .stats-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .records li {
+    grid-template-columns: 22px 130px minmax(0, 1fr) auto;
+  }
+
+  .record-when {
+    display: none;
+  }
+
+  .settings {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+
+  .settings-content {
+    padding-left: 16px;
+  }
+
+  .app {
+    --sidebar-full: 200px;
+  }
+
+  .search {
+    --open: 160px;
+  }
+
+  .setting .select {
+    width: 140px;
+  }
+
+  .hero:not([data-large]) :is(.hero-art, .hero-drop) {
+    display: none;
+  }
+
+  .row-meta {
+    --step: 128px;
+  }
+
+  .row[data-status='finished'] .row-meta {
+    --step: 94px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+
+  .bar[data-endless]::before,
+  .bar[data-active] > span::after,
+  .ring-light,
+  .ring[data-endless] > svg,
+  .spin,
+  .pop,
+  .row-details,
+  .toast,
+  .view-name,
+  .speed,
+  .empty,
+  .empty *,
+  .snooze-times,
+  .snooze-own,
+  .calendar-days,
+  .toolbar > *,
+  .settings-column,
+  .stats,
+  [data-arrival],
+  [data-arrival]::before,
+  .button-send[data-sending] svg,
+  dialog,
+  dialog::backdrop {
+    animation: none !important;
+  }
+
+  .bar[data-endless]::before {
+    width: 100%;
+  }
+
+  .bar[data-active] > span::after,
+  .ring-light {
+    display: none;
+  }
+
+  .ring :is(.ring-fill, .ring-light),
+  .bar > span {
+    transition: none;
+  }
+
+  .empty-art .file-icon {
+    transform: var(--at);
+  }
+}

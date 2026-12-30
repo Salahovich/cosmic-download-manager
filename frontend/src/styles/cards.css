@@ -1,0 +1,282 @@
+/* The view with icons */
+
+.cards {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 8px;
+}
+
+.cards > :is(.section-heading, .group) {
+  grid-column: 1 / -1;
+}
+
+/* With the gap of the grid, headings and groups have the same space around them as in the list. */
+.cards > .section-heading {
+  margin-bottom: -8px;
+}
+
+.cards > .section-heading:not(:first-child) {
+  padding-top: 6px;
+}
+
+.cards > :is(.card, .group) + .group {
+  margin-top: -3px;
+}
+
+.cards > .group:has(+ .card:not([data-grouped])) {
+  margin-bottom: -3px;
+}
+
+.card {
+  position: relative;
+  border-radius: 18px;
+}
+
+/* What follows a group starts on a line of its own. */
+.card[data-grouped] + .card:not([data-grouped]) {
+  grid-column-start: 1;
+}
+
+/* The lines of the list, in the same places: above a group, and above the files that follow one. */
+.cards > :is(.card, .group) + .group::after,
+.cards > :is(.group, [data-grouped]) + .card:not([data-grouped])::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 42px;
+  width: calc(100cqw - 42px - var(--inset));
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+.card:hover {
+  background: var(--hover);
+}
+
+.card[data-selected] {
+  background: var(--accent-wash);
+}
+
+.card-main {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 16px 10px 14px;
+  border-radius: 18px;
+  text-align: center;
+}
+
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  margin-bottom: 10px;
+}
+
+.ring > svg {
+  position: absolute;
+  inset: 0;
+  /* Not the rotate property, because only transform is animated by the graphics card here. */
+  transform: rotate(-90deg);
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 5;
+}
+
+.ring-track {
+  stroke: var(--track);
+}
+
+.ring .ring-fill {
+  stroke: light-dark(#a6a6b0, #5a5a62);
+  stroke-linecap: round;
+  stroke-dasharray: calc(var(--part) * 1px) 100px;
+}
+
+.ring:is([data-active], [data-full]) .ring-fill {
+  stroke: var(--accent);
+}
+
+.card[data-status='failed'] .ring-fill {
+  stroke: var(--failed);
+}
+
+.ring[data-endless] .ring-fill {
+  stroke: var(--endless);
+  stroke-dasharray: 22px 78px;
+}
+
+.ring[data-endless] > svg {
+  animation: around 1.6s linear infinite;
+}
+
+/*
+ * Shows the light only where the ring is filled. It reads the same moving
+ * number as the ring, and fades before both ends, so it never gets past them.
+ */
+.ring-light {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  mask:
+    radial-gradient(closest-side, transparent 86.8%, #000 87.8% 96.2%, transparent 97.2%) intersect,
+    conic-gradient(
+      transparent,
+      #000 min(5%, var(--part) * 0.5%) max(var(--part) * 1% - 5%, var(--part) * 0.5%),
+      transparent calc(var(--part) * 1%)
+    );
+}
+
+.ring-light i {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(var(--glow) 34%, transparent 0);
+  /* Always the same turn, whatever the progress is. */
+  animation: light-around 2.8s linear infinite;
+}
+
+/* The full ring opens up and is gone. */
+.ring > svg {
+  transition:
+    opacity 380ms ease-out,
+    scale 380ms var(--out);
+}
+
+.ring[data-done] > svg {
+  opacity: 0;
+  scale: 1.16;
+}
+
+.card-icon {
+  display: grid;
+  opacity: 0.42;
+}
+
+/* Finished: the colours come at once, with a small jump. */
+.card[data-status='finished'] .card-icon {
+  opacity: 1;
+  scale: 1.12;
+  transition:
+    opacity 220ms,
+    scale 340ms var(--settle);
+}
+
+.card-name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.card-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.card[data-status='failed'] .card-note {
+  color: var(--danger);
+}
+
+.card .checkbox {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+}
+
+.card-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  gap: 2px;
+}
+
+@media (hover: hover) {
+  .card:not(:hover, :has(:focus-visible, :popover-open)) .card-actions {
+    opacity: 0;
+  }
+}
+
+.dialog-details {
+  width: min(720px, calc(100vw - 48px));
+}
+
+.card-details {
+  --row-text: 0px;
+}
+
+.card-details .add-one {
+  grid-template-columns: 42px minmax(0, 1fr) 28px;
+}
+
+.card-details h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-details .add-facts {
+  grid-area: 2 / 2;
+}
+
+.card-details .add-one > .icon-button {
+  grid-area: 1 / 3 / 3;
+}
+
+.card-details .progress {
+  margin: 14px 0 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 0 24px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-page {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pager .select {
+  width: 72px;
+  height: 30px;
+}
+
+.icon-button:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}

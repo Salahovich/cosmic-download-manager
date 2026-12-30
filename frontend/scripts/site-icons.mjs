@@ -1,11 +1,11 @@
-// Writes src/siteIcons.json: one icon for each website in src/sites.ts.
+// Writes src/icons/siteIcons.json: one icon for each website in src/lib/sites.ts.
 // Colour logos come from gilbarbara/logos, the rest from simple-icons. Both are CC0;
 // the logos stay trademarks of their owners.
 import { readFileSync, writeFileSync } from 'node:fs'
 import * as simple from 'simple-icons'
 
 const logos = JSON.parse(readFileSync('node_modules/@iconify-json/logos/icons.json', 'utf8'))
-const ids = [...readFileSync('src/sites.ts', 'utf8').matchAll(/^(\w+) \| /gm)].map((match) => match[1])
+const ids = [...readFileSync('src/lib/sites.ts', 'utf8').matchAll(/^(\w+) \| /gm)].map((match) => match[1])
 
 // Colour logos that read well at 22 pixels on light and on dark.
 const COLOUR = {
@@ -58,7 +58,7 @@ for (const id of ids) {
     ...(plain && { plain: true }),
   }
 }
-writeFileSync('src/siteIcons.json', `${JSON.stringify(icons, null, 1)}\n`)
+writeFileSync('src/icons/siteIcons.json', `${JSON.stringify(icons, null, 1)}\n`)
 const sizes = Object.entries(icons).map(([id, { svg }]) => [svg.length, id]).sort((a, b) => b[0] - a[0])
 console.log(`${ids.length} websites, ${sizes.length} icons, ${Math.round(sizes.reduce((sum, [size]) => sum + size, 0) / 1024)} KB`)
 console.log('largest', sizes.slice(0, 6).map(([size, id]) => `${id} ${(size / 1024).toFixed(1)}`).join(', '))

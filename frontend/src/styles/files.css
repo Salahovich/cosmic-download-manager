@@ -1,0 +1,234 @@
+/* The files of a torrent, in the popup and in the details. */
+.torrent-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 4px;
+  width: 100%;
+  min-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.torrent-pick {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 28px;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.torrent-note {
+  margin-left: auto;
+  padding-right: 8px;
+  color: var(--muted);
+}
+
+.torrent-files ul {
+  max-height: 232px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--raised);
+  overflow-y: auto;
+}
+
+/* Where the ground is raised already. */
+:is(.details, .add-own) .torrent-files ul {
+  background: var(--background);
+}
+
+.torrent-files li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 32px;
+  padding: 0 8px 0 6px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  content-visibility: auto;
+  contain-intrinsic-height: 32px;
+}
+
+.torrent-files li:hover {
+  background: var(--hover);
+}
+
+.torrent-files li[data-off] > :is(.file-icon, span) {
+  opacity: 0.5;
+}
+
+.torrent-files li > :is(.file-icon, span:not(.torrent-file)) {
+  flex: none;
+}
+
+.torrent-files li > span:last-child {
+  min-width: 62px;
+  text-align: end;
+}
+
+.torrent-file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.torrent-file small {
+  margin-left: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* The files of a website */
+
+.site-files {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.site-search {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 34px;
+}
+
+.site-search p {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.site-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.site-kinds button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 13px;
+  transition:
+    background-color 100ms,
+    color 100ms;
+}
+
+.site-kinds button:hover {
+  background: linear-gradient(var(--hover) 0 0), var(--raised);
+}
+
+.site-kinds [aria-pressed='true'] {
+  background: var(--accent-wash);
+  color: var(--accent-text);
+}
+
+.site-kinds span {
+  opacity: 0.75;
+}
+
+.torrent-changed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.torrent-changed .note {
+  flex: 1;
+}
+
+.people {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.people :is(th, td) {
+  width: 118px;
+  padding: 3px 0;
+  font-weight: 400;
+  text-align: end;
+}
+
+.people :is(th, td):first-child {
+  width: auto;
+  text-align: start;
+}
+
+.people tbody td:first-child {
+  color: var(--text);
+}
+
+.site-magnet {
+  flex: none;
+  color: var(--muted);
+}
+
+.add-file {
+  margin-right: auto;
+}
+
+.add-own {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 2px 14px 16px;
+}
+
+.add-own .options {
+  width: 100%;
+}
+
+.add-asking {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.add-common {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.link-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 13px;
+  border: 1px solid var(--control);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--muted);
+}
+
+.link-box input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+}

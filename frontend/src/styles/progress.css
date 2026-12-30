@@ -1,0 +1,144 @@
+/* Progress */
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 -4px var(--row-text);
+  padding: 4px 0;
+}
+
+.bar {
+  flex: 1;
+  container-type: inline-size;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--track);
+}
+
+/* As wide as the bar and pushed to the left, so that the light in it keeps its shape. */
+.bar > span {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 5px;
+  background: light-dark(#a6a6b0, #5a5a62);
+  translate: calc((var(--progress) - 1) * 100%);
+  transition:
+    translate 300ms var(--out),
+    background-color 700ms;
+}
+
+/* Complete, and only looked at now. */
+.bar[data-full] > span {
+  background-color: var(--accent);
+}
+
+.bar[data-active] > span {
+  background-color: var(--accent);
+  /* As long as a batch in useBatches.ts. */
+  transition:
+    translate var(--batch),
+    background-color 700ms;
+}
+
+:is(.row, .card-details)[data-status='failed'] .bar > span {
+  background: var(--failed);
+}
+
+/* The start, and catching up. */
+.bar[data-active][data-quick] > span {
+  transition:
+    translate var(--quick),
+    background-color 700ms;
+}
+
+/* The last stretch, before what is finished takes its place. */
+.bar[data-active][data-full] > span {
+  transition-duration: 480ms, 700ms;
+  transition-timing-function: var(--shift), ease;
+}
+
+/*
+ * A wide, soft light drifts over the bar, and the front of the bar cuts it off.
+ * Its way does not depend on the progress, so a batch cannot make it jump.
+ */
+.bar[data-active] > span::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: max(30cqw, 150px);
+  background: linear-gradient(90deg, var(--glow));
+  animation: light 3s cubic-bezier(0.35, 0, 0.65, 1) infinite;
+}
+
+/* A bell curve instead of a spot, so that nobody can see where it begins or ends. */
+.bar,
+.ring {
+  --glow:
+    transparent, rgb(255 255 255 / 3%) 12%, rgb(255 255 255 / 12%) 26%, rgb(255 255 255 / 28%) 39%,
+    rgb(255 255 255 / 36%) 50%, rgb(255 255 255 / 28%) 61%, rgb(255 255 255 / 12%) 74%,
+    rgb(255 255 255 / 3%) 88%, transparent;
+}
+
+.percent {
+  min-width: 48px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.row:not([data-status='active']) .percent {
+  color: var(--muted);
+}
+
+.bar[data-endless]::before {
+  content: '';
+  display: block;
+  width: 30%;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--endless);
+  animation: sweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+
+.bar[data-endless] > span {
+  display: none;
+}
+
+/* Known as a number, it can move. Not inherited, because then all that is in a ring would be styled again for each frame. */
+@property --part {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes light {
+  from {
+    translate: -100cqw;
+  }
+  80%,
+  to {
+    translate: 100%;
+  }
+}
+
+@keyframes around {
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+@keyframes light-around {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes sweep {
+  to {
+    translate: calc(100cqw - 100%);
+  }
+}

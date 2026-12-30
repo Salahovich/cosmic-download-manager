@@ -1,0 +1,259 @@
+/* List */
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+}
+
+.lines,
+.top,
+.toolbar,
+.settings,
+.stats {
+  width: min(100% - 24px, var(--page));
+  margin: 0 auto;
+}
+
+/* The list already keeps room for its scrollbar on both sides. */
+.list > * {
+  margin-inline: auto;
+  width: min(100% - 4px, var(--page));
+}
+
+.lines {
+  position: relative;
+  isolation: isolate;
+  padding-bottom: 28px;
+}
+
+.top {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 4px 0 8px;
+}
+
+.top[data-alone] {
+  flex: 1;
+  align-content: center;
+  padding-bottom: 56px;
+}
+
+/* The way in for new downloads */
+
+.hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 84px;
+  padding: 14px 16px 14px 20px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background:
+    radial-gradient(
+      90% 180% at 100% 0%,
+      color-mix(in oklab, var(--shift-fast) 13%, transparent),
+      transparent 70%
+    ),
+    var(--surface);
+  transition: border-color 160ms;
+}
+
+.hero[data-dropping] {
+  border-color: var(--accent);
+}
+
+.hero-art {
+  position: absolute;
+  right: 130px;
+  top: 50%;
+  width: 190px;
+  height: 190px;
+  opacity: 0.22;
+  translate: 0 -58%;
+  pointer-events: none;
+  transition:
+    translate 420ms var(--out),
+    opacity 420ms;
+}
+
+.hero[data-dropping] .hero-art {
+  opacity: 0.6;
+  translate: -26px -44%;
+}
+
+.hero > :not(.hero-art) {
+  position: relative;
+}
+
+.hero > :is(.logo, .site-icon, .site-own, .site-none) {
+  flex: none;
+  margin: 0 3px;
+}
+
+.hero-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.hero h2 {
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero p {
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.hero .keys {
+  white-space: nowrap;
+}
+
+.hero kbd {
+  font-size: 12px;
+}
+
+.hero-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.hero .button-primary {
+  height: 40px;
+  padding: 0 18px 0 14px;
+}
+
+.hero .hero-actions > .button-quiet + .button-primary {
+  padding: 0 18px;
+}
+
+.hero[data-large] {
+  flex-direction: column;
+  gap: 18px;
+  padding: 60px 24px 54px;
+  border-radius: 28px;
+  text-align: center;
+}
+
+.hero[data-large] .hero-text {
+  flex: none;
+  max-width: 100%;
+}
+
+.hero[data-large] h2 {
+  font-size: 28px;
+  letter-spacing: -0.03em;
+}
+
+.hero[data-large] p {
+  margin-top: 8px;
+}
+
+.hero[data-large] .hero-art {
+  right: -60px;
+  width: 460px;
+  height: 460px;
+  opacity: 0.13;
+}
+
+/* The speed of everything together, next to the way in */
+
+.top-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.speed {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 58px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  animation: open 280ms var(--out);
+}
+
+.speed-text {
+  display: grid;
+  flex: none;
+  align-content: center;
+  justify-items: start;
+  width: 152px;
+  padding-left: 20px;
+}
+
+.speed-graph {
+  position: relative;
+  flex: 1;
+  margin-top: 8px;
+  overflow: hidden;
+  mask: linear-gradient(90deg, transparent, #000 48px);
+}
+
+.speed-now {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-note {
+  padding: 0;
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+button.speed-note:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.speed-graph svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: bottom;
+}
+
+.speed polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.speed polygon {
+  fill: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.speed-hide {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  opacity: 0;
+}
+
+.speed:hover .speed-hide,
+.speed-hide:focus-visible {
+  opacity: 1;
+}

@@ -1,6 +1,7 @@
-import { inDesktop } from '../desktop'
+import { inDesktop } from '../lib/desktop'
 import { GoEngine, SmallEngine } from './engine'
-import { manySamples, securitySamples, Simulator, torrentSamples } from './simulator'
+import { manySamples, securitySamples, torrentSamples } from './simulator/samples'
+import { Simulator } from './simulator/simulator'
 import type { Backend } from './types'
 
 function start<Kind extends Backend & { start: () => void }>(backend: Kind): Backend {

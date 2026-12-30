@@ -1,5 +1,5 @@
 import type { DayStats, FileRecord, HourRecord, Stats } from './types'
-import { siteOf } from '../sites'
+import { siteOf } from '../lib/sites'
 
 // The engine and the simulator both keep these records; the sums are made here.
 

@@ -1,0 +1,64 @@
+/* Groups */
+
+.group:hover {
+  background: var(--hover);
+}
+
+.lines:not(.cards) > .group + .row[data-grouped]::after {
+  display: none;
+}
+
+.row[data-grouped] {
+  margin-left: 26px;
+}
+
+.group-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.group-name .row-name {
+  font-weight: 600;
+}
+
+.chevron {
+  color: var(--muted);
+  transition: rotate 220ms var(--out);
+}
+
+[aria-expanded='true'] .chevron {
+  rotate: 90deg;
+}
+
+.group-icon {
+  position: relative;
+  place-items: center;
+}
+
+.group-icon .file-icon {
+  grid-area: 1 / 1;
+  transition: transform 260ms var(--out);
+}
+
+.group-icon .file-icon:nth-child(1) {
+  z-index: 2;
+}
+
+.group-icon .file-icon:nth-child(2) {
+  z-index: 1;
+  transform: translate(5px, -3px) rotate(9deg);
+}
+
+.group-icon .file-icon:nth-child(3) {
+  transform: translate(-5px, -3px) rotate(-9deg);
+}
+
+.group[data-open] .group-icon .file-icon:nth-child(2) {
+  transform: translate(8px, -2px) rotate(16deg);
+}
+
+.group[data-open] .group-icon .file-icon:nth-child(3) {
+  transform: translate(-8px, -2px) rotate(-16deg);
+}

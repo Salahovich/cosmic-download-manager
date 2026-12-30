@@ -1,0 +1,135 @@
+/* Selection */
+
+.checkbox {
+  display: grid;
+  flex: none;
+  transition: opacity 120ms;
+  place-items: center;
+  width: 24px;
+  height: 28px;
+  /* Easier to hit than it looks. */
+  margin-inline: -4px;
+}
+
+.checkbox input,
+.check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* The boxes in the rows wait for the pointer, the keyboard, or a first selection. */
+@media (hover: hover) {
+  .list:not([data-selecting]) :is(.row, .group, .card):not(:hover, :has(:focus-visible)) .checkbox {
+    opacity: 0;
+  }
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 var(--inset);
+  container-type: inline-size;
+}
+
+@container (max-width: 810px) {
+  .button-label {
+    display: none;
+  }
+}
+
+.toolbar .button {
+  flex: none;
+  padding: 0 9px;
+}
+
+@container (max-width: 540px) {
+  .toolbar .button {
+    padding: 0 7px;
+  }
+}
+
+.toolbar-count {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0 10px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.toolbar-selected {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.toolbar-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+}
+
+.icon-button.toolbar-end {
+  display: grid;
+}
+
+.layouts {
+  display: flex;
+  gap: 2px;
+  margin-left: 6px;
+}
+
+.layouts .icon-button {
+  position: relative;
+  isolation: isolate;
+}
+
+.layouts [aria-checked='true'] {
+  background: none;
+  color: var(--text);
+}
+
+.when-done[data-pressed] {
+  color: var(--accent-text);
+}
+
+.titlebar :is([aria-pressed='true'], [data-pressed]:not(.when-done)) {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.button-quiet-danger:hover:not(:disabled) {
+  background: var(--danger-wash);
+  color: var(--danger);
+}
+
+.filter-reset {
+  width: 100%;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+}

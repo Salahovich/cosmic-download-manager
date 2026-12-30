@@ -1,0 +1,121 @@
+/* The file from its first byte to its last, one stretch for each connection. */
+
+.strip {
+  position: relative;
+  height: 26px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--track);
+}
+
+.strip-part {
+  position: absolute;
+  inset-block: 0;
+  overflow: hidden;
+  /* The gap between two stretches. */
+  border-right: 2px solid light-dark(#f4f4f5, #141414);
+}
+
+.strip-part:last-child {
+  border-right-width: 0;
+}
+
+.strip-fill {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: var(--landed);
+}
+
+.strip:is([data-status='paused'], [data-status='failed'], [data-status='queued']) .strip-fill {
+  background: light-dark(#b9b9c2, #4a4a50);
+}
+
+.details {
+  display: grid;
+  gap: 14px;
+  margin: 14px 0 6px var(--row-text);
+}
+
+.connections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 5px 28px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.connections li {
+  display: grid;
+  grid-template-columns: 10px 1fr 84px 92px;
+  gap: 9px;
+  align-items: center;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* The same three colours as shiftColor, so every connection can be found on the line. */
+.speed-scale {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.speed-scale i {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg in oklab, var(--shift-fast), var(--shift-even), var(--shift-slow));
+}
+
+.speed-scale span:last-child {
+  text-align: end;
+}
+
+.connection-speed,
+.connection-left {
+  text-align: end;
+}
+
+.connection-left {
+  color: var(--muted);
+}
+
+.note {
+  max-width: 72ch;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.nerd {
+  gap: 14px;
+}
+
+.nerd dd {
+  margin-top: 1px;
+  font-size: 14px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 14px;
+  font-size: 13px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
+  user-select: text;
+}

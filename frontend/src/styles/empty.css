@@ -1,0 +1,124 @@
+.empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  min-height: 100%;
+  padding: 16px 24px 32px;
+  color: var(--muted);
+  font-size: 15px;
+  text-align: center;
+  animation: appear 260ms ease-out;
+}
+
+.empty .button {
+  margin-top: 12px;
+  color: var(--text);
+}
+
+.empty-art {
+  display: grid;
+  place-items: center;
+  width: 190px;
+  height: 138px;
+}
+
+.empty-art > * {
+  grid-area: 1 / 1;
+}
+
+/* Three files, spread like cards in a hand. */
+.empty-art .file-icon {
+  animation: spread 420ms var(--settle) both;
+}
+
+.empty-art .file-icon:nth-child(1) {
+  --at: translate(-46px, 7px) rotate(-14deg) scale(0.86);
+  opacity: 0.55;
+}
+
+.empty-art .file-icon:nth-child(2) {
+  --at: translate(0, 0);
+  z-index: 1;
+}
+
+.empty-art .file-icon:nth-child(3) {
+  --at: translate(46px, 7px) rotate(14deg) scale(0.86);
+  opacity: 0.55;
+}
+
+@keyframes spread {
+  from {
+    transform: translate(0, 14px) scale(0.8);
+  }
+  to {
+    transform: var(--at);
+  }
+}
+
+.empty-badge {
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  border: 1px solid var(--border);
+  border-radius: 32px;
+  background: radial-gradient(circle at 50% 0%, var(--accent-wash), transparent 75%), var(--surface);
+  color: var(--accent-text);
+  animation: land 340ms var(--settle);
+}
+
+/* Messages */
+
+.preview-note {
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.setup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 12px;
+  background: var(--accent-wash);
+}
+
+.setup strong {
+  font-weight: 600;
+}
+
+.setup .note[data-problem] {
+  color: var(--danger);
+}
+
+.setup progress {
+  flex: none;
+  width: 140px;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--hover);
+  overflow: hidden;
+  appearance: none;
+}
+
+.setup progress::-webkit-progress-bar {
+  background: var(--hover);
+}
+
+.setup progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
