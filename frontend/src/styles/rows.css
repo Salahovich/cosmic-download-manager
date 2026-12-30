@@ -220,19 +220,13 @@ button:is(.row-name, .card-name):focus-visible {
   gap: 5px;
 }
 
-/* Never on top of what comes after it. */
-.row-meta > .security {
-  min-width: max-content;
-  padding-right: 12px;
+.row-side .security {
+  justify-content: flex-end;
 }
 
 .security svg {
   flex: none;
   color: var(--accent-text);
-}
-
-.row-meta > .security svg {
-  opacity: 1;
 }
 
 .security[data-rating='unsure'] svg {

@@ -43,7 +43,7 @@
     --step: 128px;
   }
 
-  .row[data-status='finished'] .row-meta {
+  .row[data-complete] .row-meta {
     --step: 94px;
   }
 }
@@ -60,6 +60,9 @@
   .spin,
   .pop,
   .row-details,
+  .blocks,
+  .strip,
+  .connections,
   .toast,
   .view-name,
   .speed,

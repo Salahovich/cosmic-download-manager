@@ -54,6 +54,15 @@ fades in as a whole. Times and curves are shared through
 [motion.ts](../frontend/src/lib/motion.ts) and the variables in `styles/base.css`. Windows can turn
 animations off, and then Cosmic has none.
 
+**The parts of a file** ([Parts.tsx](../frontend/src/downloads/Parts.tsx)) have two views, and the choice is a setting for
+all downloads. Blocks show how much of the file is there and where. The line with its list compares connections. A
+block is an equal slice of the file, not a connection, so their number depends on the width of the window and
+not on the size ([blocks.ts](../frontend/src/lib/blocks.ts)). It has the colour of the stretch that its middle is in. Both
+views tell what is under the pointer by its place in the file, because stretches are split and joined while it rests.
+
+**The security check** is part of the state of a download, so it is under the state at the right end of a row. The
+speed and the time keep their columns.
+
 **Messages** about something that went wrong appear in the same place as "Link copied"
 ([Toast.tsx](../frontend/src/ui/Toast.tsx)), also above an open dialog, and go away on their own. Only what is wrong
 with one download stays, on its own line.

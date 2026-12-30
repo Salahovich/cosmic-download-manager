@@ -1,9 +1,8 @@
 import type { Download } from '../backend/types'
-import { formatBytes, formatSpeed } from '../lib/format'
 import { CommonFacts, Figure, SpeedFigures } from './facts'
 import { archiveName, hostOf } from '../lib/links'
-import { Strip } from './Strip'
-import { isDone, scaleOf, shiftColor, shiftOf } from '../lib/shift'
+import { Parts } from './Parts'
+import { isDone } from '../lib/shift'
 
 /** Everything about one download that only the curious want to know. */
 export function Connections({ download }: { download: Download }) {
@@ -11,33 +10,11 @@ export function Connections({ download }: { download: Download }) {
   const busy = download.parts
     .filter((part) => !isDone(part) && (!download.inside || part.speed > 0))
     .toSorted((a, b) => a.start - b.start)
-  const scale = scaleOf(download.parts)
   const active = download.status === 'active'
   return (
     <div className="details">
-      {download.status !== 'finished' && download.parts.length > 0 && <Strip download={download} />}
-      {active && busy.length > 1 && (
-        <>
-          <ul className="connections">
-            {busy.map((part, index) => (
-              <li key={part.id}>
-                <span className="swatch" style={{ background: shiftColor(shiftOf(part.speed, scale)) }} />
-                <span>Connection {index + 1}</span>
-                <span className="connection-speed">{formatSpeed(part.speed)}</span>
-                <span className="connection-left">{formatBytes(part.length - part.received)} left</span>
-              </li>
-            ))}
-          </ul>
-          <div
-            className="speed-scale"
-            role="img"
-            aria-label={`Colours go from blue, the fastest at ${formatSpeed(scale.fastest)}, to red, the slowest at ${formatSpeed(scale.slowest)}`}
-          >
-            <span>{formatSpeed(scale.fastest)}</span>
-            <i />
-            <span>{formatSpeed(scale.slowest)}</span>
-          </div>
-        </>
+      {download.status !== 'finished' && download.parts.length > 0 && (
+        <Parts download={download} busy={busy} />
       )}
       {download.inside && (
         <p className="note">

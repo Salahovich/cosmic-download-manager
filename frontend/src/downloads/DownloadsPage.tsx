@@ -13,6 +13,7 @@ import { type Arrangement, NO_FILTERS } from './arrange'
 import { Card } from './Card'
 import { DetailsDialog } from './dialogs/DetailsDialog'
 import { GroupHead } from './GroupHead'
+import { PartsViewControl, usePartsView } from './partsView'
 import { Row } from './Row'
 import { SearchField } from './SearchField'
 import { SectionHeading } from './SectionHeading'
@@ -46,6 +47,7 @@ export function DownloadsPage(props: Props) {
   const { state, view, arrangement, onArrange, fresh, revealed, children } = props
   const { downloads, settings } = state
   const { layout } = settings
+  const partsView = usePartsView(settings.partsView)
   const list = useRef<HTMLUListElement>(null)
   const [opened, setOpened] = useState<{ id: string; layout: string }>()
   const lines = useLines(state, view, arrangement)
@@ -129,7 +131,7 @@ export function DownloadsPage(props: Props) {
   }
 
   return (
-    <>
+    <PartsViewControl value={partsView}>
       <Titlebar title={VIEW_NAMES[view]}>
         {downloads.length > 0 && (
           <WhenDoneButton
@@ -201,6 +203,6 @@ export function DownloadsPage(props: Props) {
         onDone={clear}
         onClose={() => task && ask.close(task)}
       />
-    </>
+    </PartsViewControl>
   )
 }

@@ -24,6 +24,8 @@ type Settings struct {
 	Density      string `json:"density"`
 	// Layout is "list" or "cards".
 	Layout string `json:"layout"`
+	// PartsView is how an opened download shows its parts: "blocks" or "line".
+	PartsView string `json:"partsView"`
 	// ShowSpeed puts the total speed above the list.
 	ShowSpeed bool `json:"showSpeed"`
 	// NarrowSidebar leaves only the icons of the sidebar.
@@ -71,6 +73,7 @@ func DefaultSettings(folder string) Settings {
 		Theme:              "system",
 		Density:            "comfortable",
 		Layout:             "list",
+		PartsView:          "blocks",
 		ShowSpeed:          true,
 		OfferCopiedLinks:   true,
 		NotifyWhenFinished: true,

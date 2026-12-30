@@ -49,6 +49,12 @@
   cursor: auto;
 }
 
+/* In a row it is at the right end. */
+.row-side .security-panel {
+  position-area: block-end span-inline-start;
+  transform-origin: center right;
+}
+
 .security-panel h3 {
   display: flex;
   align-items: center;

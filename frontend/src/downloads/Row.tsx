@@ -16,7 +16,7 @@ import { type CSSProperties, memo, type MouseEvent, useCallback, useRef, useStat
 import { type ItemProps, MainAction, MoreActions } from './actions'
 import type { Download } from '../backend/types'
 import { Checkbox } from '../ui/Checkbox'
-import { isBlocked, isChecking, mainStateOf } from '../lib/checking'
+import { isBlocked, isChecking, isComplete, mainStateOf } from '../lib/checking'
 import { FileIcon } from '../icons/FileIcon'
 import {
   averageOf,
@@ -124,7 +124,8 @@ export const Row = memo(function Row(props: ItemProps) {
   const beneath = beneathOf(download)
   const site = siteOf(download.url).name
   const amount = formatAmount(download)
-  const average = finished ? averageOf(download) : 0
+  const complete = isComplete(download)
+  const average = complete ? averageOf(download) : 0
   const showsQuality = quality && quality !== 'best'
   const showsLimit = speedLimit !== null && !finished
 
@@ -134,6 +135,7 @@ export const Row = memo(function Row(props: ItemProps) {
       className="row"
       data-id={id}
       data-status={status}
+      data-complete={complete || undefined}
       data-open={open || undefined}
       data-selected={selected || undefined}
       data-grouped={grouped || undefined}
@@ -160,7 +162,6 @@ export const Row = memo(function Row(props: ItemProps) {
                 {amount && <HardDrive size={13} aria-hidden />}
                 {amount}
               </span>
-              <SecurityMark download={download} />
               {verdict && (
                 <span className="row-verdict" data-verdict={verdict}>
                   <Fingerprint size={13} aria-hidden />
@@ -207,7 +208,12 @@ export const Row = memo(function Row(props: ItemProps) {
           </span>
           <span className="row-side">
             <StateLabel download={download} />
-            {beneath && <span className="row-left">{beneath}</span>}
+            {/* Its own place, so that the speed and the time keep theirs. */}
+            {complete ? (
+              <SecurityMark download={download} />
+            ) : (
+              beneath && <span className="row-left">{beneath}</span>
+            )}
           </span>
         </div>
         <div className="row-actions">

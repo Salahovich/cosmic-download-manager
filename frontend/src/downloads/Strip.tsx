@@ -1,25 +1,23 @@
-import type { Download } from '../backend/types'
-import { isDone, mergeDone, scaleOf, shiftColor, shiftOf } from '../lib/shift'
+import type { Part } from '../backend/types'
 
-/**
- * The file from its first byte to its last. Each connection fills its own
- * stretch, coloured by how its speed compares with the others.
- */
-export function Strip({ download }: { download: Download }) {
-  const { size, parts, status } = download
-  const scale = scaleOf(parts)
+interface Props {
+  parts: Part[]
+  size?: number
+  /** The stretch under the pointer. */
+  lit?: Part
+  colorOf: (part: Part) => string | undefined
+}
+
+/** The file as one line from its first byte to its last. Each connection fills its own stretch. */
+export function Strip({ parts, size, lit, colorOf }: Props) {
   return (
-    <div
-      className="strip"
-      role="img"
-      aria-label="The parts of the file that each connection has fetched"
-      data-status={status}
-    >
+    <div className="strip">
       {size
-        ? mergeDone(parts).map((part) => (
+        ? parts.map((part) => (
             <span
               key={part.id}
               className="strip-part"
+              data-lit={part.id === lit?.id || undefined}
               style={{
                 left: `${(part.start / size) * 100}%`,
                 width: `${(part.length / size) * 100}%`,
@@ -27,12 +25,7 @@ export function Strip({ download }: { download: Download }) {
             >
               <span
                 className="strip-fill"
-                data-done={isDone(part) || undefined}
-                style={{
-                  scale: `${part.received / part.length} 1`,
-                  ...(status === 'active' &&
-                    !isDone(part) && { background: shiftColor(shiftOf(part.speed, scale)) }),
-                }}
+                style={{ scale: `${part.received / part.length} 1`, background: colorOf(part) }}
               />
             </span>
           ))

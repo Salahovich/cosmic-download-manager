@@ -3,6 +3,8 @@ import type { QualityId } from './link'
 export type Theme = 'system' | 'light' | 'dark'
 export type Density = 'comfortable' | 'compact'
 export type Layout = 'list' | 'cards'
+/** How an opened download shows its parts. */
+export type PartsView = 'blocks' | 'line'
 
 export interface Settings {
   folder: string
@@ -19,6 +21,7 @@ export interface Settings {
   theme: Theme
   density: Density
   layout: Layout
+  partsView: PartsView
   /** Shows the total speed above the list. */
   showSpeed: boolean
   /** Leaves only the icons of the sidebar. */

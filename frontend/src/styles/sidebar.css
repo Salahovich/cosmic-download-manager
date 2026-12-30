@@ -188,7 +188,7 @@
 
 /* A layer of its own, so that it can slide here from the entry before. */
 .view[aria-current]::before,
-.layouts [aria-checked='true']::before {
+.view-switch [aria-checked='true']::before {
   content: '';
   position: absolute;
   inset: 0;

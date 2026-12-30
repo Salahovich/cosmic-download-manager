@@ -13,6 +13,7 @@ export const DEFAULTS: Settings = {
   theme: 'system',
   density: 'comfortable',
   layout: 'list',
+  partsView: 'blocks',
   showSpeed: true,
   narrowSidebar: false,
   closedSections: '',

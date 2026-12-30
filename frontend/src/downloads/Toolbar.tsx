@@ -1,8 +1,7 @@
 import { LayoutGrid, LayoutList, type LucideIcon } from 'lucide-react'
-import { useRef } from 'react'
 import type { Download, Layout } from '../backend/types'
 import { Checkbox } from '../ui/Checkbox'
-import { useSlidingMark } from '../ui/useSlidingMark'
+import { ViewSwitch } from '../ui/ViewSwitch'
 import { countFilters, type Filters, NO_FILTERS, type Sort } from './arrange'
 import { FilterButton } from './FilterButton'
 import { SortButton } from './SortButton'
@@ -56,7 +55,7 @@ export function Toolbar(props: Props) {
           <div className="toolbar-end">
             <FilterButton all={all} filters={filters} onFilters={props.onFilters} />
             <SortButton sort={sort} onSort={props.onSort} />
-            <LayoutButtons layout={props.layout} onLayout={props.onLayout} />
+            <ViewSwitch label="View" views={LAYOUTS} value={props.layout} onChange={props.onLayout} />
           </div>
         </>
       )}
@@ -64,35 +63,9 @@ export function Toolbar(props: Props) {
   )
 }
 
-const count = (downloads: number): string =>
-  downloads === 1 ? '1 download' : `${downloads} downloads`
+const count = (downloads: number): string => (downloads === 1 ? '1 download' : `${downloads} downloads`)
 
 const LAYOUTS: Record<Layout, { name: string; icon: LucideIcon }> = {
   list: { name: 'List', icon: LayoutList },
   cards: { name: 'Icons', icon: LayoutGrid },
-}
-
-function LayoutButtons({ layout, onLayout }: Pick<Props, 'layout' | 'onLayout'>) {
-  const root = useRef<HTMLDivElement>(null)
-  useSlidingMark(root, layout)
-  return (
-    <div ref={root} className="layouts" role="radiogroup" aria-label="View">
-      {(Object.keys(LAYOUTS) as Layout[]).map((key) => {
-        const { name, icon: Icon } = LAYOUTS[key]
-        return (
-          <button
-            key={key}
-            role="radio"
-            className="icon-button"
-            aria-label={name}
-            title={name}
-            aria-checked={key === layout}
-            onClick={() => onLayout(key)}
-          >
-            <Icon size={16} />
-          </button>
-        )
-      })}
-    </div>
-  )
 }
