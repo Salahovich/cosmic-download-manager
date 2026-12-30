@@ -1,11 +1,9 @@
+[data-palette='cosmic'],
 :root {
-  color-scheme: light dark;
   --background: light-dark(#fcfcfc, #0a0a0a);
   --sidebar: light-dark(#f4f4f5, #050505);
   --surface: light-dark(#ffffff, #111111);
   --raised: light-dark(#f4f4f5, #191919);
-  --hover: light-dark(rgb(24 24 27 / 5%), rgb(255 255 255 / 5%));
-  --selected: light-dark(rgb(24 24 27 / 8%), rgb(255 255 255 / 9%));
   --border: light-dark(#e4e4e7, #1f1f1f);
   --control: light-dark(#d4d4d8, #2c2c2c);
   --text: light-dark(#27272a, #f5f5f5);
@@ -13,22 +11,31 @@
   --accent: light-dark(#1b4ed8, #346bf1);
   --accent-text: light-dark(#1b4ed8, #7ea2ff);
   --accent-wash: light-dark(rgb(27 78 216 / 7%), rgb(52 107 241 / 12%));
+  --endless: light-dark(#8fb0f8, #86abff);
+  /* Charts: checked for colour blindness and contrast on both backgrounds. */
+  --series-1: light-dark(#1b4ed8, #4f86ff);
+  --series-2: light-dark(#c2410c, #e0791c);
+  --track: light-dark(#e9e9ec, #1e1e20);
+  --landed: light-dark(#5f6b8c, #7383ab);
+  /* A bar that waits, the empty part of a file, and what is there of one that does not go on. */
+  --idle: light-dark(#a6a6b0, #5a5a62);
+  --rail: light-dark(#dfdfe4, #2a2a2e);
+  --still: light-dark(#b9b9c2, #4a4a50);
+}
+
+:root {
+  color-scheme: light dark;
+  --hover: light-dark(rgb(24 24 27 / 5%), rgb(255 255 255 / 5%));
+  --selected: light-dark(rgb(24 24 27 / 8%), rgb(255 255 255 / 9%));
   --danger: light-dark(#d3141f, #ff6a71);
   /* Bars and rings of what has failed, and of what has no known end. */
   --failed: light-dark(#e60012, #ff1f2e);
-  --endless: light-dark(#8fb0f8, #86abff);
   --danger-wash: light-dark(rgb(211 20 31 / 6%), rgb(251 65 74 / 11%));
 
   /* Doppler shift: blue is the fastest connection of a file, red the slowest. */
   --shift-fast: light-dark(#1f5cf5, #4f86ff);
   --shift-even: light-dark(#a9a3c4, #c9c4de);
   --shift-slow: light-dark(#ee4b3a, #ff6250);
-  /* Charts: checked for colour blindness and contrast on both backgrounds. */
-  --series-1: light-dark(#1b4ed8, #4f86ff);
-  --series-2: light-dark(#c2410c, #e0791c);
-
-  --track: light-dark(#e9e9ec, #1e1e20);
-  --landed: light-dark(#5f6b8c, #7383ab);
 
   /* What is on a page is this wide at most, and text in it starts this far from its edge. */
   --page: 1156px;

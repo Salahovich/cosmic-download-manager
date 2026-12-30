@@ -94,7 +94,7 @@
 }
 
 .ring .ring-fill {
-  stroke: light-dark(#a6a6b0, #5a5a62);
+  stroke: var(--idle);
   stroke-linecap: round;
   stroke-dasharray: calc(var(--part) * 1px) 100px;
 }

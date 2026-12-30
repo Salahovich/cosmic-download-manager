@@ -11,6 +11,7 @@ export const DEFAULTS: Settings = {
   tries: 5,
   speedLimit: 0,
   theme: 'system',
+  palette: 'cosmic',
   density: 'comfortable',
   layout: 'list',
   partsView: 'blocks',

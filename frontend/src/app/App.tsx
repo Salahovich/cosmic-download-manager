@@ -40,7 +40,7 @@ export function App() {
   const update = useUpdates()
   const [updating, setUpdating] = useState(false)
   const copied = useCopiedLink(state)
-  useTheme(state?.settings.theme)
+  useTheme(state?.settings)
 
   const [adding, setAdding] = useState(false)
   const links = useStaged(

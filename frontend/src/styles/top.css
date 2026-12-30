@@ -57,7 +57,7 @@
   background:
     radial-gradient(
       90% 180% at 100% 0%,
-      color-mix(in oklab, var(--shift-fast) 13%, transparent),
+      color-mix(in oklab, var(--accent) 14%, transparent),
       transparent 70%
     ),
     var(--surface);
