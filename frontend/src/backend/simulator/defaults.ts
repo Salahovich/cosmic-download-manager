@@ -21,6 +21,8 @@ export const DEFAULTS: Settings = {
   offerCopiedLinks: true,
   askBrowserLinks: true,
   smallWindow: true,
+  agents: 'ask',
+  agentsSeeAll: false,
   notifyWhenFinished: true,
   notifyWhenFailed: true,
   videoQuality: '1080',

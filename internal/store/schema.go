@@ -84,6 +84,8 @@ ALTER TABLE downloads ADD COLUMN torrent TEXT NOT NULL DEFAULT '';
 ALTER TABLE downloads ADD COLUMN inside TEXT NOT NULL DEFAULT '';
 `, `
 ALTER TABLE downloads ADD COLUMN security TEXT NOT NULL DEFAULT '';
+`, `
+ALTER TABLE downloads ADD COLUMN agent TEXT NOT NULL DEFAULT '';
 `}
 
 func (s *Store) migrate() error {

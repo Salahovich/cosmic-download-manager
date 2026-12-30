@@ -17,8 +17,18 @@ import (
 
 // Add puts downloads at the end of the queue. With a name for a group, they are kept together.
 func (e *Engine) Add(entries []model.NewDownload, group string) error {
-	_, err := e.add(entries, group)
+	_, err := e.AddAll(entries, group)
 	return err
+}
+
+// AddAll is Add, and returns the ids in the same order.
+func (e *Engine) AddAll(entries []model.NewDownload, group string) ([]string, error) {
+	added, err := e.add(entries, group)
+	ids := make([]string, len(added))
+	for index, d := range added {
+		ids[index] = d.ID
+	}
+	return ids, err
 }
 
 // AddOne returns the id of the new download.
@@ -117,7 +127,7 @@ func (e *Engine) add(entries []model.NewDownload, group string) ([]*model.Downlo
 func (e *Engine) fill(d *model.Download, entry model.NewDownload, settings model.Settings, addedAt int64) *model.Download {
 	d.URL, d.Folder, d.Status, d.Parts = entry.URL, cmp.Or(entry.Folder, settings.Folder), model.Queued, []model.Part{}
 	d.Connections, d.SpeedLimit = clampConnections(entry.Connections), entry.SpeedLimit
-	d.StartAt, d.OneByOne, d.Resumable, d.AddedAt = entry.StartAt, entry.OneByOne, true, addedAt
+	d.StartAt, d.OneByOne, d.Resumable, d.AddedAt, d.Agent = entry.StartAt, entry.OneByOne, true, addedAt, entry.Agent
 	if settings.SortByKind {
 		d.Folder = filepath.Join(d.Folder, d.Kind.Folder())
 	}

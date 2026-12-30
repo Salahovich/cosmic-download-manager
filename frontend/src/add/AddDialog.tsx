@@ -2,9 +2,11 @@ import { useRef } from 'react'
 import { AddForm } from './AddForm'
 import type { AddProps } from './useAddForm'
 import { Dialog, type DialogControl } from '../ui/Dialog'
-import type { StagedLink } from './staged'
+import { agentTitle, type StagedLink } from './staged'
 
 const titleOf = (staged: StagedLink[]): string => {
+  const asked = agentTitle(staged)
+  if (asked) return asked
   const list = staged[0]?.list
   if (staged.length < 2) return 'New download'
   return list && staged.every((link) => link.list === list) ? list : 'New downloads'

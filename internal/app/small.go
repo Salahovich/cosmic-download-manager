@@ -26,7 +26,7 @@ const (
 	paintTime = 400 * time.Millisecond
 )
 
-// small is the window of one download that came from a browser. It first asks,
+// small is the window of one download that came from a browser, or from an AI agent. It first asks,
 // then shows the progress, and says when the file is there.
 type small struct {
 	key    string
@@ -50,7 +50,7 @@ func (s *Service) openSmall(link BrowserLink, id string) bool {
 	s.mu.Lock()
 	places := map[int]bool{}
 	for key, other := range s.smalls {
-		if id == "" && other.download == "" && other.link.URL == link.URL {
+		if id == "" && other.download == "" && other.link.URL == link.URL && other.link.Asked == nil && link.Asked == nil {
 			s.mu.Unlock()
 			go s.SmallReady(key)
 			return true
@@ -93,6 +93,9 @@ func (s *Service) openSmall(link BrowserLink, id string) bool {
 				application.Get().Event.Emit("smallVisible", smallVisible{Key: key})
 				event.Cancel()
 				return
+			}
+			if w := s.small(key); w.key != "" && w.download == "" {
+				s.decline(w.link)
 			}
 			s.forgetSmall(key)
 		})
@@ -204,13 +207,19 @@ func (s *Service) AddFromSmall(key string, entry model.NewDownload) error {
 	if w.key == "" || w.download != "" {
 		return nil
 	}
-	id, err := s.engine.AddOne(entry)
+	if w.link.Asked != nil {
+		entry.Question = w.link.Asked.Question
+	}
+	entries := []model.NewDownload{entry}
+	s.agents.questions.sign(entries)
+	ids, err := s.engine.AddAll(entries, "")
 	if err != nil {
 		return err
 	}
+	s.agents.questions.answered(entries, ids)
 	s.mu.Lock()
 	if w := s.smalls[key]; w != nil {
-		w.download = id
+		w.download = ids[0]
 	}
 	s.mu.Unlock()
 	return nil

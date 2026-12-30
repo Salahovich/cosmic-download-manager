@@ -79,7 +79,10 @@ export function samples(): Download[] {
       split: 6,
       progress: 0.62,
     }),
-    sample('https://archive.org/download/sky-survey/plates-1998.tar.zst', 1, { size: 14.2 * GB }),
+    sample('https://archive.org/download/sky-survey/plates-1998.tar.zst', 1, {
+      size: 14.2 * GB,
+      agent: 'Claude Code',
+    }),
     sample('https://mirror.example.net/maps/europe-latest.zip', 26, {
       size: 3.4 * GB,
       status: 'failed',

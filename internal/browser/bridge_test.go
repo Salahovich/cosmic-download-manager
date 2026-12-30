@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Salahovich/cosmic-download-manager/extension"
+	"github.com/Salahovich/cosmic-download-manager/internal/door"
 )
 
 // bridge returns one in a folder with a short path, because that of a socket cannot be long.
@@ -30,7 +31,7 @@ func bridge(t *testing.T) *Bridge {
 func ask(t *testing.T, b *Bridge, request Request) Reply {
 	t.Helper()
 	var in, out bytes.Buffer
-	if err := write(&in, request); err != nil {
+	if err := door.Write(&in, request); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.Pass(&in, &out); err != nil {
@@ -40,7 +41,7 @@ func ask(t *testing.T, b *Bridge, request Request) Reply {
 		t.Errorf("the answer says it has %d bytes, but it has %d", length, out.Len()-4)
 	}
 	var reply Reply
-	if err := read(&out, mostAnswered, &reply); err != nil {
+	if err := door.Read(&out, mostAnswered, &reply); err != nil {
 		t.Fatal(err)
 	}
 	return reply

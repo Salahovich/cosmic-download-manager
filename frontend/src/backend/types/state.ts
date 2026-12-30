@@ -75,3 +75,23 @@ export interface Browser {
   /** The folder or file to load there. */
   extension: string
 }
+
+/** An app with AI agents in it. */
+export interface AgentApp {
+  id: string
+  name: string
+  /** True once it starts Cosmic for its agents. */
+  setUp: boolean
+  /** When it last did. 0 means never. */
+  seen: number
+}
+
+export interface AgentsState {
+  /** Those on this computer. */
+  apps: AgentApp[]
+  /** What agents did since Cosmic was opened, latest first. */
+  activity: { at: number; agent: string; text: string }[]
+  /** What any other app has to start. */
+  program: string
+  arguments: string[]
+}

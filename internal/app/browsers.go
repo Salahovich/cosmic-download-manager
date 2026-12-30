@@ -18,6 +18,8 @@ type BrowserLink struct {
 	Name string `json:"name"`
 	// Info is there when Cosmic has asked the server already, so that nobody has to wait for it again.
 	Info *model.LinkInfo `json:"info,omitempty"`
+	// Asked is there when an AI agent wants it.
+	Asked *Asked `json:"asked,omitempty"`
 }
 
 // ListenToBrowsers answers the browser extension. Show brings the window to the front.
@@ -138,9 +140,12 @@ func settle(link browser.Link, info *model.LinkInfo) browser.Link {
 // ask shows one link before it is downloaded. Info is what is known of it, or nil.
 func (s *Service) ask(link browser.Link, info *model.LinkInfo, show func()) {
 	link = settle(link, info)
-	asked := BrowserLink{URL: link.URL, Name: link.Name, Info: info}
-	if !s.engine.Settings().SmallWindow || !s.openSmall(asked, "") {
-		s.stage([]BrowserLink{asked}, show)
+	s.askAbout(BrowserLink{URL: link.URL, Name: link.Name, Info: info}, show)
+}
+
+func (s *Service) askAbout(link BrowserLink, show func()) {
+	if !s.engine.Settings().SmallWindow || !s.openSmall(link, "") {
+		s.stage([]BrowserLink{link}, show)
 	}
 }
 

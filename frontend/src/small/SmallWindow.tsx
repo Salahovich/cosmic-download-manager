@@ -2,6 +2,7 @@ import { Window } from '@wailsio/runtime'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { backend } from '../backend'
 import type { Download, SmallState } from '../backend/types'
+import { agentTitle } from '../add/staged'
 import { stateOf } from '../downloads/Row'
 import { isBlocked, isChecking } from '../lib/checking'
 import { drawsWindowButtons, inDesktop } from '../lib/desktop'
@@ -19,7 +20,7 @@ import { useLanding } from './useLanding'
 import { LOW, close, drawn, pause } from './window'
 
 /**
- * The window of one download that came from a browser. It asks, shows the
+ * The window of one download that came from a browser or an AI agent. It asks, shows the
  * progress, and says when the file is there, always in the same place and size.
  * It is only taller while there are files to choose from, or something to read about torrents.
  */
@@ -79,7 +80,7 @@ export function SmallWindow({ id }: { id: string }) {
     return () => window.removeEventListener('keydown', keyDown)
   }, [])
 
-  const title = titleOf(download)
+  const title = (!download && state && agentTitle([state.link])) || titleOf(download)
   const progress = download && progressOf(download)
   const percent =
     download?.status === 'active' && progress && !isChecking(download)

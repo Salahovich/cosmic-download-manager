@@ -27,7 +27,7 @@ func insideOf(d *model.Download) (string, error) {
 func (s *Store) Downloads() ([]*model.Download, error) {
 	rows, err := s.db.Query(`SELECT id, url, name, folder, path, status, size, received, resumable, etag,
 		last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, finished_at, quality, group_id,
-		start_at, one_by_one, access, checksum, verdict, torrent, inside, security FROM downloads ORDER BY added_at, id`)
+		start_at, one_by_one, access, checksum, verdict, torrent, inside, security, agent FROM downloads ORDER BY added_at, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,7 @@ func (s *Store) Downloads() ([]*model.Download, error) {
 		var torrent, chosen, security string
 		if err := rows.Scan(&d.ID, &d.URL, &d.Name, &d.Folder, &d.Path, &d.Status, &d.Size, &d.Received, &d.Resumable, &d.ETag,
 			&d.LastModified, &d.Connections, &d.SpeedLimit, &d.Seconds, &d.PeakSpeed, &failure.Message, &failure.Advice,
-			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group, &d.StartAt, &d.OneByOne, &access, &d.Checksum, &d.Verdict, &torrent, &chosen, &security); err != nil {
+			&d.AddedAt, &d.FinishedAt, &d.Quality, &d.Group, &d.StartAt, &d.OneByOne, &access, &d.Checksum, &d.Verdict, &torrent, &chosen, &security, &d.Agent); err != nil {
 			return nil, err
 		}
 		if failure.Message != "" {
@@ -105,10 +105,10 @@ func (s *Store) Add(downloads []*model.Download) error {
 			}
 			result, err := tx.Exec(`INSERT INTO downloads (url, name, folder, path, status, size, received, resumable, etag,
 				last_modified, connections, speed_limit, seconds, peak_speed, failure, advice, added_at, quality, group_id,
-				start_at, one_by_one, access, checksum, torrent, inside)
-				VALUES (?, ?, ?, '', ?, ?, 0, ?, ?, ?, ?, ?, 0, 0, '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				start_at, one_by_one, access, checksum, torrent, inside, agent)
+				VALUES (?, ?, ?, '', ?, ?, 0, ?, ?, ?, ?, ?, 0, 0, '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				d.URL, d.Name, d.Folder, d.Status, d.Size, d.Resumable, d.ETag, d.LastModified, d.Connections, d.SpeedLimit, d.AddedAt, d.Quality, d.Group,
-				d.StartAt, d.OneByOne, seal(d.Access), d.Checksum, noteOf(d.Torrent), chosen)
+				d.StartAt, d.OneByOne, seal(d.Access), d.Checksum, noteOf(d.Torrent), chosen, d.Agent)
 			if err != nil {
 				return err
 			}

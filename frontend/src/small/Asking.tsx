@@ -81,4 +81,8 @@ const NOTHING: Download[] = []
 const NO_TOOLS: ToolsStatus = { ready: true, installing: false, received: 0, size: 0 }
 
 /** A name that only comes from the link is no use to anybody. */
-const toLink = ({ url, name, renamed }: StagedLink): BrowserLink => ({ url, name: renamed ? name : '' })
+const toLink = ({ url, name, renamed, asked }: StagedLink): BrowserLink => ({
+  url,
+  name: renamed ? name : '',
+  asked,
+})

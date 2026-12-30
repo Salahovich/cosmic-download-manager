@@ -62,4 +62,20 @@ export interface BrowserLink {
   name: string
   /** What Cosmic has asked the server already. */
   info?: LinkInfo
+  /** Only for a link that an AI agent wants. */
+  asked?: Asked
+}
+
+/** What an AI agent has chosen for a link. The person can change all of it. */
+export interface Asked {
+  agent: string
+  /** The id that tells the agent later what became of it. */
+  question: string
+  folder?: string
+  quality?: QualityId
+  group?: string
+  checksum?: string
+  skip?: number[]
+  startAt?: number
+  oneByOne?: boolean
 }

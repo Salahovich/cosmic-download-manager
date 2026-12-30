@@ -95,6 +95,8 @@ type Download struct {
 	Torrent *Torrent `json:"torrent,omitempty"`
 	// Inside is set when only some files of an archive are wanted.
 	Inside *Inside `json:"inside,omitempty"`
+	// Agent is the name of the AI agent that asked for it. Empty for what the person added.
+	Agent string `json:"agent,omitempty"`
 
 	// Path is where the bytes are now: the .cosmic file, later the finished one.
 	Path string `json:"-"`

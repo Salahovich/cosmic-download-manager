@@ -35,6 +35,12 @@ func takeChecksum(text string) (string, error) {
 	return checksum, nil
 }
 
+// CheckChecksum returns an error for a text without a checksum in it.
+func CheckChecksum(text string) error {
+	_, err := takeChecksum(text)
+	return err
+}
+
 func hasherFor(checksum string) (name string, hasher hash.Hash) {
 	switch len(checksum) {
 	case 32:

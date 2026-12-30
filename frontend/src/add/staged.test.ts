@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import type { LinkInfo } from '../backend/types'
 import { archiveOf } from '../lib/links'
 import {
+  agentTitle,
   answer,
   fileOf,
   hasFiles,
@@ -210,4 +211,23 @@ test('the files of a page take its place', () => {
   const page = answer(all, all[0]!.url, info(all[0]!.url, { page: true }))[0]!
   expect(page).toMatchObject({ problem: 'This is a page, not a file', name: '0.jpg', asking: false })
   expect(takeFiles([stagedLink(url, 'trip')], url, { title: '', files })[0]!.list).toBe('a.com')
+})
+
+test('what an AI agent wants stays with the link', () => {
+  const asked = { agent: 'Claude Code', question: 'ask-1' }
+  const page = { ...stagedLink('https://a.com/list', 'list'), asked, own: { folder: 'D:\\data' } }
+  const entry = (url: string): LinkInfo => ({ url, name: url, kind: 'video', resumable: true, video: true })
+  const videos = answer([page], page.url, {
+    ...entry(page.url),
+    entries: [entry('https://a.com/1'), entry('https://a.com/2')],
+  })
+  const common = { folder: 'C:\\', connections: 0, speedLimit: null, quality: 'best' }
+  expect(videos.map((link) => toDownload(link, common))).toMatchObject([
+    { question: 'ask-1', folder: 'D:\\data' },
+    { question: 'ask-1', folder: 'D:\\data' },
+  ])
+  expect(agentTitle(videos)).toBe('Claude Code asks for 2 downloads')
+  expect(agentTitle([page])).toBe('Claude Code asks for a download')
+  expect(agentTitle([page, stagedLink('https://a.com/own', 'own')])).toBeUndefined()
+  expect(toDownload(stagedLink('https://a.com/own', 'own'), common)).not.toHaveProperty('question')
 })

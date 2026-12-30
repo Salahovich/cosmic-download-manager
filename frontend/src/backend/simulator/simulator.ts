@@ -1,5 +1,7 @@
 import { findChecksum } from '../../lib/checksum'
 import type {
+  AgentsState,
+  Asked,
   Backend,
   Browser,
   BrowserLink,
@@ -18,6 +20,7 @@ import type {
   TorrentFile,
   UpdateStatus,
 } from '../types'
+import { Agents } from './agents'
 import { Browsers } from './browsers'
 import { pause } from './chance'
 import { TOOLS } from './defaults'
@@ -34,6 +37,7 @@ import { Updates } from './updates'
 export class Simulator extends DownloadList implements Backend {
   simulated = true
   private readonly found = new Browsers()
+  private readonly robots = new Agents()
   private readonly newer = new Updates()
   private torrentStatus: TorrentApp = { on: false, files: false, links: false }
 
@@ -138,11 +142,13 @@ export class Simulator extends DownloadList implements Backend {
     return () => window.removeEventListener('reveal', receive)
   }
 
-  /** Open the preview with ?small= and a link to see the small window. */
+  /** Open the preview with ?small= and a link to see the small window, and with &agent= for one that an agent wants. */
   async small(key: string): Promise<SmallState> {
     const { downloads, settings } = this.state
     const url = URL.canParse(key) ? key : 'https://archive.org/download/sky/sky-survey-1998.zip'
-    return { link: { url, name: '' }, download: downloads.find((one) => one.url === url), settings }
+    const agent = new URLSearchParams(location.search).get('agent')
+    const asked: Asked | undefined = agent ? { agent, question: 'ask-1' } : undefined
+    return { link: { url, name: '', asked }, download: downloads.find((one) => one.url === url), settings }
   }
 
   onSmall(key: string, listener: (download: Download) => void): () => void {
@@ -189,6 +195,24 @@ export class Simulator extends DownloadList implements Backend {
   async showExtension(): Promise<void> {
     throw new Error('This is a preview, so there is no folder to show yet.')
   }
+
+  async agents(): Promise<AgentsState> {
+    return this.robots.state
+  }
+
+  onAgents(listener: () => void): () => void {
+    return this.robots.onChange(listener)
+  }
+
+  async setUpAgent(id: string): Promise<void> {
+    this.robots.setUp(id)
+  }
+
+  async disconnectAgent(id: string): Promise<void> {
+    this.robots.disconnect(id)
+  }
+
+  async declined(): Promise<void> {}
 
   async getStats(days: number): Promise<Stats> {
     return this.past.stats(days)

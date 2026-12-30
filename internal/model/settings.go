@@ -45,6 +45,10 @@ type Settings struct {
 	AskBrowserLinks bool `json:"askBrowserLinks"`
 	// SmallWindow shows a download from a browser in a window of its own instead of the whole app.
 	SmallWindow bool `json:"smallWindow"`
+	// Agents is what happens when an AI agent wants a download: "ask" the person, "start" it, or "off".
+	Agents string `json:"agents"`
+	// AgentsSeeAll shows agents all downloads, and not only those that agents asked for.
+	AgentsSeeAll bool `json:"agentsSeeAll"`
 	// KeepAwake stops the computer from going to sleep while something is downloading.
 	KeepAwake bool `json:"keepAwake"`
 	// Proxy is "system", "none", or "own" for the one in the next three.
@@ -81,6 +85,7 @@ func DefaultSettings(folder string) Settings {
 		VideoQuality:       "1080",
 		AskBrowserLinks:    true,
 		SmallWindow:        true,
+		Agents:             AskForAgents,
 		KeepAwake:          true,
 		Proxy:              "system",
 		Share:              ShareEven,
@@ -88,6 +93,12 @@ func DefaultSettings(folder string) Settings {
 		SecurityCheck:      true,
 	}
 }
+
+const (
+	AskForAgents   = "ask"
+	StartForAgents = "start"
+	AgentsOff      = "off"
+)
 
 const (
 	ShareEven   = "even"

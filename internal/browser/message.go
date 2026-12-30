@@ -6,16 +6,12 @@
 package browser
 
 import (
-	"encoding/binary"
-	"encoding/json"
-	"errors"
-	"io"
-
+	"github.com/Salahovich/cosmic-download-manager/internal/door"
 	"github.com/Salahovich/cosmic-download-manager/internal/model"
 )
 
 const (
-	mostAsked = 16 << 20
+	mostAsked = door.Most
 	// Browsers do not accept longer answers.
 	mostAnswered = 1 << 20
 	mostLinks    = 500
@@ -58,29 +54,4 @@ type Reply struct {
 	// Taken tells the browser to stop its own download.
 	Taken  bool   `json:"taken"`
 	Reason string `json:"reason,omitempty"`
-}
-
-// read and write use the format of the browsers: the length in four bytes, then JSON.
-func read(from io.Reader, most uint32, into any) error {
-	var length uint32
-	if err := binary.Read(from, binary.LittleEndian, &length); err != nil {
-		return err
-	}
-	if length > most {
-		return errors.New("the message is too long")
-	}
-	text := make([]byte, length)
-	if _, err := io.ReadFull(from, text); err != nil {
-		return err
-	}
-	return json.Unmarshal(text, into)
-}
-
-func write(to io.Writer, message any) error {
-	text, err := json.Marshal(message)
-	if err != nil {
-		return err
-	}
-	_, err = to.Write(append(binary.LittleEndian.AppendUint32(nil, uint32(len(text))), text...))
-	return err
 }

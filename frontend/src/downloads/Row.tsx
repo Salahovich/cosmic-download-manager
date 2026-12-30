@@ -17,6 +17,7 @@ import { type ItemProps, MainAction, MoreActions } from './actions'
 import type { Download } from '../backend/types'
 import { Checkbox } from '../ui/Checkbox'
 import { isBlocked, isChecking, isComplete, mainStateOf } from '../lib/checking'
+import { AgentIcon } from '../icons/AgentIcon'
 import { FileIcon } from '../icons/FileIcon'
 import {
   averageOf,
@@ -112,7 +113,7 @@ export const clickOf =
 /** One download in the list. What is under its name lines up with all other rows. */
 export const Row = memo(function Row(props: ItemProps) {
   const { download, open, selected, grouped, arrival, onToggle, onSelect } = props
-  const { id, name, status, failure, speedLimit, quality, verdict, torrent } = download
+  const { id, name, status, failure, speedLimit, quality, verdict, torrent, agent } = download
   const finished = status === 'finished'
   const item = useRef<HTMLLIElement>(null)
   // There is nothing to celebrate about a dangerous file.
@@ -162,6 +163,12 @@ export const Row = memo(function Row(props: ItemProps) {
                 {amount && <HardDrive size={13} aria-hidden />}
                 {amount}
               </span>
+              {agent && (
+                <span title={`${agent} asked for it`}>
+                  <AgentIcon name={agent} size={13} />
+                  {agent}
+                </span>
+              )}
               {verdict && (
                 <span className="row-verdict" data-verdict={verdict}>
                   <Fingerprint size={13} aria-hidden />

@@ -47,6 +47,7 @@ export function downloadOf(entry: NewDownload, web: Web, addedAt: number, group?
     addedAt,
     startAt: entry.startAt,
     oneByOne: entry.oneByOne,
+    agent: entry.question && 'Claude Code',
     checksum: findChecksum(entry.checksum ?? '')?.value,
     ...(isMagnet(entry.url) && {
       torrent: torrentOf(hashOf(entry.url)!, files, { skip: entry.skip ?? [] }),

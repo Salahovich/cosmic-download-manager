@@ -1,5 +1,6 @@
 import { Check, ListFilter } from 'lucide-react'
 import type { Download } from '../backend/types'
+import { AgentIcon } from '../icons/AgentIcon'
 import { KindIcon } from '../icons/KindIcon'
 import { SiteIcon } from '../icons/SiteIcon'
 import { siteOf } from '../lib/sites'
@@ -42,6 +43,7 @@ function FilterPanel({ all, filters, onFilters }: FilterProps) {
     sites.set(name, { url, files: (sites.get(name)?.files ?? 0) + 1 })
   }
   const kinds = KINDS.filter((kind) => all.some((download) => download.kind === kind))
+  const agents = [...new Set(all.flatMap(({ agent }) => agent ?? []))].toSorted()
   const flip = <Item,>(list: Item[], item: Item): Item[] =>
     list.includes(item) ? list.filter((each) => each !== item) : [...list, item]
 
@@ -78,6 +80,23 @@ function FilterPanel({ all, filters, onFilters }: FilterProps) {
           </button>
         ))}
       </div>
+      {agents.length > 0 && (
+        <>
+          <h3>Asked for by</h3>
+          <div className="filter-kinds">
+            {agents.map((agent) => (
+              <button
+                key={agent}
+                role="checkbox"
+                aria-checked={filters.agents.includes(agent)}
+                onClick={() => onFilters({ ...filters, agents: flip(filters.agents, agent) })}
+              >
+                <AgentIcon name={agent} size={14} /> {agent}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <div className="filter-row">
         <Choice
           label="Size"

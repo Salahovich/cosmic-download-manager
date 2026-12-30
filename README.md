@@ -72,6 +72,17 @@ file is there. Both that and the question before each download can be turned off
 The extension is not in the stores yet, so you load it from a folder that Cosmic shows you. Firefox forgets such an
 extension when it closes. The extension needs Firefox 140 or later.
 
+## AI agents
+
+![An AI agent asks for a download, in the small window](docs/agent.png)
+
+Settings, AI agents connects Claude Code, Claude Desktop, Codex, Cursor, VS Code with Copilot and Gemini CLI with one click, and
+any other app that can use MCP servers. Then tell the agent what you need, such as "download the latest Blender and unpack it".
+
+Cosmic shows you each request before it starts, and you can change it or say no. You can also let agents start downloads
+themselves, or turn them off. Each of their downloads has the name of the agent in the list, and the settings page
+shows what agents did. They cannot open or delete your files. [How it works](docs/agents.md)
+
 ## Video sites
 
 Paste a link to a video or a playlist, tick the videos you want, and choose a quality for all of them or

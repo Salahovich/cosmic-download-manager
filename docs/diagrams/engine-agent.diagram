@@ -1,0 +1,22 @@
+type sequence
+title A download for an AI agent
+accent #1b4ed8
+actor person user "Person"
+actor agent robot "AI agent" "in Claude, Cursor, …"
+actor relay plug "Second Cosmic" "started by that app"
+actor cosmic stack-2 "Cosmic" accent
+actor server world "Website"
+person -> agent "get me this file"
+agent -> relay "download"
+relay -> cosmic "the same, through a socket"
+cosmic -> server "what is behind the link?"
+server --> cosmic "name, size, type"
+cosmic --> agent "waiting for the person"
+cosmic -> person "Claude Code asks for a download"
+person -> cosmic "Download"
+agent -> cosmic "wait for it"
+cosmic -> server "downloads, checks"
+cosmic --> agent "finished, with its path"
+alt "the person closes the window"
+cosmic --> agent "declined"
+end
