@@ -111,6 +111,7 @@ func (f *fixture) addVideo(name, quality string) string {
 
 func (f *fixture) film(id string, streams ...byte) {
 	f.t.Helper()
+	f.until("the check ended", func() bool { return f.get(id).Step == "" })
 	d := f.get(id)
 	want := []byte{}
 	for _, seed := range streams {
