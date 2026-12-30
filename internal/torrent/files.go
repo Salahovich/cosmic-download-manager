@@ -74,6 +74,9 @@ func (l *layout) pieces(index int) (from, to int) {
 // end is the byte after the last one, with the gaps.
 func (l *layout) end() int64 {
 	last := len(l.files) - 1
+	if last < 0 {
+		return 0
+	}
 	return l.starts[last] + l.files[last].Length
 }
 

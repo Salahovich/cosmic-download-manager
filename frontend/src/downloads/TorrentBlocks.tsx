@@ -72,7 +72,7 @@ export function TorrentBlocks({ download, swarm, picture }: Props) {
 
 type State = 'complete' | 'arriving' | 'missing' | 'nobody' | 'skipped'
 
-/** The usual ones speak for themselves in the bar above, so only their colours are explained. */
+/** What is missing has the colour of an empty bar, which needs no name. */
 const LEGEND: { state: State; name: string }[] = [
   { state: 'complete', name: 'Complete' },
   { state: 'arriving', name: 'Arriving' },
@@ -106,7 +106,7 @@ function tell(block: TorrentBlock): string {
     case 'skipped':
       return 'Not wanted'
     case 'nobody':
-      return 'Nobody has it now'
+      return block.filled ? `${percent} is there, nobody has the rest now` : 'Nobody has it now'
     case 'arriving':
       return `Arriving, ${percent}`
     case 'missing':

@@ -122,7 +122,12 @@ func TestSharesAndRemoves(t *testing.T) {
 	ctx, stop := context.WithCancel(soon(t))
 	share, ended := c.Share(link, path, []int{0}), make(chan error, 1)
 	go func() { ended <- share.Run(ctx) }()
-	for ; share.Swarm() == (Swarm{}) && share.session == nil; time.Sleep(10 * time.Millisecond) {
+	running := func() bool {
+		share.mu.Lock()
+		defer share.mu.Unlock()
+		return share.session != nil
+	}
+	for ; !running() && ctx.Err() == nil; time.Sleep(10 * time.Millisecond) {
 	}
 
 	other := local(t)

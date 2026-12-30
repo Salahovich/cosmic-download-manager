@@ -53,7 +53,9 @@
 
 .blocks > [data-state='nobody'],
 .parts-legend [data-state='nobody'] i {
-  background: color-mix(in oklab, var(--shift-slow) 45%, var(--track));
+  /* Also behind what is already there. */
+  --rest: color-mix(in oklab, var(--shift-slow) 45%, var(--track));
+  background: var(--rest);
 }
 
 .parts-legend {
