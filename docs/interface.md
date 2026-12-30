@@ -64,6 +64,17 @@ can be read. Blue for a fast and red for a slow connection mean something, so no
 the last look by itself, so it does not begin in other colours while the engine starts. For the small window, Go
 has the first colour in [look.go](../internal/app/look.go).
 
+**Languages.** The English text in the code is the key of its translation, so English needs no list and a missing text
+stays readable. The Arabic lists are in [internal/lang/ar](../internal/lang/ar): one for the interface, and one for what
+the engine says, which Go also uses for notifications and the tray menu. The engine always speaks English, because agents
+and the log read it too. Its sentences are translated where they are shown, so an old failure follows the language as
+well. A page keeps one language from its beginning to its end, and another choice loads it again at the same place.
+[lang.ts](../frontend/src/lib/lang.ts) also chooses the form that Arabic has for each number and keeps names, links and
+sizes in their own direction. Tests on both sides fail when a text has no Arabic one.
+
+In Arabic the whole layout is mirrored. The styles only say start and end, and what moves sideways follows `--way`. Charts
+still go from left to right.
+
 **The parts of a file** ([Parts.tsx](../frontend/src/downloads/Parts.tsx)) have two views, and the choice is a setting for
 all downloads. Blocks show how much of the file is there and where. The line with its list compares connections. A
 block is an equal slice of the file, not a connection, so their number depends on the width of the window and

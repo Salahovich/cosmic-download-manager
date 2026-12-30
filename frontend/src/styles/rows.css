@@ -3,7 +3,8 @@
 .section-heading {
   display: flex;
   align-items: center;
-  padding: 14px var(--inset) 4px 8px;
+  padding-block: 14px 4px;
+  padding-inline: 8px var(--inset);
   color: var(--muted);
   font-size: 13px;
 }
@@ -17,7 +18,8 @@
   align-items: center;
   gap: 5px;
   height: 28px;
-  padding: 0 9px 0 5px;
+  padding-block: 0;
+  padding-inline: 5px 9px;
   border-radius: 8px;
   color: var(--muted);
   font-weight: 600;
@@ -34,7 +36,7 @@
 }
 
 .section-heading .text-button {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .row,
@@ -90,7 +92,8 @@
 .lines:not(.cards) > :is(.row, .group) + :is(.row, .group)::after {
   content: '';
   position: absolute;
-  inset: -3px var(--inset) auto 42px;
+  inset-block: -3px auto;
+  inset-inline: 42px var(--inset);
   height: 1px;
   background: var(--border);
   pointer-events: none;
@@ -135,7 +138,7 @@
 
 .row-state svg {
   display: inline;
-  margin-right: 5px;
+  margin-inline-end: 5px;
   vertical-align: -2px;
   color: var(--accent-text);
 }
@@ -203,7 +206,7 @@ button:is(.row-name, .card-name):focus-visible {
 
 .row-meta > .row-site {
   gap: 7px;
-  padding-right: 12px;
+  padding-inline-end: 12px;
 }
 
 .row-meta > :last-child {
@@ -274,7 +277,8 @@ button:is(.row-name, .card-name):focus-visible {
 }
 
 .row-failure {
-  margin: 8px 0 0 var(--row-text);
+  margin-block: 8px 0;
+  margin-inline: var(--row-text) 0;
   color: var(--danger);
   font-size: 13px;
 }

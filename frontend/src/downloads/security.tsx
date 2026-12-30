@@ -2,6 +2,7 @@ import { LoaderCircle, type LucideIcon, ShieldCheck, ShieldQuestion, ShieldX } f
 import type { Download, Rating } from '../backend/types'
 import { isChecking } from '../lib/checking'
 import { Popover } from '../ui/Popover'
+import { say, t } from '../lib/lang'
 
 /** Good, unsure and bad, each with its own icon, so that nobody has to tell them apart by colour. */
 const ICONS: Record<Rating, LucideIcon> = { good: ShieldCheck, unsure: ShieldQuestion, bad: ShieldX }
@@ -16,7 +17,7 @@ export function SecurityMark({ download, size = 13 }: { download: Download; size
     return (
       <span className="security" role="status">
         <LoaderCircle size={size} className="spin" aria-hidden />
-        {step === 'checking' ? 'Checksum check' : 'Security check'}
+        {step === 'checking' ? t('Checksum check') : t('Security check')}
       </span>
     )
   }
@@ -27,11 +28,11 @@ export function SecurityMark({ download, size = 13 }: { download: Download; size
       <Popover
         className="security-button"
         panelClassName="security-panel"
-        title="Show why"
+        title={t('Show why')}
         trigger={
           <>
             <Icon size={size} aria-hidden />
-            {security.title}
+            {say(security.title)}
           </>
         }
       >
@@ -39,9 +40,9 @@ export function SecurityMark({ download, size = 13 }: { download: Download; size
           <>
             <h3>
               <Icon size={16} aria-hidden />
-              {security.title}
+              {say(security.title)}
             </h3>
-            <p>{security.detail}</p>
+            <p>{say(security.detail)}</p>
           </>
         )}
       </Popover>

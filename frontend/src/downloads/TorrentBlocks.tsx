@@ -3,6 +3,7 @@ import type { Download, Swarm, TorrentBlock } from '../backend/types'
 import { formatBytes } from '../lib/format'
 import { Blocks, columnsOf, type Square } from './Blocks'
 import { blockAt, PartTip, usePointer } from './pointing'
+import { many, t } from '../lib/lang'
 
 const ARRIVING = 'var(--shift-fast)'
 
@@ -30,7 +31,7 @@ export function TorrentBlocks({ download, swarm, picture }: Props) {
     <div className="parts">
       <div className="parts-head">
         <span>
-          {blocks.length > 0 && `Each block is ${formatBytes(total / blocks.length)} of the torrent`}
+          {blocks.length > 0 && t('Each block is {0} of the torrent', formatBytes(total / blocks.length))}
         </span>
         <ul className="parts-legend">
           {LEGEND.filter(({ state }) => states.has(state)).map(({ state, name }) => (
@@ -45,7 +46,7 @@ export function TorrentBlocks({ download, swarm, picture }: Props) {
         ref={picture}
         className="parts-picture"
         role="img"
-        aria-label="How far each part of the torrent is"
+        aria-label={t('How far each part of the torrent is')}
         data-view="blocks"
         data-status={download.status}
         data-pointed={(files.length > 1 && pointed && pointed.file >= 0) || undefined}
@@ -61,7 +62,9 @@ export function TorrentBlocks({ download, swarm, picture }: Props) {
             title={tell(pointed)}
             lines={[
               ...(files.length > 1 ? [nameOf(swarm!, pointed.file)] : []),
-              ...(pointed.wanted && pointed.people ? [`${count(pointed.people)} the rest of it`] : []),
+              ...(pointed.wanted && pointed.people
+                ? [many(pointed.people, '{0} person has the rest of it', '{0} people have the rest of it')]
+                : []),
             ]}
           />
         )}
@@ -74,10 +77,10 @@ type State = 'complete' | 'arriving' | 'missing' | 'nobody' | 'skipped'
 
 /** What is missing has the colour of an empty bar, which needs no name. */
 const LEGEND: { state: State; name: string }[] = [
-  { state: 'complete', name: 'Complete' },
-  { state: 'arriving', name: 'Arriving' },
-  { state: 'nobody', name: 'Nobody has it now' },
-  { state: 'skipped', name: 'Not wanted' },
+  { state: 'complete', name: t('Complete') },
+  { state: 'arriving', name: t('Arriving') },
+  { state: 'nobody', name: t('Nobody has it now') },
+  { state: 'skipped', name: t('Not wanted') },
 ]
 
 function stateOf({ wanted, filled, arriving, people }: TorrentBlock): State {
@@ -102,22 +105,20 @@ function tell(block: TorrentBlock): string {
   const percent = `${Math.floor(block.filled * 100)}%`
   switch (stateOf(block)) {
     case 'complete':
-      return 'Complete'
+      return t('Complete')
     case 'skipped':
-      return 'Not wanted'
+      return t('Not wanted')
     case 'nobody':
-      return block.filled ? `${percent} is there, nobody has the rest now` : 'Nobody has it now'
+      return block.filled ? t('{0} is there, nobody has the rest now', percent) : t('Nobody has it now')
     case 'arriving':
-      return `Arriving, ${percent}`
+      return t('Arriving, {0}', percent)
     case 'missing':
-      return block.filled ? `${percent} is there` : 'Not here yet'
+      return block.filled ? t('{0} is there', percent) : t('Not here yet')
   }
 }
-
-const count = (people: number): string => (people === 1 ? '1 person has' : `${people} people have`)
 
 const nameOf = ({ files }: Swarm, index: number): string =>
   files
     .find((file) => file.index === index)
     ?.path.split('/')
-    .at(-1) ?? 'Between two files'
+    .at(-1) ?? t('Between two files')

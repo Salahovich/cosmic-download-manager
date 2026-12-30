@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { dayAfter, firstWeekday, monthAfter, monthDays } from '../lib/waiting'
+import { backKey, locale, onKey, rtl, t } from '../lib/lang'
 
 interface Props {
   /** Midnight of the chosen day. */
@@ -12,9 +13,9 @@ interface Props {
   children?: ReactNode
 }
 
-const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
+const STEPS: Record<string, number> = { [backKey]: -1, [onKey]: 1, ArrowUp: -7, ArrowDown: 7 }
 const named = (time: number, options: Intl.DateTimeFormatOptions): string =>
-  new Date(time).toLocaleDateString(undefined, options)
+  new Date(time).toLocaleDateString(locale, options)
 
 /** One month to pick a day from. The arrow keys go from day to day. */
 export function Calendar({ value, from, onChange, children }: Props) {
@@ -53,7 +54,7 @@ export function Calendar({ value, from, onChange, children }: Props) {
         <button
           type="button"
           className="icon-button"
-          aria-label="Month before"
+          aria-label={t('Month before')}
           disabled={month <= monthAfter(from, 0)}
           onClick={() => setMonth(monthAfter(month, -1))}
         >
@@ -62,7 +63,7 @@ export function Calendar({ value, from, onChange, children }: Props) {
         <button
           type="button"
           className="icon-button"
-          aria-label="Next month"
+          aria-label={t('Next month')}
           onClick={() => setMonth(monthAfter(month, 1))}
         >
           <ChevronRight size={16} />
@@ -70,10 +71,17 @@ export function Calendar({ value, from, onChange, children }: Props) {
       </header>
       <div className="calendar-week" aria-hidden>
         {days.slice(0, 7).map((day) => (
-          <span key={day}>{named(day, { weekday: 'short' })}</span>
+          <span key={day}>{named(day, { weekday: rtl ? 'narrow' : 'short' })}</span>
         ))}
       </div>
-      <div key={month} ref={grid} className="calendar-days" role="group" aria-label="Day" onKeyDown={keyDown}>
+      <div
+        key={month}
+        ref={grid}
+        className="calendar-days"
+        role="group"
+        aria-label={t('Day')}
+        onKeyDown={keyDown}
+      >
         {days.map((day) => (
           <button
             key={day}

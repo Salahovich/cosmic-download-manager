@@ -4,6 +4,7 @@ import { RemoveDialog } from '../downloads/dialogs/RemoveDialog'
 import { Dialog } from '../ui/Dialog'
 import { type SectionProps, Setting } from './parts'
 import { run } from '../ui/run'
+import { t } from '../lib/lang'
 
 /** Five years, for everything that was ever counted. */
 const ALL_DAYS = 5 * 365
@@ -22,45 +23,46 @@ export function HistorySection({ downloads }: SectionProps) {
   return (
     <>
       <Setting
-        title="Finished downloads"
+        title={t('Finished downloads')}
         note={
           finished.length
-            ? 'Clears them from the list. Your files and the statistics stay.'
-            : 'There are none in the list.'
+            ? t('Clears them from the list. Your files and the statistics stay.')
+            : t('There are none in the list.')
         }
       >
         <button className="button" disabled={finished.length === 0} onClick={() => setRemoving(true)}>
-          Clear list
+          {t('Clear list')}
         </button>
       </Setting>
       {removing && (
         <RemoveDialog downloads={finished} deleteFiles={false} onClose={() => setRemoving(false)} />
       )}
       <Setting
-        title="Statistics"
+        title={t('Statistics')}
         note={
           cleared
-            ? 'Cleared. Counting starts again with your next download.'
+            ? t('Cleared. Counting starts again with your next download.')
             : counted
-              ? 'Kept only on this computer.'
-              : 'Nothing is counted yet.'
+              ? t('Kept only on this computer.')
+              : t('Nothing is counted yet.')
         }
       >
         <button className="button" disabled={cleared || !counted} onClick={() => setAsking(true)}>
-          Clear statistics
+          {t('Clear statistics')}
         </button>
       </Setting>
       {asking && (
-        <Dialog title="Clear statistics?" onClose={() => setAsking(false)}>
+        <Dialog title={t('Clear statistics?')} onClose={() => setAsking(false)}>
           {(close) => (
             <>
               <p className="dialog-text">
-                All speeds, records and totals are deleted. This cannot be undone. Your files and downloads
-                stay.
+                {t(
+                  'All speeds, records and totals are deleted. This cannot be undone. Your files and downloads stay.',
+                )}
               </p>
               <div className="dialog-actions">
                 <button className="button" data-focus onClick={close}>
-                  Keep
+                  {t('Keep')}
                 </button>
                 <button
                   className="button button-danger"
@@ -69,7 +71,7 @@ export function HistorySection({ downloads }: SectionProps) {
                     setCleared(await run(() => backend.clearStats()))
                   }}
                 >
-                  Clear statistics
+                  {t('Clear statistics')}
                 </button>
               </div>
             </>

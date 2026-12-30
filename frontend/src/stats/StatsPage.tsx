@@ -4,6 +4,7 @@ import type { Download, Stats } from '../backend/types'
 import { NoStatistics } from '../ui/Empty'
 import { Titlebar } from '../ui/Titlebar'
 import { Report } from './Report'
+import { t } from '../lib/lang'
 
 const PERIODS = [7, 30, 90]
 
@@ -23,12 +24,12 @@ export function StatsPage({ downloads }: { downloads: Download[] }) {
 
   return (
     <>
-      <Titlebar title="Statistics">
-        <div className="segments" role="radiogroup" aria-label="Period">
+      <Titlebar title={t('Statistics')}>
+        <div className="segments" role="radiogroup" aria-label={t('Period')}>
           {PERIODS.map((period) => (
             <label key={period}>
               <input type="radio" name="period" checked={days === period} onChange={() => setDays(period)} />
-              {period} days
+              {t('{0} days', period)}
             </label>
           ))}
         </div>

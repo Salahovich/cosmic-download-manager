@@ -3,6 +3,7 @@ import { run } from '../../ui/run'
 import { backend } from '../../backend'
 import type { Group } from '../../backend/types'
 import { Dialog } from '../../ui/Dialog'
+import { t } from '../../lib/lang'
 
 /** Either a group that gets another name, or downloads that become a new one. */
 export type GroupTask = { group: Group } | { ids: string[]; suggestion: string }
@@ -30,14 +31,14 @@ export function GroupDialog(props: {
   }
   return (
     <Dialog
-      title={'group' in task ? 'Rename group' : `Group ${task.ids.length} downloads`}
+      title={'group' in task ? t('Rename group') : t('Group {0} downloads', task.ids.length)}
       className="dialog-small"
       onClose={onClose}
     >
       {(close) => (
         <form className="fields" onSubmit={(event) => submit(event, close)}>
           <label className="field">
-            Name
+            {t('Name')}
             <input
               value={name}
               data-focus
@@ -48,10 +49,10 @@ export function GroupDialog(props: {
           </label>
           <div className="dialog-actions">
             <button type="button" className="button" onClick={close}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button className="button button-primary" disabled={!name.trim() || same}>
-              {'group' in task ? 'Rename' : 'Group'}
+              {'group' in task ? t('Rename') : t('Group')}
             </button>
           </div>
         </form>

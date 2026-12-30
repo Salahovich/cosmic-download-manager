@@ -23,6 +23,7 @@ import { isBlocked, isComplete, type MainState } from '../lib/checking'
 import { Menu, type MenuItem } from '../ui/Menu'
 import { copy } from '../ui/Toast'
 import { isSnoozed } from '../lib/waiting'
+import { t } from '../lib/lang'
 
 /** What rows and cards need to know about their download, and what they can do with it. */
 export interface ItemProps {
@@ -42,20 +43,20 @@ export interface ItemProps {
 }
 
 const MAIN: Record<MainState, { name: string; title: (name: string) => string; icon: LucideIcon }> = {
-  snoozed: { name: 'Start now', title: (name: string) => `Start ${name} now`, icon: Play },
-  queued: { name: 'Pause', title: (name: string) => `Pause ${name}`, icon: Pause },
-  active: { name: 'Pause', title: (name: string) => `Pause ${name}`, icon: Pause },
-  paused: { name: 'Resume', title: (name: string) => `Resume ${name}`, icon: Play },
-  failed: { name: 'Try again', title: (name: string) => `Try ${name} again`, icon: RotateCw },
-  finished: { name: 'Open', title: (name: string) => `Open ${name}`, icon: SquareArrowOutUpRight },
+  snoozed: { name: t('Start now'), title: (name: string) => t('Start {0} now', name), icon: Play },
+  queued: { name: t('Pause'), title: (name: string) => t('Pause {0}', name), icon: Pause },
+  active: { name: t('Pause'), title: (name: string) => t('Pause {0}', name), icon: Pause },
+  paused: { name: t('Resume'), title: (name: string) => t('Resume {0}', name), icon: Play },
+  failed: { name: t('Try again'), title: (name: string) => t('Try {0} again', name), icon: RotateCw },
+  finished: { name: t('Open'), title: (name: string) => t('Open {0}', name), icon: SquareArrowOutUpRight },
   checking: {
-    name: 'You can open it after the check',
-    title: (name: string) => `Open ${name}`,
+    name: t('You can open it after the check'),
+    title: (name: string) => t('Open {0}', name),
     icon: SquareArrowOutUpRight,
   },
   blocked: {
-    name: 'Show in folder',
-    title: (name: string) => `Show ${name} in its folder`,
+    name: t('Show in folder'),
+    title: (name: string) => t('Show {0} in its folder', name),
     icon: FolderOpen,
   },
 }
@@ -110,22 +111,26 @@ export function MoreActions({
     ...(finished
       ? [
           ...(opens
-            ? [{ label: 'Open', icon: SquareArrowOutUpRight, onSelect: () => run(() => backend.open(id)) }]
+            ? [{ label: t('Open'), icon: SquareArrowOutUpRight, onSelect: () => run(() => backend.open(id)) }]
             : []),
-          { label: 'Show in folder', icon: FolderOpen, onSelect: () => run(() => backend.showInFolder(id)) },
+          {
+            label: t('Show in folder'),
+            icon: FolderOpen,
+            onSelect: () => run(() => backend.showInFolder(id)),
+          },
         ]
       : [
           ...(isSnoozed(download) || (status === 'queued' && download.oneByOne)
-            ? [{ label: 'Start now', icon: Play, onSelect: () => run(() => backend.startNow([id])) }]
+            ? [{ label: t('Start now'), icon: Play, onSelect: () => run(() => backend.startNow([id])) }]
             : []),
-          { label: 'Snooze', icon: AlarmClock, onSelect: () => onSnooze([id]) },
+          { label: t('Snooze'), icon: AlarmClock, onSelect: () => onSnooze([id]) },
         ]),
-    { label: 'Edit', icon: Pencil, onSelect: () => onEdit(download) },
-    { label: 'Copy link', icon: Link, onSelect: () => run(() => copy(url, 'Link')) },
+    { label: t('Edit'), icon: Pencil, onSelect: () => onEdit(download) },
+    { label: t('Copy link'), icon: Link, onSelect: () => run(() => copy(url, t('Link'))) },
     ...(finished && torrent
       ? [
           {
-            label: torrent.sharing ? 'Stop sharing' : 'Share with others',
+            label: torrent.sharing ? t('Stop sharing') : t('Share with others'),
             icon: torrent.sharing ? Unplug : Share2,
             onSelect: () => run(() => backend.share([id], !torrent.sharing)),
           },
@@ -133,18 +138,24 @@ export function MoreActions({
       : []),
     // A folder has none, and a torrent was compared piece by piece already.
     ...(finished && !torrent && !inside?.many
-      ? [{ label: 'Checksum', icon: Fingerprint, onSelect: () => onCheck(id) }]
+      ? [{ label: t('Checksum'), icon: Fingerprint, onSelect: () => onCheck(id) }]
       : []),
     ...(grouped
-      ? [{ label: 'Take out of the group', icon: Ungroup, onSelect: () => run(() => backend.ungroup([id])) }]
+      ? [
+          {
+            label: t('Take out of the group'),
+            icon: Ungroup,
+            onSelect: () => run(() => backend.ungroup([id])),
+          },
+        ]
       : []),
     finished
-      ? { label: 'Remove from list', icon: X, onSelect: () => onRemove(download, false) }
-      : { label: 'Cancel download', icon: X, danger: true, onSelect: () => onRemove(download, true) },
+      ? { label: t('Remove from list'), icon: X, onSelect: () => onRemove(download, false) }
+      : { label: t('Cancel download'), icon: X, danger: true, onSelect: () => onRemove(download, true) },
     ...(finished
       ? [
           {
-            label: torrent?.many || inside?.many ? 'Delete files' : 'Delete file',
+            label: torrent?.many || inside?.many ? t('Delete files') : t('Delete file'),
             icon: Trash2,
             danger: true,
             onSelect: () => onRemove(download, true),
@@ -152,5 +163,5 @@ export function MoreActions({
         ]
       : []),
   ]
-  return <Menu label={`More for ${name}`} items={items} />
+  return <Menu label={t('More for {0}', name)} items={items} />
 }

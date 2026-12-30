@@ -1,5 +1,6 @@
 import { Ellipsis, type LucideIcon } from 'lucide-react'
 import { Popover } from './Popover'
+import { t } from '../lib/lang'
 
 export interface MenuItem {
   label: string
@@ -16,7 +17,7 @@ export function Menu({ label, items }: { label: string; items: () => MenuItem[] 
       className="icon-button"
       panelClassName="menu"
       label={label}
-      title="More"
+      title={t('More')}
     >
       {(close) =>
         items().map(({ label, icon: Icon, danger, onSelect }) => (

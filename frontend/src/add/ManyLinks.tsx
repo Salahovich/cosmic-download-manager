@@ -8,6 +8,7 @@ import { LinkLine } from './LinkLine'
 import { noteFor } from './notes'
 import { OptionFields } from './OptionFields'
 import type { AddFormState } from './useAddForm'
+import { t } from '../lib/lang'
 
 /** A line of the list with the gap after it, and the least and most height of all of them together. */
 const [LINE, LEAST, MOST] = [48, 190, 460]
@@ -26,7 +27,7 @@ export function ManyLinks({ form }: { form: AddFormState }) {
     <>
       <div className="add-pick">
         <Checkbox
-          label="Select all"
+          label={t('Select all')}
           checked={chosen.length > 0 && chosen.length === possible.length}
           mixed={chosen.length > 0 && chosen.length < possible.length}
           onChange={() =>
@@ -37,17 +38,18 @@ export function ManyLinks({ form }: { form: AddFormState }) {
           }
         />
         <span>
-          {chosen.length} of {staged.length} selected
-          {total > 0 && `, ${videos.length ? 'about ' : ''}${formatBytes(total)}`}
+          {t('{0} of {1} selected', chosen.length, staged.length)}
+          {total > 0 &&
+            (videos.length ? t(', about {0}', formatBytes(total)) : t(', {0}', formatBytes(total)))}
         </span>
         <span className="add-notice" title={form.props.notice}>
           {form.props.notice}
         </span>
         <SwipeField
           className="add-group"
-          label="Name of the group"
-          action="Keep together as a group"
-          hint={chosen.length > 1 ? 'Keep together as a group' : 'A group needs two or more files'}
+          label={t('Name of the group')}
+          action={t('Keep together as a group')}
+          hint={chosen.length > 1 ? t('Keep together as a group') : t('A group needs two or more files')}
           icon={<GroupIcon size={16} />}
           setting
           open={grouped}
@@ -81,7 +83,7 @@ export function ManyLinks({ form }: { form: AddFormState }) {
         })}
       </ul>
       <div className="add-common">
-        <h3>Options for all</h3>
+        <h3>{t('Options for all')}</h3>
         <OptionFields
           options={common}
           globalLimit={globalLimit}

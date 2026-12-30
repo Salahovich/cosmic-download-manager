@@ -10,6 +10,7 @@ import { Progress } from '../Progress'
 import { stateOf } from '../Row'
 import { SecurityMark } from '../security'
 import { formatSoon, isSnoozed } from '../../lib/waiting'
+import { say, t } from '../../lib/lang'
 
 interface Props {
   download: Download
@@ -22,7 +23,7 @@ export function DetailsDialog({ download, onClose }: Props) {
   const snoozed = isSnoozed(download)
   const average = status === 'finished' ? averageOf(download) : 0
   return (
-    <Dialog title="Details" className="dialog-details" onClose={onClose}>
+    <Dialog title={t('Details')} className="dialog-details" onClose={onClose}>
       {() => (
         <div data-status={status} className="card-details">
           <div className="add-one">
@@ -33,14 +34,12 @@ export function DetailsDialog({ download, onClose }: Props) {
             <div className="add-facts">
               <span>
                 {snoozed && <AlarmClock size={14} aria-hidden />}
-                {snoozed ? `Starts ${formatSoon(download.startAt!)}` : stateOf(download)}
+                {snoozed ? t('Starts {0}', formatSoon(download.startAt!)) : stateOf(download)}
               </span>
               <span>{formatAmount(download)}</span>
               <SecurityMark download={download} size={14} />
               {average > 0 && (
-                <span>
-                  {formatDuration(download.seconds)} at {formatSpeed(average)}
-                </span>
+                <span>{t('{0} at {1}', formatDuration(download.seconds), formatSpeed(average))}</span>
               )}
             </div>
             <MainAction id={id} name={name} state={mainStateOf(download)} />
@@ -48,7 +47,7 @@ export function DetailsDialog({ download, onClose }: Props) {
           {status !== 'finished' && <Progress download={download} />}
           {failure && (
             <p className="row-failure">
-              {failure.message} <span>{failure.advice}</span>
+              {say(failure.message)} <span>{say(failure.advice)}</span>
             </p>
           )}
           <Details download={download} />

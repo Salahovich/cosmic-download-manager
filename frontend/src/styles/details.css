@@ -92,20 +92,20 @@
 }
 
 .part-tip {
-  translate: 12px 16px;
+  translate: calc(var(--way) * 12px) 16px;
   font-variant-numeric: tabular-nums;
 }
 
 .part-tip[data-left] {
-  translate: calc(-100% - 8px) 16px;
+  translate: calc(var(--way) * (-100% - 8px)) 16px;
 }
 
 .part-tip[data-above] {
-  translate: 12px calc(-100% - 8px);
+  translate: calc(var(--way) * 12px) calc(-100% - 8px);
 }
 
 .part-tip[data-left][data-above] {
-  translate: calc(-100% - 8px) calc(-100% - 8px);
+  translate: calc(var(--way) * (-100% - 8px)) calc(-100% - 8px);
 }
 
 .chart-tip.part-tip strong {
@@ -125,24 +125,25 @@
   inset-block: 0;
   overflow: hidden;
   /* The gap between two stretches. */
-  border-right: 2px solid light-dark(var(--raised), var(--surface));
+  border-inline-end: 2px solid light-dark(var(--raised), var(--surface));
 }
 
 .strip-part:last-child {
-  border-right-width: 0;
+  border-inline-end-width: 0;
 }
 
 .strip-fill {
   display: block;
   height: 100%;
-  transform-origin: left;
+  transform-origin: var(--from-start);
   background: var(--landed);
 }
 
 .details {
   display: grid;
   gap: 14px;
-  margin: 14px 0 6px var(--row-text);
+  margin-block: 14px 6px;
+  margin-inline: var(--row-text) 0;
 }
 
 .connections {
@@ -180,7 +181,7 @@
 .speed-scale i {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg in oklab, var(--shift-fast), var(--shift-even), var(--shift-slow));
+  background: linear-gradient(var(--onward) in oklab, var(--shift-fast), var(--shift-even), var(--shift-slow));
 }
 
 .speed-scale span:last-child {

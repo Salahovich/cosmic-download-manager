@@ -3,6 +3,7 @@ import type { UpdateStatus } from '../backend/types'
 import { Dialog } from '../ui/Dialog'
 import { run } from '../ui/run'
 import { titleOf } from './updates'
+import { t } from '../lib/lang'
 
 /** What is new, before it is installed. */
 export function UpdateDialog(props: { status: UpdateStatus; onClose: () => void }) {
@@ -19,18 +20,18 @@ export function UpdateDialog(props: { status: UpdateStatus; onClose: () => void 
             </ul>
           )}
           <p className="note">
-            Cosmic closes and opens again in a few seconds. Your downloads go on after that.
+            {t('Cosmic closes and opens again in a few seconds. Your downloads go on after that.')}
           </p>
           <div className="dialog-actions">
             <button className="button" onClick={close}>
-              Later
+              {t('Later')}
             </button>
             <button
               className="button button-primary"
               data-focus
               onClick={() => void run(() => backend.installUpdate())}
             >
-              Restart now
+              {t('Restart now')}
             </button>
           </div>
         </>

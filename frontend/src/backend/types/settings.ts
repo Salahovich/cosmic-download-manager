@@ -3,6 +3,8 @@ import type { QualityId } from './link'
 /** Whether the colours are the light or the dark ones of the palette. */
 export type Theme = 'system' | 'light' | 'dark'
 export type Palette = 'cosmic' | 'nebula' | 'aurora' | 'neptune' | 'pulsar' | 'solar'
+/** 'system' is the language of Windows. */
+export type Language = 'system' | 'en' | 'ar'
 export type Density = 'comfortable' | 'compact'
 export type Layout = 'list' | 'cards'
 /** How an opened download shows its parts. */
@@ -22,6 +24,7 @@ export interface Settings {
   speedLimit: number
   theme: Theme
   palette: Palette
+  language: Language
   density: Density
   layout: Layout
   partsView: PartsView

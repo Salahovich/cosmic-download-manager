@@ -1,4 +1,5 @@
 import { hostOf, isMagnet } from './links'
+import { many, plain } from './lang'
 
 export interface Site {
   /** Also the name of its icon in siteIcons.json. Undefined for sites without one. */
@@ -127,6 +128,6 @@ export function suggestGroup(links: { url: string; list?: string }[]): string {
   return (
     same(links.map(({ list }) => list)) ??
     same(links.map(({ url }) => siteOf(url).name)) ??
-    `${links.length} downloads`
+    plain(many(links.length, '{0} download', '{0} downloads'))
   )
 }

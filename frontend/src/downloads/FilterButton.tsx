@@ -8,6 +8,7 @@ import { KINDS, VIEW_NAMES } from '../lib/views'
 import { Popover } from '../ui/Popover'
 import { Select } from '../ui/Select'
 import { AGES, countFilters, type Filters, NO_FILTERS, SIZES } from './arrange'
+import { t } from '../lib/lang'
 
 interface FilterProps {
   all: Download[]
@@ -22,10 +23,10 @@ export function FilterButton({ all, filters, onFilters }: FilterProps) {
     <Popover
       className="button button-quiet"
       panelClassName="filters"
-      label={active ? `Filter, ${active} in use` : 'Filter'}
+      label={active ? t('Filter, {0} in use', active) : t('Filter')}
       trigger={
         <>
-          <ListFilter size={15} aria-hidden /> Filter
+          <ListFilter size={15} aria-hidden /> {t('Filter')}
           {active > 0 && <span className="badge">{active}</span>}
         </>
       }
@@ -49,7 +50,7 @@ function FilterPanel({ all, filters, onFilters }: FilterProps) {
 
   return (
     <>
-      <h3>Website</h3>
+      <h3>{t('Website')}</h3>
       <div className="filter-sites">
         {[...sites]
           .toSorted(([a, one], [b, other]) => other.files - one.files || a.localeCompare(b))
@@ -67,7 +68,7 @@ function FilterPanel({ all, filters, onFilters }: FilterProps) {
             </button>
           ))}
       </div>
-      <h3>File type</h3>
+      <h3>{t('File type')}</h3>
       <div className="filter-kinds">
         {kinds.map((kind) => (
           <button
@@ -82,7 +83,7 @@ function FilterPanel({ all, filters, onFilters }: FilterProps) {
       </div>
       {agents.length > 0 && (
         <>
-          <h3>Asked for by</h3>
+          <h3>{t('Asked for by')}</h3>
           <div className="filter-kinds">
             {agents.map((agent) => (
               <button
@@ -99,13 +100,13 @@ function FilterPanel({ all, filters, onFilters }: FilterProps) {
       )}
       <div className="filter-row">
         <Choice
-          label="Size"
+          label={t('Size')}
           options={SIZES}
           value={filters.size}
           onChange={(size) => onFilters({ ...filters, size })}
         />
         <Choice
-          label="Added"
+          label={t('Added')}
           options={AGES}
           value={filters.age}
           onChange={(age) => onFilters({ ...filters, age })}
@@ -116,7 +117,7 @@ function FilterPanel({ all, filters, onFilters }: FilterProps) {
         disabled={countFilters(filters) === 0}
         onClick={() => onFilters(NO_FILTERS)}
       >
-        Clear filters
+        {t('Clear filters')}
       </button>
     </>
   )

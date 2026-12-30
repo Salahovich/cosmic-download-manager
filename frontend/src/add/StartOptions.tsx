@@ -4,6 +4,7 @@ import { formatSoon } from '../lib/waiting'
 import { Popover } from '../ui/Popover'
 import { SwipeField } from '../ui/SwipeField'
 import type { AddFormState } from './useAddForm'
+import { t } from '../lib/lang'
 
 /** The buttons beside Download: one more link, the queue, the time, and the checksum. */
 export function StartOptions({ form }: { form: AddFormState }) {
@@ -12,25 +13,25 @@ export function StartOptions({ form }: { form: AddFormState }) {
     <div className="add-start">
       <SwipeField
         className="add-more"
-        label="Another link"
-        action="Add another link"
+        label={t('Another link')}
+        action={t('Add another link')}
         icon={<ListPlus size={17} />}
         open={link.adding}
         onOpen={link.setLinking}
-        placeholder="Paste another link"
+        placeholder={t('Paste another link')}
         {...link.field}
       />
       <span
         title={
           chosen.length > 1
-            ? 'Queue: one after another, when nothing else runs'
-            : 'A queue needs two or more files'
+            ? t('Queue: one after another, when nothing else runs')
+            : t('A queue needs two or more files')
         }
       >
         <button
           type="button"
           className="icon-button add-queue"
-          aria-label="Download one after another"
+          aria-label={t('Download one after another')}
           aria-pressed={inTurn}
           disabled={chosen.length < 2}
           onClick={form.toggleTurns}
@@ -47,8 +48,8 @@ export function StartOptions({ form }: { form: AddFormState }) {
         <Popover
           className="icon-button"
           panelClassName="snooze"
-          label="Snooze"
-          title={startAt ? `Starts ${formatSoon(startAt)}` : 'Snooze: start at a time'}
+          label={t('Snooze')}
+          title={startAt ? t('Starts {0}', formatSoon(startAt)) : t('Snooze: start at a time')}
           trigger={<AlarmClock size={17} />}
         >
           {(close) => (
@@ -67,8 +68,8 @@ export function StartOptions({ form }: { form: AddFormState }) {
             <button
               type="button"
               className="icon-button"
-              aria-label="Do not snooze"
-              title="Do not snooze"
+              aria-label={t('Do not snooze')}
+              title={t('Do not snooze')}
               onClick={() => setStartAt(undefined)}
             >
               <X size={14} />
@@ -79,12 +80,12 @@ export function StartOptions({ form }: { form: AddFormState }) {
       {compares && (
         <SwipeField
           className="add-checksum"
-          label="Checksum from the website"
-          action={checksum ? 'Checksum: compared when the file is there' : 'Compare with a checksum'}
+          label={t('Checksum from the website')}
+          action={checksum ? t('Checksum: compared when the file is there') : t('Compare with a checksum')}
           icon={<Fingerprint size={17} />}
           open={comparing && !link.adding}
           onOpen={form.openChecksum}
-          placeholder="Paste its checksum"
+          placeholder={t('Paste its checksum')}
           value={checksum}
           aria-invalid={badChecksum || undefined}
           data-set={checksum !== '' || undefined}

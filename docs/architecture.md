@@ -56,6 +56,7 @@ from a command line.
 | `internal/disk` | Creates, writes, checks and renames files, cleans file names | Know about HTTP |
 | `internal/guard` | Checks a finished file for threats: antivirus, type and publisher | Ask anyone on the internet, or delete a file |
 | `internal/store` | Reads and writes SQLite | Hold state of its own |
+| `internal/lang` | Has the Arabic texts of the interface and the engine, and translates notifications and the tray menu | Translate what agents and the log read |
 | `internal/model` | The shapes all of them share, with the JSON of `frontend/src/backend/types` | Do anything |
 
 ### Interface

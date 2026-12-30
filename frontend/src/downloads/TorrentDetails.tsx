@@ -8,6 +8,7 @@ import { Shut } from '../ui/Shut'
 import { complain } from '../ui/Toast'
 import { TorrentFiles } from '../fields/TorrentFiles'
 import { TorrentBlocks } from './TorrentBlocks'
+import { many, t } from '../lib/lang'
 
 /** How often it looks at the others. In milliseconds. */
 const OFTEN = 1000
@@ -69,18 +70,18 @@ export function TorrentDetails({ download, torrent }: { download: Download; torr
               <div className="torrent-changed">
                 <span className="note">
                   {wanted.length === files.length
-                    ? 'Choose at least one file.'
-                    : 'What you already have of the others stays until it is finished.'}
+                    ? t('Choose at least one file.')
+                    : t('What you already have of the others stays until it is finished.')}
                 </span>
                 <button className="button" onClick={() => setSkip(undefined)}>
-                  Undo
+                  {t('Undo')}
                 </button>
                 <button
                   className="button button-primary"
                   disabled={wanted.length === files.length}
                   onClick={() => void use()}
                 >
-                  Use this choice
+                  {t('Use this choice')}
                 </button>
               </div>
             )}
@@ -92,16 +93,16 @@ export function TorrentDetails({ download, torrent }: { download: Download; torr
         <dl className="figures nerd">
           <SpeedFigures download={download} />
           <Figure
-            name="People"
-            value={torrent.peers ? `${torrent.peers}, ${torrent.seeds} with everything` : '–'}
+            name={t('People')}
+            value={torrent.peers ? t('{0}, {1} with everything', torrent.peers, torrent.seeds) : '–'}
           />
         </dl>
       )}
       <dl className="facts">
-        <dt>Given to others</dt>
+        <dt>{t('Given to others')}</dt>
         <dd>{givenOf(download, torrent)}</dd>
         <CommonFacts download={download} />
-        <dt>Torrent</dt>
+        <dt>{t('Torrent')}</dt>
         <dd>{torrent.hash}</dd>
       </dl>
     </div>
@@ -109,11 +110,15 @@ export function TorrentDetails({ download, torrent }: { download: Download; torr
 }
 
 function givenOf({ received }: Download, { uploaded, sharing, goal }: Torrent): string {
-  const given = uploaded ? formatBytes(uploaded) : 'Nothing yet'
+  const given = uploaded ? formatBytes(uploaded) : t('Nothing yet')
   if (sharing) {
-    return goal ? `${given}. Sharing ends at ${formatBytes(goal)}` : `${given}. Sharing until you stop it`
+    return goal
+      ? t('{0}. Sharing ends at {1}', given, formatBytes(goal))
+      : t('{0}. Sharing until you stop it', given)
   }
-  return uploaded && received ? `${given}, ${(uploaded / received).toFixed(2)} times what you got` : given
+  return uploaded && received
+    ? t('{0}, {1} times what you got', given, (uploaded / received).toFixed(2))
+    : given
 }
 
 function People({ peers }: { peers: Peer[] }) {
@@ -123,10 +128,10 @@ function People({ peers }: { peers: Peer[] }) {
     <table className="people">
       <thead>
         <tr>
-          <th>{peers.length === 1 ? '1 person' : `${peers.length} people`}</th>
-          <th>Has</th>
-          <th>Sends you</th>
-          <th>Gets from you</th>
+          <th>{many(peers.length, '{0} person', '{0} people')}</th>
+          <th>{t('Has')}</th>
+          <th>{t('Sends you')}</th>
+          <th>{t('Gets from you')}</th>
         </tr>
       </thead>
       <tbody>
@@ -142,7 +147,7 @@ function People({ peers }: { peers: Peer[] }) {
       {rest > 0 && (
         <tfoot>
           <tr>
-            <td colSpan={4}>And {rest} more</td>
+            <td colSpan={4}>{t('And {0} more', rest)}</td>
           </tr>
         </tfoot>
       )}

@@ -10,6 +10,7 @@ import { totalOf } from '../lib/lines'
 import { Menu } from '../ui/Menu'
 import { Bar } from './Progress'
 import { formatSoon, isInLine, isSnoozed } from '../lib/waiting'
+import { t } from '../lib/lang'
 
 interface Props {
   group: Group
@@ -35,36 +36,42 @@ export function GroupHead(props: Props) {
   const snoozed = all.filter((download) => isSnoozed(download))
   const stopped = all.filter(({ status }) => status === 'paused' || status === 'failed').map(({ id }) => id)
   const unfinished = all.filter(({ status }) => status !== 'finished').map(({ id }) => id)
+  /** Nothing moves, and at least one of them waits for its time. */
+  const asleep = !total.speed && !total.active && !running.length && snoozed.length > 0
   const state = total.speed
     ? formatSpeed(total.speed)
     : total.active
-      ? 'Connecting'
+      ? t('Connecting')
       : running.length
-        ? 'Waiting'
-        : snoozed.length
-          ? 'Snoozed'
+        ? t('Waiting')
+        : asleep
+          ? t('Snoozed')
           : total.paused
-            ? 'Paused'
-            : 'Failed'
+            ? t('Paused')
+            : t('Failed')
   const beneath =
     total.size && total.speed
       ? formatTimeLeft((total.size - total.received) / total.speed)
-      : state === 'Snoozed'
+      : asleep
         ? formatSoon(Math.min(...snoozed.map(({ startAt }) => startAt!)))
         : ''
   const pause = running.length > 0
   const pop = useChanged(pause) ? 'pop' : undefined
-  const [action, act] = pause
-    ? ['Pause', () => backend.pause(running)]
+  const [short, long, act] = pause
+    ? [t('Pause all'), t('Pause everything in {0}', group.name), () => backend.pause(running)]
     : stopped.length
-      ? ['Resume', () => backend.resume(stopped)]
-      : ['Start', () => backend.startNow(snoozed.map(({ id }) => id))]
+      ? [t('Resume all'), t('Resume everything in {0}', group.name), () => backend.resume(stopped)]
+      : [
+          t('Start all now'),
+          t('Start everything in {0}', group.name),
+          () => backend.startNow(snoozed.map(({ id }) => id)),
+        ]
 
   return (
     <li className="group" data-id={`group-${group.id}`} data-open={open || undefined}>
       <div className="row-head">
         <Checkbox
-          label={`Select everything in ${group.name}`}
+          label={t('Select everything in {0}', group.name)}
           checked={chosen > 0 && chosen === ids.length}
           mixed={chosen > 0 && chosen < ids.length}
           onChange={() => onSelect(ids, chosen < ids.length)}
@@ -87,28 +94,21 @@ export function GroupHead(props: Props) {
               <ChevronRight size={15} className="chevron" aria-hidden />
             </span>
             <span className="row-meta">
-              <span>
-                {total.finished} of {total.files} finished
-              </span>
+              <span>{t('{0} of {1} finished', total.finished, total.files)}</span>
               <span className="row-size">{total.size ? formatBytes(total.size) : ''}</span>
-              {total.failed > 0 && <span className="group-failed">{total.failed} failed</span>}
+              {total.failed > 0 && <span className="group-failed">{t('{0} failed', total.failed)}</span>}
             </span>
           </span>
           <span className="row-side">
             <span className="row-state">
-              {state === 'Snoozed' && <AlarmClock size={14} aria-hidden />}
+              {asleep && <AlarmClock size={14} aria-hidden />}
               {state}
             </span>
             {beneath && <span className="row-left">{beneath}</span>}
           </span>
         </button>
         <div className="row-actions">
-          <button
-            className="icon-button"
-            aria-label={`${action} everything in ${group.name}`}
-            title={action === 'Start' ? 'Start all now' : `${action} all`}
-            onClick={() => run(act)}
-          >
+          <button className="icon-button" aria-label={long} title={short} onClick={() => run(act)}>
             {pause ? (
               <Pause key="pause" size={16} className={pop} />
             ) : (
@@ -116,22 +116,27 @@ export function GroupHead(props: Props) {
             )}
           </button>
           <Menu
-            label={`More for ${group.name}`}
+            label={t('More for {0}', group.name)}
             items={() => [
-              { label: 'Snooze', icon: AlarmClock, onSelect: () => props.onSnooze(unfinished) },
-              { label: 'Rename', icon: Pencil, onSelect: () => onRename(group) },
+              { label: t('Snooze'), icon: AlarmClock, onSelect: () => props.onSnooze(unfinished) },
+              { label: t('Rename'), icon: Pencil, onSelect: () => onRename(group) },
               {
-                label: 'Ungroup',
+                label: t('Ungroup'),
                 icon: Ungroup,
                 onSelect: () => run(() => backend.ungroup(all.map(({ id }) => id))),
               },
-              { label: 'Cancel downloads', icon: Trash2, danger: true, onSelect: () => onRemove(unfinished) },
+              {
+                label: t('Cancel downloads'),
+                icon: Trash2,
+                danger: true,
+                onSelect: () => onRemove(unfinished),
+              },
             ]}
           />
         </div>
       </div>
       <div className="progress">
-        <Bar label={`Progress of ${group.name}`} progress={total.progress} active={total.active > 0} />
+        <Bar label={t('Progress of {0}', group.name)} progress={total.progress} active={total.active > 0} />
         <span className="percent">{Math.floor(total.progress * 100)}%</span>
       </div>
     </li>

@@ -25,7 +25,7 @@ func (s *Service) updated(status update.Status) {
 	}
 	s.announced.Store(status.Version)
 	if s.hidden.Load() {
-		s.notify(notifications.NotificationOptions{ID: "update", Title: "Cosmic " + status.Version + " is ready", Body: "It is installed when you quit Cosmic."})
+		s.notify(notifications.NotificationOptions{ID: "update", Title: s.say("Cosmic " + status.Version + " is ready"), Body: s.say("It is installed when you quit Cosmic.")})
 	}
 }
 

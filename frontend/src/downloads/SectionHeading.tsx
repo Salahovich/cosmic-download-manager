@@ -4,6 +4,7 @@ import type { Line } from '../lib/lines'
 import { VIEW_NAMES } from '../lib/views'
 import { run } from '../ui/run'
 import type { Lines } from './useLines'
+import { t } from '../lib/lang'
 
 interface Props {
   section: Extract<Line, { kind: 'section' }>
@@ -28,7 +29,7 @@ export function SectionHeading({ section: { name, count, open }, lines, onClear 
       </h2>
       {name === 'finished' && (
         <button className="text-button" onClick={onClear}>
-          Clear list
+          {t('Clear list')}
         </button>
       )}
     </li>

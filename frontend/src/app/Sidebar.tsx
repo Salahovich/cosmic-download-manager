@@ -5,6 +5,7 @@ import { KindIcon } from '../icons/KindIcon'
 import { Logo } from '../ui/Logo'
 import { useSlidingMark } from '../ui/useSlidingMark'
 import { inView, KINDS, type Page, type View, VIEW_NAMES } from '../lib/views'
+import { t } from '../lib/lang'
 
 interface Props {
   downloads: Download[]
@@ -44,26 +45,26 @@ export function Sidebar({ downloads, page, onPage, update, onUpdate }: Props) {
           <Logo size={20} />
           <span className="wordmark">Cosmic</span>
         </div>
-        <nav className="views" aria-label="Downloads">
+        <nav className="views" aria-label={t('Downloads')}>
           <div data-marks>
             {view('all', <List size={16} aria-hidden />)}
             {view('unfinished', <ArrowDownToLine size={16} aria-hidden />)}
             {view('finished', <CircleCheck size={16} aria-hidden />)}
             {view('failed', <CircleAlert size={16} aria-hidden />)}
           </div>
-          <h2 className="views-heading">Categories</h2>
+          <h2 className="views-heading">{t('Categories')}</h2>
           <div data-marks>{KINDS.map((kind) => view(kind, <KindIcon kind={kind} />))}</div>
         </nav>
-        <nav className="sidebar-end" aria-label="Application" data-marks>
+        <nav className="sidebar-end" aria-label={t('Application')} data-marks>
           {update && (
             <button className="view view-update" data-name="Update ready" onClick={onUpdate}>
               <Sparkles size={16} aria-hidden />
-              <span className="view-name">Update ready</span>
+              <span className="view-name">{t('Update ready')}</span>
               <span className="view-count">{update}</span>
             </button>
           )}
-          {entry('stats', 'Statistics', <ChartLine size={16} aria-hidden />)}
-          {entry('settings', 'Settings', <Settings size={16} aria-hidden />)}
+          {entry('stats', t('Statistics'), <ChartLine size={16} aria-hidden />)}
+          {entry('settings', t('Settings'), <Settings size={16} aria-hidden />)}
         </nav>
       </div>
     </aside>

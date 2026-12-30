@@ -16,6 +16,7 @@ import { isChecking, isComplete } from '../lib/checking'
 import { isSnoozed } from '../lib/waiting'
 import { run } from '../ui/run'
 import { copy } from '../ui/Toast'
+import { t } from '../lib/lang'
 
 /** What can be done with everything in the list. */
 export interface EverythingProps {
@@ -64,28 +65,28 @@ export function EverythingActions({ running, paused, failed, shown, onRemoveAll 
   return (
     <>
       <Action
-        label="Pause all"
+        label={t('Pause all')}
         icon={Pause}
-        idle={running.length === 0 && 'Nothing to pause'}
+        idle={running.length === 0 && t('Nothing to pause')}
         onClick={() => run(() => backend.pause(running))}
       />
       <Action
-        label="Resume all"
+        label={t('Resume all')}
         icon={Play}
-        idle={paused.length === 0 && 'Nothing to resume'}
+        idle={paused.length === 0 && t('Nothing to resume')}
         onClick={() => run(() => backend.resume(paused))}
       />
       <Action
-        label="Retry all"
+        label={t('Retry all')}
         icon={RotateCw}
-        idle={failed.length === 0 && 'Nothing to retry'}
+        idle={failed.length === 0 && t('Nothing to retry')}
         onClick={() => run(() => backend.resume(failed))}
       />
       <Action
-        label="Remove all"
+        label={t('Remove all')}
         icon={Trash2}
         danger
-        idle={shown === 0 && 'Nothing to remove'}
+        idle={shown === 0 && t('Nothing to remove')}
         onClick={onRemoveAll}
       />
     </>
@@ -106,18 +107,18 @@ export function SelectionActions({ selected, onClear, onEdit, onSnooze, onGroup,
   return (
     <>
       <span className="toolbar-count toolbar-selected" aria-live="polite">
-        {selected.length} selected
+        {t('{0} selected', selected.length)}
       </span>
       <Action
-        label="Pause"
+        label={t('Pause')}
         icon={Pause}
-        idle={running.length === 0 && 'Nothing to pause'}
+        idle={running.length === 0 && t('Nothing to pause')}
         onClick={() => run(() => backend.pause(running))}
       />
       <Action
-        label="Resume"
+        label={t('Resume')}
         icon={Play}
-        idle={stopped.length + snoozed.length === 0 && 'Nothing to resume'}
+        idle={stopped.length + snoozed.length === 0 && t('Nothing to resume')}
         onClick={() =>
           run(async () => {
             if (stopped.length) await backend.resume(stopped)
@@ -126,44 +127,44 @@ export function SelectionActions({ selected, onClear, onEdit, onSnooze, onGroup,
         }
       />
       <Action
-        label="Snooze"
+        label={t('Snooze')}
         icon={AlarmClock}
-        idle={unfinished.length === 0 && 'Nothing to snooze'}
+        idle={unfinished.length === 0 && t('Nothing to snooze')}
         onClick={() => onSnooze(unfinished.map(({ id }) => id))}
       />
       <Action
-        label="Group"
+        label={t('Group')}
         icon={GroupIcon}
         idle={
           unfinished.length < 2
-            ? 'Select two or more unfinished downloads'
-            : oneGroup && 'Already together in a group'
+            ? t('Select two or more unfinished downloads')
+            : oneGroup && t('Already together in a group')
         }
         onClick={() => onGroup(unfinished)}
       />
       <Action
-        label="Edit"
+        label={t('Edit')}
         icon={Pencil}
-        idle={selected.length > 1 && 'Only one download can be edited at a time'}
+        idle={selected.length > 1 && t('Only one download can be edited at a time')}
         onClick={() => onEdit(selected[0]!)}
       />
       <Action
-        label="Copy links"
+        label={t('Copy links')}
         icon={Link}
         onClick={() =>
           run(() =>
             copy(
               selected.map((download) => download.url).join('\n'),
-              selected.length === 1 ? 'Link' : `${selected.length} links`,
+              selected.length === 1 ? t('Link') : t('{0} links', selected.length),
             ),
           )
         }
       />
-      <Action label="Remove" icon={Trash2} danger onClick={() => onRemove(selected)} />
+      <Action label={t('Remove')} icon={Trash2} danger onClick={() => onRemove(selected)} />
       <button
         className="icon-button toolbar-end"
-        aria-label="Clear selection"
-        title="Clear selection"
+        aria-label={t('Clear selection')}
+        title={t('Clear selection')}
         onClick={onClear}
       >
         <X size={16} />

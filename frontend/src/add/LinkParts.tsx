@@ -15,6 +15,7 @@ import {
   type Options,
   type StagedLink,
 } from './staged'
+import { t } from '../lib/lang'
 
 /** What can be done with a link of the form. */
 export interface LinkActions {
@@ -58,7 +59,7 @@ export const LinkIcon = ({ act, link, size, quality }: PartProps & { size: numbe
 export const NameField = ({ act, link }: PartProps) => (
   <input
     className="add-name"
-    aria-label="File name"
+    aria-label={t('File name')}
     value={link.name}
     spellCheck={false}
     onChange={(event) => act.change(link, { name: event.target.value, renamed: true })}
@@ -106,7 +107,7 @@ export function LookInside({ act, link }: PartProps) {
       ) : (
         <PackageOpen size={14} aria-hidden />
       )}
-      {link.looking ? 'Looking inside' : 'Choose files inside'}
+      {link.looking ? t('Looking inside') : t('Choose files inside')}
     </button>
   )
 }
@@ -118,7 +119,7 @@ export function SwapTorrent({ act, link }: PartProps) {
   return (
     <button type="button" className="add-look" onClick={() => act.swapTorrent(link)}>
       <Icon size={14} aria-hidden />
-      {link.contents ? 'Download what is in it' : 'Only the .torrent file'}
+      {link.contents ? t('Download what is in it') : t('Only the .torrent file')}
     </button>
   )
 }

@@ -2,6 +2,7 @@ import { Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { SwipeField } from '../ui/SwipeField'
+import { t } from '../lib/lang'
 
 /** The search of the list, which also opens with Ctrl+F. */
 export function SearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -22,9 +23,9 @@ export function SearchField({ value, onChange }: { value: string; onChange: (val
     <SwipeField
       ref={box}
       className="search"
-      label="Search downloads"
-      action="Search"
-      hint="Search (Ctrl+F)"
+      label={t('Search downloads')}
+      action={t('Search')}
+      hint={t('Search (Ctrl+F)')}
       icon={<Search size={16} />}
       open={searching || value !== ''}
       onOpen={(open) => {
@@ -32,7 +33,7 @@ export function SearchField({ value, onChange }: { value: string; onChange: (val
         if (!open) onChange('')
       }}
       type="search"
-      placeholder="Search"
+      placeholder={t('Search')}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
@@ -47,7 +48,7 @@ export function SearchField({ value, onChange }: { value: string; onChange: (val
         <button
           type="button"
           className="icon-button"
-          aria-label="Clear search"
+          aria-label={t('Clear search')}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             setSearching(true)

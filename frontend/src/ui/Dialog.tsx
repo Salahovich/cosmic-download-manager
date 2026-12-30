@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react'
+import { t } from '../lib/lang'
 
 export interface DialogControl {
   close: () => void
@@ -148,7 +149,7 @@ export function Dialog({ title, onClose, className, dismissable = true, control,
       <div className="dialog-body">
         <header>
           <h2>{title}</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={() => void close()}>
+          <button type="button" className="icon-button" aria-label={t('Close')} onClick={() => void close()}>
             <X size={16} />
           </button>
         </header>

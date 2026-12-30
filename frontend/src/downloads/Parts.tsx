@@ -10,10 +10,11 @@ import { ConnectionList, SpeedScale } from './ConnectionList'
 import { PartsViewControl } from './partsView'
 import { blockAt, PartTip, usePointer } from './pointing'
 import { Strip } from './Strip'
+import { t } from '../lib/lang'
 
 const VIEWS: Record<PartsView, { name: string; icon: LucideIcon }> = {
-  blocks: { name: 'Blocks', icon: Grid3x3 },
-  line: { name: 'Line and list', icon: Rows3 },
+  blocks: { name: t('Blocks'), icon: Grid3x3 },
+  line: { name: t('Line and list'), icon: Rows3 },
 }
 
 /**
@@ -45,17 +46,17 @@ export function Parts({ download, busy }: { download: Download; busy: Part[] }) 
         <div className="parts-head">
           <span>
             {view === 'blocks'
-              ? columns > 0 && `Each block is ${formatBytes(size / (columns * ROWS))} of the file`
-              : 'The file from its beginning to its end'}
+              ? columns > 0 && t('Each block is {0} of the file', formatBytes(size / (columns * ROWS)))
+              : t('The file from its beginning to its end')}
           </span>
-          <ViewSwitch label="View of the parts" views={VIEWS} value={view} onChange={control.choose} />
+          <ViewSwitch label={t('View of the parts')} views={VIEWS} value={view} onChange={control.choose} />
         </div>
       ) : null}
       <div
         ref={picture}
         className="parts-picture"
         role="img"
-        aria-label="The parts of the file that each connection has fetched"
+        aria-label={t('The parts of the file that each connection has fetched')}
         data-view={view}
         data-status={status}
         data-pointed={lit !== undefined || undefined}
@@ -90,10 +91,10 @@ export function Parts({ download, busy }: { download: Download; busy: Part[] }) 
 
 /** What a stretch has to say. The number of its connection is 0 when none works on it. */
 function tell(part: Part | undefined, connection: number, active: boolean): [string, string] {
-  if (!part) return ['Not started', 'No connection was here yet']
-  if (isDone(part)) return ['Complete', `${formatBytes(part.length)} of the file`]
-  const left = `${formatBytes(part.length - part.received)} left`
-  if (!active) return [left, `${formatBytes(part.received)} of this part is there`]
-  if (!connection) return ['Waiting for a connection', left]
-  return [part.speed ? formatSpeed(part.speed) : 'Connecting', `Connection ${connection}, ${left}`]
+  if (!part) return [t('Not started'), t('No connection was here yet')]
+  if (isDone(part)) return [t('Complete'), t('{0} of the file', formatBytes(part.length))]
+  const left = t('{0} left', formatBytes(part.length - part.received))
+  if (!active) return [left, t('{0} of this part is there', formatBytes(part.received))]
+  if (!connection) return [t('Waiting for a connection'), left]
+  return [part.speed ? formatSpeed(part.speed) : t('Connecting'), t('Connection {0}, {1}', connection, left)]
 }

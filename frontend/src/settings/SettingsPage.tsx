@@ -33,6 +33,7 @@ import type { SectionProps } from './parts'
 import { SpeedSection } from './SpeedSection'
 import { TorrentsSection } from './TorrentsSection'
 import { VideosSection } from './VideosSection'
+import { t } from '../lib/lang'
 
 export type Section =
   | 'general'
@@ -50,19 +51,19 @@ export type Section =
   | 'about'
 
 const SECTIONS: Record<Section, { name: string; icon: LucideIcon }> = {
-  general: { name: 'General', icon: SlidersHorizontal },
-  appearance: { name: 'Appearance', icon: Palette },
-  downloads: { name: 'Downloads', icon: DownloadIcon },
-  browsers: { name: 'Browsers', icon: Globe },
-  agents: { name: 'AI agents', icon: Bot },
-  videos: { name: 'Video sites', icon: Clapperboard },
-  torrents: { name: 'Torrents', icon: Magnet },
-  speed: { name: 'Speed limits', icon: Gauge },
-  network: { name: 'Network', icon: Router },
-  files: { name: 'Files', icon: Folder },
-  notifications: { name: 'Notifications', icon: Bell },
-  history: { name: 'History', icon: History },
-  about: { name: 'About', icon: Info },
+  general: { name: t('General'), icon: SlidersHorizontal },
+  appearance: { name: t('Appearance'), icon: Palette },
+  downloads: { name: t('Downloads'), icon: DownloadIcon },
+  browsers: { name: t('Browsers'), icon: Globe },
+  agents: { name: t('AI agents'), icon: Bot },
+  videos: { name: t('Video sites'), icon: Clapperboard },
+  torrents: { name: t('Torrents'), icon: Magnet },
+  speed: { name: t('Speed limits'), icon: Gauge },
+  network: { name: t('Network'), icon: Router },
+  files: { name: t('Files'), icon: Folder },
+  notifications: { name: t('Notifications'), icon: Bell },
+  history: { name: t('History'), icon: History },
+  about: { name: t('About'), icon: Info },
 }
 
 interface PageProps {
@@ -81,10 +82,10 @@ export function SettingsPage({ state, section, onSection }: PageProps) {
   const Content = CONTENT[section]
   return (
     <>
-      <Titlebar title="Settings" />
+      <Titlebar title={t('Settings')} />
       <div className="list">
         <div className="settings">
-          <nav className="settings-nav" aria-label="Settings">
+          <nav className="settings-nav" aria-label={t('Settings')}>
             {(Object.keys(SECTIONS) as Section[]).map((key) => {
               const { name, icon: Icon } = SECTIONS[key]
               return (

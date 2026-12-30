@@ -5,6 +5,7 @@ import { MB, SpeedInput } from '../fields/LimitField'
 import { Select } from '../ui/Select'
 import { type SectionProps, Setting, Switch } from './parts'
 import { run } from '../ui/run'
+import { t } from '../lib/lang'
 
 export function TorrentsSection({ settings, save }: SectionProps) {
   /** Empty for a moment while the person types another one. */
@@ -23,25 +24,28 @@ export function TorrentsSection({ settings, save }: SectionProps) {
   return (
     <>
       <Setting
-        title="Share finished torrents"
-        note="A torrent lives from people who give it on. Cosmic does that while it is open."
+        title={t('Share finished torrents')}
+        note={t('A torrent lives from people who give it on. Cosmic does that while it is open.')}
       >
         <Select
-          label="Share finished torrents"
+          label={t('Share finished torrents')}
           value={settings.share}
           choices={[
-            { value: 'even', name: 'As much as I got' },
-            { value: 'always', name: 'Until I stop it' },
-            { value: 'never', name: 'Not at all' },
+            { value: 'even', name: t('As much as I got') },
+            { value: 'always', name: t('Until I stop it') },
+            { value: 'never', name: t('Not at all') },
           ]}
           onChange={(share) => save({ share })}
         />
       </Setting>
-      <Setting title="Upload limit" note="For all torrents together, also while they are downloading.">
+      <Setting
+        title={t('Upload limit')}
+        note={t('For all torrents together, also while they are downloading.')}
+      >
         <div className="limit" onBlur={() => limit || setLimit(settings.uploadLimit || MB)}>
           {limited && (
             <SpeedInput
-              label="Upload limit"
+              label={t('Upload limit')}
               value={limit}
               onChange={(next) => {
                 setLimit(next)
@@ -50,36 +54,45 @@ export function TorrentsSection({ settings, save }: SectionProps) {
             />
           )}
           <Switch
-            label="Upload limit"
+            label={t('Upload limit')}
             checked={limited}
             onChange={(checked) => save({ uploadLimit: checked ? limit || MB : 0 })}
           />
         </div>
       </Setting>
       <Setting
-        title="Open torrents with Cosmic"
-        note="For magnet links on websites and .torrent files on your disk."
+        title={t('Open torrents with Cosmic')}
+        note={t('For magnet links on websites and .torrent files on your disk.')}
       >
         <Switch
-          label="Open torrents with Cosmic"
+          label={t('Open torrents with Cosmic')}
           checked={app?.on ?? false}
           onChange={(on) => void run(async () => setApp(await backend.setTorrentApp(on)))}
         />
       </Setting>
       {app?.on && !chosen && (
         <Setting
-          title="Choose Cosmic in Windows"
-          note={`Windows still opens ${app.files ? 'magnet links' : app.links ? '.torrent files' : 'them'} with another program. Only you can change that.`}
+          title={t('Choose Cosmic in Windows')}
+          note={
+            app.files
+              ? t('Windows still opens magnet links with another program. Only you can change that.')
+              : app.links
+                ? t('Windows still opens .torrent files with another program. Only you can change that.')
+                : t('Windows still opens them with another program. Only you can change that.')
+          }
         >
           <button className="button" onClick={() => void run(() => backend.chooseTorrentApp())}>
-            Open the settings
+            {t('Open the settings')}
           </button>
         </Setting>
       )}
       <p className="settings-none">
-        The people you exchange a torrent with can see your internet address
-        {settings.proxy === 'own' && ', because their connections do not go through your proxy'}. Download and
-        share only what you are allowed to.
+        {settings.proxy === 'own'
+          ? t(
+              'The people you exchange a torrent with can see your internet address, because their connections do not go through your proxy.',
+            )
+          : t('The people you exchange a torrent with can see your internet address.')}{' '}
+        {t('Download and share only what you are allowed to.')}
       </p>
     </>
   )

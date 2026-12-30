@@ -1,8 +1,9 @@
 import { type ChangeEvent, type ClipboardEvent, type KeyboardEvent, useRef, useState } from 'react'
 import { findLinks } from '../lib/links'
 import { complain, forgive } from '../ui/Toast'
+import { t } from '../lib/lang'
 
-export const NOT_A_LINK = 'That is not a link. Links start with http://, https:// or magnet:.'
+export const NOT_A_LINK = t('That is not a link. Links start with http://, https:// or magnet:.')
 
 /**
  * The field for links, which takes them as soon as they are pasted.

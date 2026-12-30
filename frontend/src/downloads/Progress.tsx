@@ -3,6 +3,7 @@ import type { Download } from '../backend/types'
 import { isChecking } from '../lib/checking'
 import { progressOf } from '../lib/format'
 import { useBatches } from './useBatches'
+import { t } from '../lib/lang'
 
 interface BarProps {
   label: string
@@ -39,8 +40,8 @@ export function Progress({ download, onClick }: { download: Download; onClick?: 
   const progress = progressOf(download)
   return (
     // The button above it does the same for the keyboard.
-    <div className="progress" title={onClick && 'Show the details'} onClick={onClick}>
-      <Bar label={`Progress of ${download.name}`} progress={progress} active={isMoving(download)} />
+    <div className="progress" title={onClick && t('Show the details')} onClick={onClick}>
+      <Bar label={t('Progress of {0}', download.name)} progress={progress} active={isMoving(download)} />
       <span className="percent">{progress === undefined ? '' : `${Math.floor(progress * 100)}%`}</span>
     </div>
   )
@@ -58,7 +59,7 @@ export function Ring({ download, children }: { download: Download; children: Rea
     <div
       className="ring"
       role="progressbar"
-      aria-label={`Progress of ${download.name}`}
+      aria-label={t('Progress of {0}', download.name)}
       aria-valuenow={progress === undefined ? undefined : Math.floor(part)}
       data-active={active || undefined}
       data-endless={(progress === undefined && active) || undefined}

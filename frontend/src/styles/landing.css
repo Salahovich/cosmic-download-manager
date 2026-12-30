@@ -76,7 +76,8 @@
 
 .add-snooze-time {
   overflow: hidden;
-  padding: 0 2px 0 6px;
+  padding-block: 0;
+  padding-inline: 6px 2px;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

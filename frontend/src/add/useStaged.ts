@@ -4,6 +4,7 @@ import type { BrowserLink, SiteFiles } from '../backend/types'
 import { isSameLink, nameFromLink } from '../lib/links'
 import { answer, MOST_ASKED, type StagedLink, stagedLink, swapTorrent, takeFiles } from './staged'
 import { complain } from '../ui/Toast'
+import { t } from '../lib/lang'
 
 const stagedFrom = ({ url, name, info, asked }: BrowserLink): StagedLink[] => {
   const link = stagedLink(url, nameFromLink(url), name)
@@ -39,7 +40,7 @@ export function useStaged(has: (url: string) => boolean, first?: BrowserLink) {
           setStaged((all) => answer(all, url, info, latest.current.has))
           const count = info.entries?.length ?? 0
           if (info.total && info.total > count && count > 0) {
-            setNotice(`This list has ${info.total} videos. These are the first ${count}.`)
+            setNotice(t('This list has {0} videos. These are the first {1}.', info.total, count))
           }
         },
         (reason: Error) => change([url], { problem: reason.message, asking: false }),

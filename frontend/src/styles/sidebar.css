@@ -8,7 +8,7 @@
   min-height: 0;
   overflow: hidden;
   background: var(--sidebar);
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
 }
 
 /* Always as wide as the open sidebar, which covers what does not fit. The icons stay where they are. */
@@ -46,7 +46,7 @@
 [data-narrow] .sidebar .view:is(:hover, :focus-visible) .view-name {
   position: fixed;
   position-anchor: --entry;
-  left: calc(anchor(right) + 12px);
+  inset-inline-start: calc(anchor(end) + 12px);
   top: anchor(center);
   z-index: 5;
   translate: 0 -50%;
@@ -61,7 +61,7 @@
 @keyframes tip {
   from {
     opacity: 0;
-    transform: translateX(-6px);
+    transform: translateX(calc(var(--way) * -6px));
   }
 }
 
@@ -70,7 +70,7 @@
   content: '';
   position: absolute;
   top: 7px;
-  left: 25px;
+  inset-inline-start: 25px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -101,7 +101,7 @@
 .views-heading::before {
   content: '';
   position: absolute;
-  left: 10px;
+  inset-inline-start: 10px;
   bottom: 14px;
   width: 20px;
   height: 1px;

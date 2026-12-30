@@ -7,7 +7,7 @@
     flip-inline,
     flip-block flip-inline;
   padding: 8px;
-  transform-origin: center left;
+  transform-origin: var(--from-start);
 }
 
 .snooze-times {
@@ -54,7 +54,7 @@
 
 .calendar h3 {
   flex: 1;
-  padding-left: 4px;
+  padding-inline-start: 4px;
   font-weight: 600;
 }
 

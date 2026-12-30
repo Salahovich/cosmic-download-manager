@@ -3,7 +3,7 @@
   opacity: 0;
   transform: scale(0.95);
   /* The browser may open it above the button, so it grows from the side they share. */
-  transform-origin: center right;
+  transform-origin: var(--from-end);
   transition:
     opacity 100ms var(--in),
     transform 100ms var(--in),
@@ -43,7 +43,7 @@
   width: 320px;
   max-width: calc(100vw - 24px);
   padding: 12px 14px;
-  transform-origin: center left;
+  transform-origin: var(--from-start);
   text-align: start;
   white-space: normal;
   cursor: auto;
@@ -52,7 +52,7 @@
 /* In a row it is at the right end. */
 .row-side .security-panel {
   position-area: block-end span-inline-start;
-  transform-origin: center right;
+  transform-origin: var(--from-end);
 }
 
 .security-panel h3 {

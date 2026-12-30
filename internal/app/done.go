@@ -30,7 +30,7 @@ func (s *Service) lastMinute(action string) {
 		model.ShutDownWhenDone: "Your computer shuts down in a minute",
 		model.QuitWhenDone:     "Cosmic closes in a minute",
 	}[action]
-	s.notify(notifications.NotificationOptions{ID: "when-done", Title: title, Body: "All downloads are done. Open Cosmic to stop this."})
+	s.notify(notifications.NotificationOptions{ID: "when-done", Title: s.say(title), Body: s.say("All downloads are done. Open Cosmic to stop this.")})
 }
 
 // done does what the person wanted when nothing is left to download.
@@ -46,7 +46,7 @@ func (s *Service) done(action string) {
 	}
 	if err != nil {
 		log.Println("could not do it when all was done:", err)
-		s.notify(notifications.NotificationOptions{ID: "when-done", Title: "Windows did not let Cosmic do this", Body: err.Error()})
+		s.notify(notifications.NotificationOptions{ID: "when-done", Title: s.say("Windows did not let Cosmic do this"), Body: err.Error()})
 	}
 }
 

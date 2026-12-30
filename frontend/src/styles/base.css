@@ -41,6 +41,13 @@
   --page: 1156px;
   --inset: 14px;
 
+  /* The way that reading goes: 1 to the right, -1 to the left. */
+  --way: 1;
+  --onward: 90deg;
+  --end: 100%;
+  --from-start: center left;
+  --from-end: center right;
+
   /* Motion. The same values are in motion.ts. */
   --out: cubic-bezier(0.22, 1, 0.36, 1);
   --in: cubic-bezier(0.4, 0, 1, 1);
@@ -54,10 +61,25 @@
 
   font:
     14px/1.45 'DM Sans Variable',
+    'Readex Pro Variable',
     system-ui,
     sans-serif;
   color: var(--text);
   background: var(--background);
+}
+
+[dir='rtl'] {
+  --way: -1;
+  --onward: -90deg;
+  --end: 0%;
+  --from-start: center right;
+  --from-end: center left;
+}
+
+/* Icons that point along the way. */
+[dir='rtl']
+  :is(.lucide-chevron-left, .lucide-chevron-right, .lucide-arrow-left, .lucide-arrow-right, .lucide-panel-left) {
+  scale: -1 1;
 }
 
 * {

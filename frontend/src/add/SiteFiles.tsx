@@ -5,11 +5,12 @@ import type { Depth, Finding, Kind, SiteFiles as Found } from '../backend/types'
 import { KindIcon } from '../icons/KindIcon'
 import { Select } from '../ui/Select'
 import { KINDS, VIEW_NAMES } from '../lib/views'
+import { many, say, t } from '../lib/lang'
 
 const DEPTHS: { value: Depth; name: string; short: string }[] = [
-  { value: 'page', name: 'This page', short: 'This page' },
-  { value: 'linked', name: 'Pages it links to', short: 'Pages it links to' },
-  { value: 'site', name: 'Whole website', short: 'Whole website' },
+  { value: 'page', name: t('This page'), short: t('This page') },
+  { value: 'linked', name: t('Pages it links to'), short: t('Pages it links to') },
+  { value: 'site', name: t('Whole website'), short: t('Whole website') },
 ]
 
 export interface SiteSearch {
@@ -24,8 +25,8 @@ export interface SiteSearch {
   without: Kind[]
 }
 
-const count = (number: number, name: string): string =>
-  `${number.toLocaleString('en')} ${name}${number === 1 ? '' : 's'}`
+const files = (count: number): string => many(count, '{0} file', '{0} files')
+const pages = (count: number): string => many(count, '{0} page', '{0} pages')
 
 export const wantedOf = ({ found, without }: SiteSearch): Found['files'] =>
   found?.files.filter(({ kind }) => !without.includes(kind)) ?? []
@@ -96,30 +97,30 @@ export function SiteFiles({ search, onDepth, onWithout }: Props) {
   return (
     <div className="site-files">
       <div className="site-search">
-        <Select label="Where to look" value={depth} choices={DEPTHS} onChange={onDepth} />
+        <Select label={t('Where to look')} value={depth} choices={DEPTHS} onChange={onDepth} />
         <p role="status">
           {progress ? (
             <>
               <LoaderCircle size={14} className="spin" aria-hidden />
               {progress.pages === 0
-                ? 'Reading the page'
-                : `${count(progress.pages, 'page')} read, ${count(progress.files, 'file')} found`}
+                ? t('Reading the page')
+                : t('{0} read, {1} found', pages(progress.pages), files(progress.files))}
             </>
           ) : (
-            kinds.length > 0 && `${count(found!.files.length, 'file')} on ${count(found!.pages, 'page')}`
+            kinds.length > 0 && t('{0} on {1}', files(found!.files.length), pages(found!.pages))
           )}
         </p>
         {progress && depth !== 'page' && (
           <button type="button" className="button" onClick={() => void backend.stopFinding()}>
-            <Square size={11} fill="currentColor" aria-hidden /> Stop
+            <Square size={11} fill="currentColor" aria-hidden /> {t('Stop')}
           </button>
         )}
       </div>
-      {problem && <p className="field-error">{problem}</p>}
+      {problem && <p className="field-error">{say(problem)}</p>}
       {found && (
         <>
           {kinds.length > 0 ? (
-            <div className="site-kinds" role="group" aria-label="Kinds of files">
+            <div className="site-kinds" role="group" aria-label={t('Kinds of files')}>
               {kinds.map(({ kind, files }) => (
                 <button
                   key={kind}
@@ -139,18 +140,23 @@ export function SiteFiles({ search, onDepth, onWithout }: Props) {
           ) : (
             <p className="note">
               {depth === 'page'
-                ? 'There are no files on this page. Maybe the pages it links to have some.'
-                : 'There are no files on these pages. Cosmic cannot see what a page only loads later.'}
+                ? t('There are no files on this page. Maybe the pages it links to have some.')
+                : t('There are no files on these pages. Cosmic cannot see what a page only loads later.')}
             </p>
           )}
           {found.more && (
-            <p className="note">This website has more than Cosmic looks at. These are the first files.</p>
+            <p className="note">
+              {t('This website has more than Cosmic looks at. These are the first files.')}
+            </p>
           )}
           {found.private > 0 && (
             <p className="note">
               {found.private === 1
-                ? 'The website asks programs not to read one of its pages, so Cosmic left it out.'
-                : `The website asks programs not to read ${count(found.private, 'page')}, so Cosmic left them out.`}
+                ? t('The website asks programs not to read one of its pages, so Cosmic left it out.')
+                : t(
+                    'The website asks programs not to read {0}, so Cosmic left them out.',
+                    pages(found.private),
+                  )}
             </p>
           )}
         </>

@@ -1,6 +1,7 @@
 import type { Download, Kind } from '../backend/types'
 import { progressOf } from '../lib/format'
 import { siteOf } from '../lib/sites'
+import { t } from '../lib/lang'
 
 const MB = 1024 * 1024
 const DAY = 86_400_000
@@ -22,31 +23,46 @@ interface SortChoice {
 }
 
 export const SORTS: Record<SortKey, SortChoice> = {
-  default: { label: 'Default order', startsDescending: false },
+  default: { label: t('Default order'), startsDescending: false },
   added: {
-    label: 'Date added',
-    ascending: 'Oldest first',
-    descending: 'Newest first',
+    label: t('Date added'),
+    ascending: t('Oldest first'),
+    descending: t('Newest first'),
     startsDescending: true,
   },
-  name: { label: 'Name', ascending: 'A to Z', descending: 'Z to A', startsDescending: false },
-  size: { label: 'Size', ascending: 'Smallest first', descending: 'Largest first', startsDescending: true },
-  progress: { label: 'Progress', ascending: 'Least first', descending: 'Most first', startsDescending: true },
-  speed: { label: 'Speed', ascending: 'Slowest first', descending: 'Fastest first', startsDescending: true },
-  site: { label: 'Website', ascending: 'A to Z', descending: 'Z to A', startsDescending: false },
+  name: { label: t('Name'), ascending: t('A to Z'), descending: t('Z to A'), startsDescending: false },
+  size: {
+    label: t('Size'),
+    ascending: t('Smallest first'),
+    descending: t('Largest first'),
+    startsDescending: true,
+  },
+  progress: {
+    label: t('Progress'),
+    ascending: t('Least first'),
+    descending: t('Most first'),
+    startsDescending: true,
+  },
+  speed: {
+    label: t('Speed'),
+    ascending: t('Slowest first'),
+    descending: t('Fastest first'),
+    startsDescending: true,
+  },
+  site: { label: t('Website'), ascending: t('A to Z'), descending: t('Z to A'), startsDescending: false },
 }
 
 export const SIZES = {
-  any: 'Any size',
-  small: 'Under 100 MB',
+  any: t('Any size'),
+  small: t('Under 100 MB'),
   medium: '100 MB to 1 GB',
-  large: 'Over 1 GB',
+  large: t('Over 1 GB'),
 }
 export const AGES = {
-  any: 'Any time',
-  day: 'Last 24 hours',
-  week: 'Last 7 days',
-  month: 'Last 30 days',
+  any: t('Any time'),
+  day: t('Last 24 hours'),
+  week: t('Last 7 days'),
+  month: t('Last 30 days'),
 }
 const AGE_LIMITS = { any: Infinity, day: DAY, week: 7 * DAY, month: 30 * DAY }
 

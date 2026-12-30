@@ -5,6 +5,7 @@ import type { Checksum, Download } from '../../backend/types'
 import { findChecksum } from '../../lib/checksum'
 import { CopyLine } from '../../ui/CopyLine'
 import { Dialog } from '../../ui/Dialog'
+import { say, t } from '../../lib/lang'
 
 /** Shows the checksum of a finished file, and compares it with the one from a website. */
 export function ChecksumDialog({ download, onClose }: { download: Download; onClose: () => void }) {
@@ -30,37 +31,39 @@ export function ChecksumDialog({ download, onClose }: { download: Download; onCl
 
   const verdict = expected ? result?.verdict : undefined
   return (
-    <Dialog title="Checksum" className="dialog-checksum" onClose={onClose}>
+    <Dialog title={t('Checksum')} className="dialog-checksum" onClose={onClose}>
       {(close) => (
         <div className="fields">
           <p className="note">
-            The checksum of a file is like its fingerprint. If it is the same as on the website, {name} is
-            complete and nobody changed it.
+            {t(
+              'The checksum of a file is like its fingerprint. If it is the same as on the website, {0} is complete and nobody changed it.',
+              name,
+            )}
           </p>
           <label className="field">
-            From the website
+            {t('From the website')}
             <input
               value={text}
               data-focus
               spellCheck={false}
               autoComplete="off"
-              placeholder="Paste the checksum here"
+              placeholder={t('Paste the checksum here')}
               onChange={(event) => setText(event.target.value)}
             />
             {text.trim() && !wanted && (
               <span className="field-error">
-                This is not a checksum. Cosmic knows MD5, SHA-1, SHA-256, SHA-384 and SHA-512.
+                {t('This is not a checksum. Cosmic knows MD5, SHA-1, SHA-256, SHA-384 and SHA-512.')}
               </span>
             )}
           </label>
           <div className="field">
-            Your file, {kind}
+            {t('Your file, {0}', kind)}
             {result ? (
-              <CopyLine text={result.value} name="checksum" />
+              <CopyLine text={result.value} label={t('Copy the checksum')} />
             ) : (
               <div className="copy-line">
                 {!problem && <LoaderCircle size={15} className="spin" aria-hidden />}
-                <code>{problem ?? 'Reading the file'}</code>
+                <code>{problem ? say(problem) : t('Reading the file')}</code>
               </div>
             )}
           </div>
@@ -72,13 +75,13 @@ export function ChecksumDialog({ download, onClose }: { download: Download; onCl
                 <ShieldAlert size={18} aria-hidden />
               ) : null}
               {verdict === 'matches'
-                ? 'They are the same'
+                ? t('They are the same')
                 : verdict === 'differs'
-                  ? 'They differ. Do not open this file.'
+                  ? t('They differ. Do not open this file.')
                   : ''}
             </p>
             <button className="button" onClick={close}>
-              Close
+              {t('Close')}
             </button>
           </div>
         </div>

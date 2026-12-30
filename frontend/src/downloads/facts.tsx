@@ -1,5 +1,6 @@
 import type { Download } from '../backend/types'
 import { averageOf, folderName, formatDuration, formatLimit, formatSpeed } from '../lib/format'
+import { t } from '../lib/lang'
 
 /** One number of the figures in the details. */
 export const Figure = ({ name, value }: { name: string; value: string }) => (
@@ -18,9 +19,12 @@ export function SpeedFigures({ download }: { download: Download }) {
   const best = bestOf(download)
   return (
     <>
-      <Figure name="Average speed" value={average ? formatSpeed(average) : '–'} />
-      <Figure name="Best speed" value={best ? formatSpeed(best) : '–'} />
-      <Figure name="Time so far" value={download.seconds >= 1 ? formatDuration(download.seconds) : '–'} />
+      <Figure name={t('Average speed')} value={average ? formatSpeed(average) : '–'} />
+      <Figure name={t('Best speed')} value={best ? formatSpeed(best) : '–'} />
+      <Figure
+        name={t('Time so far')}
+        value={download.seconds >= 1 ? formatDuration(download.seconds) : '–'}
+      />
     </>
   )
 }
@@ -30,21 +34,21 @@ export function CommonFacts({ download }: { download: Download }) {
   const best = bestOf(download)
   return (
     <>
-      <dt>Saved in</dt>
+      <dt>{t('Saved in')}</dt>
       <dd title={download.folder}>{folderName(download.folder)}</dd>
       {download.speedLimit !== null && (
         <>
-          <dt>Speed limit</dt>
+          <dt>{t('Speed limit')}</dt>
           <dd>
             {download.speedLimit
-              ? `${formatLimit(download.speedLimit)}, its own`
-              : 'None, ignores the global limit'}
+              ? t('{0}, its own', formatLimit(download.speedLimit))
+              : t('None, ignores the global limit')}
           </dd>
         </>
       )}
       {download.status === 'finished' && best > 0 && (
         <>
-          <dt>Best speed</dt>
+          <dt>{t('Best speed')}</dt>
           <dd>{formatSpeed(best)}</dd>
         </>
       )}

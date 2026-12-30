@@ -1,6 +1,7 @@
 import { AlarmClock, ArrowDown, ArrowRight, LoaderCircle, Magnet } from 'lucide-react'
 import { StartOptions } from './StartOptions'
 import type { AddFormState } from './useAddForm'
+import { many, t } from '../lib/lang'
 
 /** The last row of the form. */
 export function AddActions({ form }: { form: AddFormState }) {
@@ -18,21 +19,24 @@ export function AddActions({ form }: { form: AddFormState }) {
     send,
     filePicker,
   } = form
-  const verb = startAt ? 'Snooze' : inTurn ? 'Queue' : 'Download'
   const ButtonIcon = search ? ArrowRight : startAt ? AlarmClock : ArrowDown
+  // The button is dimmed while there are none.
+  const several = Math.max(1, chosen.length)
   const button = form.link.text.trim()
-    ? 'Add link'
+    ? t('Add link')
     : search
       ? search.progress
-        ? 'Looking'
+        ? t('Looking')
         : wanted.length
-          ? `Choose from ${wanted.length.toLocaleString('en')} ${wanted.length === 1 ? 'file' : 'files'}`
-          : 'No files'
+          ? many(wanted.length, 'Choose from {0} file', 'Choose from {0} files')
+          : t('No files')
       : reading
-        ? 'Checking'
-        : chosen.length > 1
-          ? `${verb} ${chosen.length} files`
-          : verb
+        ? t('Checking')
+        : startAt
+          ? many(several, 'Snooze', 'Snooze {0} files')
+          : inTurn
+            ? many(several, 'Queue', 'Queue {0} files')
+            : many(several, 'Download', 'Download {0} files')
 
   return (
     <div className="dialog-actions">
@@ -42,12 +46,12 @@ export function AddActions({ form }: { form: AddFormState }) {
           className="button button-quiet add-file"
           onClick={() => filePicker.current?.click()}
         >
-          <Magnet size={15} aria-hidden /> Open a .torrent file
+          <Magnet size={15} aria-hidden /> {t('Open a .torrent file')}
         </button>
       )}
       {staged.length > 0 && <StartOptions form={form} />}
       <button type="button" className="button" onClick={props.onCancel}>
-        Cancel
+        {t('Cancel')}
       </button>
       <button
         ref={send}

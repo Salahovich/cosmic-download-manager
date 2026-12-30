@@ -6,6 +6,7 @@ import { FileIcon } from '../icons/FileIcon'
 import { formatLimit } from '../lib/format'
 import { type SectionProps, Setting, Switch } from './parts'
 import { run } from '../ui/run'
+import { t } from '../lib/lang'
 
 export function SpeedSection({ settings, downloads, save }: SectionProps) {
   /** Empty for a moment while the person types another one. */
@@ -15,11 +16,11 @@ export function SpeedSection({ settings, downloads, save }: SectionProps) {
 
   return (
     <>
-      <Setting title="Global limit" note="Shared by all downloads that have no limit of their own.">
+      <Setting title={t('Global limit')} note={t('Shared by all downloads that have no limit of their own.')}>
         <div className="limit" onBlur={() => limit || setLimit(settings.speedLimit || 5 * MB)}>
           {limited && (
             <SpeedInput
-              label="Global speed limit"
+              label={t('Global speed limit')}
               value={limit}
               onChange={(next) => {
                 setLimit(next)
@@ -28,17 +29,18 @@ export function SpeedSection({ settings, downloads, save }: SectionProps) {
             />
           )}
           <Switch
-            label="Global limit"
+            label={t('Global limit')}
             checked={limited}
             onChange={(checked) => save({ speedLimit: checked ? limit || 5 * MB : 0 })}
           />
         </div>
       </Setting>
       <div className="settings-group">
-        <h3>Limits for single downloads</h3>
+        <h3>{t('Limits for single downloads')}</h3>
         <p className="note">
-          A download&apos;s own limit replaces the global one, even when it is higher. Set it when you add the
-          download, or later with Edit.
+          {t(
+            "A download's own limit replaces the global one, even when it is higher. Set it when you add the download, or later with Edit.",
+          )}
         </p>
         {own.length > 0 ? (
           <ul className="own-limits">
@@ -53,7 +55,9 @@ export function SpeedSection({ settings, downloads, save }: SectionProps) {
           </ul>
         ) : (
           <p className="settings-none">
-            Every download follows the global limit{limited ? ` of ${formatLimit(settings.speedLimit)}` : ''}.
+            {limited
+              ? t('Every download follows the global limit of {0}.', formatLimit(settings.speedLimit))
+              : t('Every download follows the global limit.')}
           </p>
         )}
       </div>

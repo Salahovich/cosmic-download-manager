@@ -5,6 +5,7 @@ import { FileIcon } from '../icons/FileIcon'
 import { formatBytes } from '../lib/format'
 import { kindOf } from '../lib/links'
 import { chosenFiles } from '../lib/chosen'
+import { t } from '../lib/lang'
 
 interface Props {
   files: TorrentFile[]
@@ -43,7 +44,7 @@ export function TorrentFiles({ files, skip, onChange, note, progress = false }: 
       <div className="torrent-pick">
         {onChange && (
           <Checkbox
-            label="Select all files"
+            label={t('Select all files')}
             checked={chosen.length === files.length}
             mixed={chosen.length > 0 && chosen.length < files.length}
             onChange={() => onChange(chosen.length < files.length ? [] : files.map(({ index }) => index))}
@@ -51,8 +52,8 @@ export function TorrentFiles({ files, skip, onChange, note, progress = false }: 
         )}
         <span>
           {chosen.length === files.length
-            ? `${files.length} files`
-            : `${chosen.length} of ${files.length} files`}
+            ? t('{0} files', files.length)
+            : t('{0} of {1} files', chosen.length, files.length)}
         </span>
         {note && <span className="torrent-note">{note}</span>}
       </div>
@@ -89,14 +90,18 @@ const Line = memo(function Line({ index, path, size, part, wanted, onChoose }: L
   return (
     <li data-off={!wanted || undefined}>
       {onChoose && (
-        <Checkbox label={`Download ${name}`} checked={wanted} onChange={(range) => onChoose(index, range)} />
+        <Checkbox
+          label={t('Download {0}', name)}
+          checked={wanted}
+          onChange={(range) => onChoose(index, range)}
+        />
       )}
       <FileIcon name={name} kind={kindOf(name)} size={22} />
       <span className="torrent-file" title={path} onClick={(event) => onChoose?.(index, event.shiftKey)}>
         {name}
         {cut > 0 && <small>{path.slice(0, cut - 1)}</small>}
       </span>
-      {part !== undefined && <span>{wanted ? `${part}%` : 'Left out'}</span>}
+      {part !== undefined && <span>{wanted ? `${part}%` : t('Left out')}</span>}
       <span>{formatBytes(size)}</span>
     </li>
   )

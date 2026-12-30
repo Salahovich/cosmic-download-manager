@@ -12,6 +12,7 @@ import {
 } from './LinkParts'
 import { sizeNote, titleFor } from './notes'
 import { isUsable, type Options } from './staged'
+import { comma, t } from '../lib/lang'
 
 /** One of several links, which can open to show its own options. */
 export function LinkLine(props: LinkProps & { isOpen: boolean; note: string }) {
@@ -27,7 +28,7 @@ export function LinkLine(props: LinkProps & { isOpen: boolean; note: string }) {
       <div className="add-row">
         {usable ? (
           <Checkbox
-            label={`Download ${link.name}`}
+            label={t('Download {0}', link.name)}
             checked={link.chosen}
             onChange={(range) => act.choose(link, range)}
           />
@@ -48,13 +49,13 @@ export function LinkLine(props: LinkProps & { isOpen: boolean; note: string }) {
             {titleFor(link) ?? link.name}
           </button>
         )}
-        <span className="add-note">{[note, sizeNote(link, common.quality)].filter(Boolean).join(', ')}</span>
+        <span className="add-note">{[note, sizeNote(link, common.quality)].filter(Boolean).join(comma)}</span>
         {own && usable && (
           <button
             type="button"
             className="icon-button add-reset"
-            aria-label={`Same options as the others for ${link.name}`}
-            title="Same options as the others"
+            aria-label={t('Same options as the others for {0}', link.name)}
+            title={t('Same options as the others')}
             onClick={() => act.change(link, { own: {} })}
           >
             <RotateCcw size={14} />
@@ -64,8 +65,8 @@ export function LinkLine(props: LinkProps & { isOpen: boolean; note: string }) {
           <button
             type="button"
             className="icon-button"
-            aria-label={`Options for ${link.name}`}
-            title="Options for this one"
+            aria-label={t('Options for {0}', link.name)}
+            title={t('Options for this one')}
             aria-expanded={isOpen}
             onClick={(event) => act.open(link, event.currentTarget.closest('li'))}
           >
@@ -75,8 +76,8 @@ export function LinkLine(props: LinkProps & { isOpen: boolean; note: string }) {
           <button
             type="button"
             className="icon-button"
-            aria-label={`Remove ${link.name}`}
-            title="Remove"
+            aria-label={t('Remove {0}', link.name)}
+            title={t('Remove')}
             onClick={() => act.remove(link)}
           >
             <X size={15} />
@@ -88,7 +89,7 @@ export function LinkLine(props: LinkProps & { isOpen: boolean; note: string }) {
           <div className="add-own">
             {link.asking && link.info?.video && (
               <p className="note add-asking">
-                <LoaderCircle size={14} className="spin" aria-hidden /> Checking its qualities
+                <LoaderCircle size={14} className="spin" aria-hidden /> {t('Checking its qualities')}
               </p>
             )}
             <LookInside act={act} link={link} />

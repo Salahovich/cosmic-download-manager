@@ -9,7 +9,7 @@
 }
 
 .row[data-grouped] {
-  margin-left: 26px;
+  margin-inline-start: 26px;
 }
 
 .group-name {
@@ -29,7 +29,7 @@
 }
 
 [aria-expanded='true'] .chevron {
-  rotate: 90deg;
+  rotate: calc(var(--way) * 90deg);
 }
 
 .group-icon {

@@ -1,7 +1,8 @@
 import { type PointerEvent, type RefObject, useState } from 'react'
 import { ROWS } from './Blocks'
+import { rtl } from '../lib/lang'
 
-/** A place in a picture, from 0 to 1 each way. */
+/** A place in a picture, from 0 to 1 each way. The first 0 is where a line of text begins. */
 interface Place {
   x: number
   y: number
@@ -12,7 +13,8 @@ export function usePointer(picture: RefObject<HTMLElement | null>) {
   const [place, setPlace] = useState<Place>()
   const onPointerMove = ({ clientX, clientY }: PointerEvent): void => {
     const box = picture.current!.getBoundingClientRect()
-    setPlace({ x: within((clientX - box.x) / box.width), y: within((clientY - box.y) / box.height) })
+    const x = (clientX - box.x) / box.width
+    setPlace({ x: within(rtl ? 1 - x : x), y: within((clientY - box.y) / box.height) })
   }
   return { place, handlers: { onPointerMove, onPointerLeave: () => setPlace(undefined) } }
 }
@@ -39,7 +41,7 @@ export function PartTip({ place: { x, y }, above, title, lines }: TipProps) {
       className="chart-tip part-tip"
       data-left={x > 0.5 || undefined}
       data-above={(above && y >= 0.5) || undefined}
-      style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+      style={{ insetInlineStart: `${x * 100}%`, top: `${y * 100}%` }}
     >
       <strong>{title}</strong>
       {lines.map((line) => (

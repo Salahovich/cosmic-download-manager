@@ -13,6 +13,7 @@ import { formatBytes } from '../lib/format'
 import { archiveName, archiveOf, isMagnet, isSameLink, kindOf } from '../lib/links'
 import { fitQuality } from '../lib/quality'
 import { siteOf } from '../lib/sites'
+import { t } from '../lib/lang'
 
 /** What can be chosen for a download before it starts. */
 export interface Options {
@@ -84,7 +85,7 @@ export function answer(
     return all.map((link) => {
       if (link.url !== url) return link
       if (link.grabbed && info.page && !info.video)
-        return { ...link, asking: false, problem: 'This is a page, not a file' }
+        return { ...link, asking: false, problem: t('This is a page, not a file') }
       return { ...link, info, asking: false, ...(!link.renamed && { name: info.name }) }
     })
   }
@@ -152,7 +153,9 @@ export const optionsOf = (link: StagedLink, common: Options): Options => ({ ...c
 export function agentTitle(links: Pick<StagedLink, 'asked'>[]): string | undefined {
   const agent = links[0]?.asked?.agent
   if (!agent || links.some((link) => link.asked?.agent !== agent)) return undefined
-  return `${agent} asks for ${links.length === 1 ? 'a download' : `${links.length} downloads`}`
+  return links.length === 1
+    ? t('{0} asks for a download', agent)
+    : t('{1} asks for {0} downloads', links.length, agent)
 }
 
 /** Whether the link can be downloaded as it is now. */
@@ -173,11 +176,13 @@ export const takesSome = (link: StagedLink): boolean => isArchive(link) && Boole
 export function noteOf(link: StagedLink): string | undefined {
   const { info, skip } = link
   if (!isArchive(link) || !info?.files) return undefined
-  if (!takesSome(link)) return `The ${archiveName(archiveOf(info.name))} file stays as it is`
-  if (!bringsOthers(info.files, skip)) return 'They come unpacked'
+  if (!takesSome(link)) return t('The {0} file stays as it is', archiveName(archiveOf(info.name)))
+  if (!bringsOthers(info.files, skip)) return t('They come unpacked')
   const needed = formatBytes(neededFor(info.files, skip))
   const all = formatBytes(info.size!)
-  return needed === all ? `Packed together, needs all ${all}` : `Packed together, needs ${needed} of ${all}`
+  return needed === all
+    ? t('Packed together, needs all {0}', all)
+    : t('Packed together, needs {0} of {1}', needed, all)
 }
 
 /** Whether there is more than one file to choose from. */

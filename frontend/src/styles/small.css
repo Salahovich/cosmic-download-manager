@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  padding-left: 14px;
+  padding-inline-start: 14px;
   color: var(--muted);
   font-size: 13px;
   --wails-draggable: drag;
@@ -62,7 +62,7 @@
 
 .small-check {
   position: absolute;
-  right: -8px;
+  inset-inline-end: -8px;
   bottom: -7px;
   padding: 2px;
   border-radius: 50%;
@@ -140,7 +140,7 @@
 }
 
 .small-amount span {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .small-check[data-bad] {
@@ -150,7 +150,7 @@
 
 .small-place .security {
   flex: none;
-  margin-right: 16px;
+  margin-inline-end: 16px;
   color: var(--text);
 }
 

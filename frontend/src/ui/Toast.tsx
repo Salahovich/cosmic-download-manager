@@ -1,5 +1,6 @@
 import { Check, CircleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { say as translated, t } from '../lib/lang'
 
 interface Message {
   text: string
@@ -20,7 +21,7 @@ export const forgive = (): void => hide?.()
 
 export const copy = async (text: string, what: string): Promise<void> => {
   await navigator.clipboard.writeText(text)
-  say(`${what} copied`)
+  say(t('{0} copied', what))
 }
 
 /** Where messages appear. The app has one of these. */
@@ -57,9 +58,14 @@ export function Toast() {
           data-gone={gone || undefined}
         >
           {message.problem ? <CircleAlert size={16} aria-hidden /> : <Check size={15} aria-hidden />}
-          <span>{message.text}</span>
+          <span>{translated(message.text)}</span>
           {message.problem && (
-            <button type="button" className="icon-button" aria-label="Dismiss" onClick={() => setGone(true)}>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t('Dismiss')}
+              onClick={() => setGone(true)}
+            >
               <X size={14} />
             </button>
           )}

@@ -5,16 +5,17 @@ import { Dialog } from '../ui/Dialog'
 import { Logo } from '../ui/Logo'
 import { type SectionProps, Setting, Switch } from './parts'
 import { run } from '../ui/run'
+import { t } from '../lib/lang'
 
 const SHORTCUTS: [keys: string, does: string][] = [
-  ['Ctrl V', 'Add the links you copied'],
-  ['Ctrl N', 'Add a new download'],
-  ['Ctrl F', 'Search downloads'],
-  ['Ctrl A', 'Select all downloads in the list'],
-  ['Ctrl click', 'Select one more download'],
-  ['Shift click', 'Select everything up to here'],
-  ['Delete', 'Remove the selected downloads'],
-  ['Esc', 'Clear the selection'],
+  ['Ctrl V', t('Add the links you copied')],
+  ['Ctrl N', t('Add a new download')],
+  ['Ctrl F', t('Search downloads')],
+  ['Ctrl A', t('Select all downloads in the list')],
+  [t('Ctrl click'), t('Select one more download')],
+  [t('Shift click'), t('Select everything up to here')],
+  ['Delete', t('Remove the selected downloads')],
+  ['Esc', t('Clear the selection')],
 ]
 
 export function AboutSection({ settings, save }: SectionProps) {
@@ -27,7 +28,9 @@ export function AboutSection({ settings, save }: SectionProps) {
         <div>
           <h3>Cosmic {__APP_VERSION__}</h3>
           <p className="note">
-            Website logos are trademarks of their owners. They show where a file came from, nothing more.
+            {t(
+              'Website logos are trademarks of their owners. They show where a file came from, nothing more.',
+            )}
           </p>
         </div>
       </div>
@@ -39,7 +42,7 @@ export function AboutSection({ settings, save }: SectionProps) {
                 className="button button-primary"
                 onClick={() => void run(() => backend.installUpdate())}
               >
-                Restart now
+                {t('Restart now')}
               </button>
             ) : (
               <button
@@ -47,16 +50,16 @@ export function AboutSection({ settings, save }: SectionProps) {
                 disabled={update.looking}
                 onClick={() => void run(() => backend.lookForUpdate())}
               >
-                Check now
+                {t('Check now')}
               </button>
             )}
           </Setting>
           <Setting
-            title="Update by itself"
-            note="Looks twice a day, and installs a new version when you quit Cosmic."
+            title={t('Update by itself')}
+            note={t('Looks twice a day, and installs a new version when you quit Cosmic.')}
           >
             <Switch
-              label="Update by itself"
+              label={t('Update by itself')}
               checked={settings.autoUpdate}
               onChange={(autoUpdate) => save({ autoUpdate })}
             />
@@ -64,11 +67,11 @@ export function AboutSection({ settings, save }: SectionProps) {
         </>
       )}
       <div className="settings-group">
-        <h3>Keyboard</h3>
+        <h3>{t('Keyboard')}</h3>
         <dl className="shortcuts">
           {SHORTCUTS.map(([keys, does]) => (
             <div key={keys}>
-              <dt>
+              <dt className="keys">
                 {keys.split(' ').map((key) => (
                   <kbd key={key}>{key}</kbd>
                 ))}
@@ -78,16 +81,16 @@ export function AboutSection({ settings, save }: SectionProps) {
           ))}
         </dl>
       </div>
-      <Setting title="Licences" note="Cosmic contains free software by many people.">
+      <Setting title={t('Licences')} note={t('Cosmic contains free software by many people.')}>
         <button
           className="button"
           onClick={() => void run(async () => setLicences(await (await fetch('/licenses.txt')).text()))}
         >
-          Show
+          {t('Show')}
         </button>
       </Setting>
       {licences && (
-        <Dialog title="Licences" className="licences" onClose={() => setLicences(undefined)}>
+        <Dialog title={t('Licences')} className="licences" onClose={() => setLicences(undefined)}>
           {() => (
             // The keyboard can scroll it.
             <pre tabIndex={0} data-focus>

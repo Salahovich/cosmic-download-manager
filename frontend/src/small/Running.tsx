@@ -13,6 +13,7 @@ import { siteOf } from '../lib/sites'
 import { isSnoozed } from '../lib/waiting'
 import { run } from '../ui/run'
 import { close } from './window'
+import { say, t } from '../lib/lang'
 
 /** The states after that: on its way, waiting, failed, or finished. */
 export function Running({ download, first }: { download: Download; first: boolean }) {
@@ -69,8 +70,8 @@ export function Running({ download, first }: { download: Download; first: boolea
         <div key="finished" className="small-middle" role="status">
           <p>
             {average > 0
-              ? `Done in ${formatDuration(download.seconds)}, at ${formatSpeed(average)}`
-              : 'Your file is ready'}
+              ? t('Done in {0}, at {1}', formatDuration(download.seconds), formatSpeed(average))
+              : t('Your file is ready')}
           </p>
           <div className="small-place">
             <SecurityMark download={download} size={14} />
@@ -80,7 +81,7 @@ export function Running({ download, first }: { download: Download; first: boolea
       ) : failure ? (
         <div key="failed" className="small-middle" role="alert">
           <p className="small-problem">
-            {failure.message} <span>{failure.advice}</span>
+            {say(failure.message)} <span>{say(failure.advice)}</span>
           </p>
         </div>
       ) : (
@@ -89,14 +90,14 @@ export function Running({ download, first }: { download: Download; first: boolea
             {progress !== undefined && <strong>{Math.floor(progress * 100)}%</strong>}
             <span>{formatAmount(download)}</span>
           </p>
-          <Bar label={`Progress of ${name}`} progress={progress} active={status === 'active'} />
+          <Bar label={t('Progress of {0}', name)} progress={progress} active={status === 'active'} />
         </div>
       )}
       {asking ? (
         <div className="small-actions">
-          <p>{complete ? 'Delete this file?' : 'Stop and delete this download?'}</p>
+          <p>{complete ? t('Delete this file?') : t('Stop and delete this download?')}</p>
           <button className="button" autoFocus onClick={() => setAsking(false)}>
-            Keep
+            {t('Keep')}
           </button>
           <button
             className="button button-danger"
@@ -104,19 +105,19 @@ export function Running({ download, first }: { download: Download; first: boolea
               void run(() => backend.remove(ids, { deleteFiles: true })).then((worked) => worked && close())
             }
           >
-            Delete
+            {t('Delete')}
           </button>
         </div>
       ) : (
         <div className="small-actions">
           <button className="button button-red" onClick={() => setAsking(true)}>
-            <Trash2 size={15} /> Delete
+            <Trash2 size={15} /> {t('Delete')}
           </button>
           <span className="small-space" />
           {complete ? (
             <>
               <button className="button" onClick={() => void run(() => backend.showInFolder(download.id))}>
-                <FolderOpen size={15} /> Show in folder
+                <FolderOpen size={15} /> {t('Show in folder')}
               </button>
               {!blocked && (
                 <button
@@ -126,28 +127,28 @@ export function Running({ download, first }: { download: Download; first: boolea
                     void run(() => backend.open(download.id)).then((worked) => worked && close())
                   }
                 >
-                  <ExternalLink size={15} /> Open
+                  <ExternalLink size={15} /> {t('Open')}
                 </button>
               )}
             </>
           ) : status === 'active' || status === 'queued' ? (
             <>
               <button className="button" onClick={() => void run(() => backend.pause(ids))}>
-                <Pause size={15} /> Pause
+                <Pause size={15} /> {t('Pause')}
               </button>
               {(snoozed || (status === 'queued' && download.oneByOne)) && (
                 <button
                   className="button button-primary"
                   onClick={() => void run(() => backend.startNow(ids))}
                 >
-                  <Play size={15} /> Start now
+                  <Play size={15} /> {t('Start now')}
                 </button>
               )}
             </>
           ) : (
             <button className="button button-primary" onClick={() => void run(() => backend.resume(ids))}>
               {status === 'failed' ? <RotateCw size={15} /> : <Play size={15} />}
-              {status === 'failed' ? 'Try again' : 'Resume'}
+              {status === 'failed' ? t('Try again') : t('Resume')}
             </button>
           )}
         </div>

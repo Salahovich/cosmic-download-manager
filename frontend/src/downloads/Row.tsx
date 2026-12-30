@@ -36,26 +36,27 @@ import { SiteIcon } from '../icons/SiteIcon'
 import { siteOf } from '../lib/sites'
 import { useFinishMotion } from './useFinishMotion'
 import { formatSoon, isSnoozed } from '../lib/waiting'
+import { many, say, t } from '../lib/lang'
 
 export function stateOf(download: Download): string {
   switch (download.status) {
     case 'active':
-      if (download.step === 'joining') return 'Joining'
-      if (download.step === 'looking') return 'Looking'
-      if (download.step === 'unpacking') return 'Unpacking'
-      if (isChecking(download)) return 'Download complete'
-      if (download.step) return 'Preparing'
+      if (download.step === 'joining') return t('Joining')
+      if (download.step === 'looking') return t('Looking')
+      if (download.step === 'unpacking') return t('Unpacking')
+      if (isChecking(download)) return t('Download complete')
+      if (download.step) return t('Preparing')
       if (download.speed) return formatSpeed(download.speed)
-      return download.torrent && !download.torrent.peers ? 'Looking' : 'Connecting'
+      return download.torrent && !download.torrent.peers ? t('Looking') : t('Connecting')
     case 'queued':
-      if (isSnoozed(download)) return 'Snoozed'
-      if (download.step === 'offline') return 'No internet'
-      if (download.startAt) return 'Up next'
-      return download.oneByOne ? 'In queue' : 'Waiting'
+      if (isSnoozed(download)) return t('Snoozed')
+      if (download.step === 'offline') return t('No internet')
+      if (download.startAt) return t('Up next')
+      return download.oneByOne ? t('In queue') : t('Waiting')
     case 'paused':
-      return 'Paused'
+      return t('Paused')
     case 'failed':
-      return 'Failed'
+      return t('Failed')
     case 'finished':
       return formatDateTime(download.finishedAt ?? download.addedAt)
   }
@@ -68,14 +69,14 @@ export const beneathOf = (download: Download): string =>
     : download.status === 'active'
       ? timeLeftOf(download) || lookingFor(download)
       : download.step === 'offline'
-        ? 'Starts when it is back'
+        ? t('Starts when it is back')
         : ''
 
 /** A torrent begins with nobody. */
 const lookingFor = ({ step, torrent, speed }: Download): string => {
   if (!torrent || speed) return ''
-  if (step === 'looking') return 'For its files'
-  return !step && !torrent.peers ? 'For people' : ''
+  if (step === 'looking') return t('For its files')
+  return !step && !torrent.peers ? t('For people') : ''
 }
 
 /** The state, with an icon while it waits for a time or for its turn. */
@@ -144,7 +145,11 @@ export const Row = memo(function Row(props: ItemProps) {
       style={arrivalStyle(arrival)}
     >
       <div className="row-head">
-        <Checkbox label={`Select ${name}`} checked={selected} onChange={(range) => onSelect(id, range)} />
+        <Checkbox
+          label={t('Select {0}', name)}
+          checked={selected}
+          onChange={(range) => onSelect(id, range)}
+        />
         {/* All of it can be clicked. For the keyboard, the name is the button. */}
         <div className="row-main" onClick={clickOf(props)}>
           <span className="row-icon" data-icon>
@@ -164,7 +169,7 @@ export const Row = memo(function Row(props: ItemProps) {
                 {amount}
               </span>
               {agent && (
-                <span title={`${agent} asked for it`}>
+                <span title={t('{0} asked for it', agent)}>
                   <AgentIcon name={agent} size={13} />
                   {agent}
                 </span>
@@ -172,43 +177,43 @@ export const Row = memo(function Row(props: ItemProps) {
               {verdict && (
                 <span className="row-verdict" data-verdict={verdict}>
                   <Fingerprint size={13} aria-hidden />
-                  {verdict === 'matches' ? 'Checksum fits' : 'Wrong checksum'}
+                  {verdict === 'matches' ? t('Checksum fits') : t('Wrong checksum')}
                 </span>
               )}
               {torrent && status === 'active' && torrent.peers > 0 && (
-                <span title={`${torrent.peers} connected, ${torrent.seeds} of them have everything`}>
+                <span title={t('{0} connected, {1} of them have everything', torrent.peers, torrent.seeds)}>
                   <Users size={13} aria-hidden />
-                  {torrent.peers === 1 ? '1 person' : `${torrent.peers} people`}
+                  {many(torrent.peers, '{0} person', '{0} people')}
                 </span>
               )}
               {torrent && (torrent.sharing || torrent.uploadSpeed > 0) && (
-                <span title="What others get from you">
+                <span title={t('What others get from you')}>
                   <ArrowUp size={13} aria-hidden />
-                  {torrent.uploadSpeed ? formatSpeed(torrent.uploadSpeed) : 'Sharing'}
+                  {torrent.uploadSpeed ? formatSpeed(torrent.uploadSpeed) : t('Sharing')}
                 </span>
               )}
               {average > 0 && (
                 <>
-                  <span title="Average speed">
+                  <span title={t('Average speed')}>
                     <Zap size={13} aria-hidden />
                     {formatSpeed(average)}
                   </span>
-                  <span title="How long it took">
+                  <span title={t('How long it took')}>
                     <Timer size={13} aria-hidden />
                     {formatDuration(download.seconds)}
                   </span>
                 </>
               )}
               {showsQuality && (
-                <span title="Quality">
+                <span title={t('Quality')}>
                   <MonitorPlay size={13} aria-hidden />
                   {qualityName(quality)}
                 </span>
               )}
               {showsLimit && (
-                <span title="This download has its own speed limit">
+                <span title={t('This download has its own speed limit')}>
                   <Gauge size={13} aria-hidden />
-                  {speedLimit ? `Max ${formatLimit(speedLimit)}` : 'No limit'}
+                  {speedLimit ? t('Max {0}', formatLimit(speedLimit)) : t('No limit')}
                 </span>
               )}
             </span>
@@ -231,7 +236,7 @@ export const Row = memo(function Row(props: ItemProps) {
       {!finished && <Progress download={download} onClick={() => onToggle(id)} />}
       {failure && (
         <p className="row-failure">
-          {failure.message} <span>{failure.advice}</span>
+          {say(failure.message)} <span>{say(failure.advice)}</span>
         </p>
       )}
       {detailed && <RowDetails download={download} open={open} onGone={forget} />}

@@ -1,3 +1,4 @@
+import { keptLanguage } from '../../lib/lang'
 import type { Browser, Settings, ToolsStatus } from '../types'
 import { MB } from './chance'
 
@@ -12,6 +13,8 @@ export const DEFAULTS: Settings = {
   speedLimit: 0,
   theme: 'system',
   palette: 'cosmic',
+  // The page begins again in another language, and the simulator begins with it.
+  language: keptLanguage(),
   density: 'comfortable',
   layout: 'list',
   partsView: 'blocks',

@@ -1,4 +1,5 @@
 import type { Download, Kind } from '../backend/types'
+import { t } from './lang'
 
 export type View = 'all' | 'unfinished' | 'finished' | 'failed' | Kind
 
@@ -6,17 +7,17 @@ export type View = 'all' | 'unfinished' | 'finished' | 'failed' | Kind
 export type Page = View | 'stats' | 'settings'
 
 export const VIEW_NAMES: Record<View, string> = {
-  all: 'All downloads',
-  unfinished: 'In progress',
-  finished: 'Finished',
-  failed: 'Failed',
-  video: 'Videos',
-  audio: 'Sounds',
-  image: 'Images',
-  document: 'Documents',
-  archive: 'Archives',
-  program: 'Programs',
-  other: 'Other files',
+  all: t('All downloads'),
+  unfinished: t('In progress'),
+  finished: t('Finished'),
+  failed: t('Failed'),
+  video: t('Videos'),
+  audio: t('Sounds'),
+  image: t('Images'),
+  document: t('Documents'),
+  archive: t('Archives'),
+  program: t('Programs'),
+  other: t('Other files'),
 }
 
 export const KINDS: Kind[] = ['video', 'image', 'audio', 'document', 'program', 'archive', 'other']
