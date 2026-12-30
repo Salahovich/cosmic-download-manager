@@ -7,6 +7,7 @@ Status: built, for direct links, video sites and torrents. [Not done yet](#not-d
 | The states of a download, splitting, writing, limits, the security check | [engine.md](engine.md) |
 | Video sites, torrents, archives and whole websites | [sources.md](sources.md) |
 | The extension and the small window | [browser-extension.md](browser-extension.md) |
+| How AI agents download files | [agents.md](agents.md) |
 | The calls between the interface and the engine, long lists, motion | [interface.md](interface.md) |
 | Tests, the installer and updates | [development.md](development.md) |
 
@@ -15,7 +16,7 @@ Status: built, for direct links, video sites and torrents. [Not done yet](#not-d
 Downloads files from `http` and `https` links, [videos from pages](sources.md#video-sites) such as YouTube, and [torrents](sources.md#torrents):
 several files at once, several connections per file, pause and resume, a queue, a global speed limit
 and one per download, a history, and statistics. An [extension](browser-extension.md) hands over downloads
-from browsers. Everything survives a restart or a crash.
+from browsers, and [AI agents](agents.md) can ask for some. Everything survives a restart or a crash.
 
 Not in v1: live streams, FTP and SFTP. [Later sources](#later-sources)
 says where they fit. DRM-protected video is never supported.
@@ -45,6 +46,8 @@ from a command line.
 | `internal/assoc` | Offers Cosmic to Windows for magnet links and `.torrent` files | Know what a torrent is |
 | `internal/tools` | Installs, updates and runs yt-dlp, Deno and FFmpeg | Know about videos |
 | `internal/browser` | Connects browsers: passes on what the extension asks, writes its files, knows which browsers there are | Know about downloads |
+| `internal/agent` | Speaks MCP with AI agents and passes on what they ask, adds Cosmic to their apps | Decide what an agent may do |
+| `internal/door` | Brings questions of the programs that browsers and agents start to the running Cosmic | Know what they mean |
 | `extension` | The extension itself, as files inside the program | Hold any download logic |
 | `internal/secret` | Locks text with the key of the Windows user | |
 | `internal/icons` | Gets the icons of websites and keeps them on disk | Ask anyone but the site itself |
@@ -71,7 +74,7 @@ that, and that no file of the project is longer than 350 lines ([structure](../i
 | `add` | The form for new downloads, in the window and in the small window |
 | `downloads` | The list, its toolbar, its motion and its dialogs |
 | `stats`, `settings` | The two other pages |
-| `small` | The window of one download from a browser |
+| `small` | The window of one download from a browser or an AI agent |
 | `app` | The main window, which puts all of it together |
 | `styles` | The looks, one file for each part. Their order in `index.css` matters |
 
@@ -111,6 +114,8 @@ Links can contain secret tokens. They are stored for resuming, but never written
 - Every finished file is [checked](engine.md#security-check) by the antivirus, for its type and for its publisher, and Cosmic does not
   open one that is dangerous.
 - Only the extension with the right id may start Cosmic from a browser, and Cosmic takes only web links from it.
+- AI agents may only ask, unless the person lets them start downloads. They never open, change or delete a finished
+  file, see [AI agents](agents.md).
 - Certificates are always checked. There is no switch to turn that off.
 - Nothing from the internet is ever shown in the app window.
 

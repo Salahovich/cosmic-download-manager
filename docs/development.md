@@ -18,6 +18,8 @@ How Cosmic is checked and how it gets to people. The [overview](architecture.md)
   while sharing. Nothing leaves the computer.
 - **The extension.** `node --test "extension/*.test.js"` checks what it catches, and which stream belongs to a video. The
   Go tests play the browser.
+- **AI agents.** A client of the protocol plays the agent and the test plays the person. Another test adds Cosmic to settings
+  files with comments, with other servers and with mistakes in them.
 - **The security check.** Files that pretend to be something else, a changed program, many checks at once, and threads that
   other parts of Windows have used. The engine tests replace the check, so they do not wake the antivirus.
 - **The structure.** No file is too long, the engine does not know the window, and the folders of the interface only use
@@ -36,9 +38,10 @@ replace itself.
 
 **Installing over a running Cosmic.** The installer starts `cosmic … --quit`. The Cosmic that is open gets that
 message, saves its work and ends. The installer waits until the file is free, writes the new program next to the old
-one, and only then swaps them.
+one, and only then swaps them. Apps with [AI agents](agents.md) keep a Cosmic of their own open, which does not end for that. Then
+the old program only gets another name, and the next update deletes it.
 
-**Uninstalling.** `--uninstall` takes Cosmic out of the browsers, out of the start of Windows and out of the programs
+**Uninstalling.** `--uninstall` takes Cosmic out of the browsers and the apps with AI agents, out of the start of Windows and out of the programs
 for torrents. The list, the settings and the history stay unless the person ticks a box. Downloaded files always stay,
 and so does everything in the folder of the program that the installer did not put there.
 

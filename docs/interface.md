@@ -32,6 +32,9 @@ How the interface talks to the engine, and the rules it is built by. The [overvi
 | `onReveal` | event `reveal` | The main window shows this download |
 | `browsers`, `onBrowsers` | `Browsers() []Browser`, event `browsers` | The event comes when an extension speaks |
 | `setUpBrowser`, `disconnectBrowser`, `showExtension` | `SetUpBrowser(id)`, `DisconnectBrowser(id)`, `ShowExtension(id)` | |
+| `agents`, `onAgents` | `Agents() AgentsState`, event `agents` | Apps with [AI agents](agents.md), and what agents did |
+| `setUpAgent`, `disconnectAgent` | `SetUpAgent(id)`, `DisconnectAgent(id)` | |
+| `declined` | `Declined(questions)` | The person closed the form with links from agents |
 
 The engine reports changes as they happen. `app` collects them and sends at most 4 events a second,
 each with only the downloads that changed and a running number. A small adapter in the interface
