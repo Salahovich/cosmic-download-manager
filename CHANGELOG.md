@@ -3,6 +3,12 @@
 Each version has its own part here, with one line for each change. People read these lines on the page of the release and
 in Cosmic, before they update. A version without them is not published.
 
+## 0.3.0
+
+- Three bandwidth modes (Slow, Moderate and Unlimited) in the sidebar, with customizable Slow and Moderate speeds under Settings, Speed limits.
+- Smoother sliding toggles across Settings and Statistics, and clearer line separation between settings rows.
+- Fixed the sidebar collapse button occasionally requiring a double click, layout jumps when switching Settings tabs, collapsible row dividers appearing late, and redundant reloads when picking the system language.
+
 ## 0.2.0
 
 - AI agents can now download files through Cosmic over MCP, with one-click setup for Claude, Codex, Cursor, VS Code and Gemini CLI, and every request shown to you first by default.
