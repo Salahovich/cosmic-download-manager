@@ -3,6 +3,7 @@ import { backend } from '../backend'
 import type { OwnLimit, TorrentApp } from '../backend/types'
 import { MB, SpeedInput } from '../fields/LimitField'
 import { Select } from '../ui/Select'
+import { settingsCache } from './cache'
 import { type SectionProps, Setting, Switch } from './parts'
 import { run } from '../ui/run'
 import { t } from '../lib/lang'
@@ -11,9 +12,16 @@ export function TorrentsSection({ settings, save }: SectionProps) {
   /** Empty for a moment while the person types another one. */
   const [limit, setLimit] = useState<OwnLimit>(settings.uploadLimit || MB)
   const limited = settings.uploadLimit > 0
-  const [app, setApp] = useState<TorrentApp>()
+  const [app, setApp] = useState<TorrentApp | undefined>(settingsCache.torrentApp)
   useEffect(() => {
-    const look = (): void => void backend.torrentApp().then(setApp, () => {})
+    const look = (): void =>
+      void backend.torrentApp().then(
+        (found) => {
+          settingsCache.torrentApp = found
+          setApp(found)
+        },
+        () => {},
+      )
     look()
     // The person may come back from the settings of Windows.
     window.addEventListener('focus', look)
@@ -67,7 +75,13 @@ export function TorrentsSection({ settings, save }: SectionProps) {
         <Switch
           label={t('Open torrents with Cosmic')}
           checked={app?.on ?? false}
-          onChange={(on) => void run(async () => setApp(await backend.setTorrentApp(on)))}
+          onChange={(on) =>
+            void run(async () => {
+              const next = await backend.setTorrentApp(on)
+              settingsCache.torrentApp = next
+              setApp(next)
+            })
+          }
         />
       </Setting>
       {app?.on && !chosen && (

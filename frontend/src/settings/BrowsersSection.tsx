@@ -6,13 +6,21 @@ import type { Browser } from '../backend/types'
 import { CopyLine } from '../ui/CopyLine'
 import { Dialog } from '../ui/Dialog'
 import { folderName, formatWhen } from '../lib/format'
+import { settingsCache } from './cache'
 import { type SectionProps, Setting, Switch } from './parts'
 import { t } from '../lib/lang'
 
 /** Which browsers there are, up to date while their extensions speak. */
 function useBrowsers(): { browsers?: Browser[]; look: () => void } {
-  const [browsers, setBrowsers] = useState<Browser[]>()
-  const look = useCallback(() => void backend.browsers().then(setBrowsers), [])
+  const [browsers, setBrowsers] = useState<Browser[] | undefined>(settingsCache.browsers)
+  const look = useCallback(
+    () =>
+      void backend.browsers().then((found) => {
+        settingsCache.browsers = found
+        setBrowsers(found)
+      }),
+    [],
+  )
   useEffect(() => {
     look()
     return backend.onBrowsers(look)
@@ -44,71 +52,75 @@ export function BrowsersSection({ settings, save }: SectionProps) {
           'The extension hands downloads from your browser to Cosmic. A right click on a link, a picture or a page with a video does the same.',
         )}
       </p>
-      {browsers?.map((browser) => (
-        <div key={browser.id} className="browser">
-          {browser.icon ? <img src={browser.icon} alt="" /> : <Globe aria-hidden />}
-          <div>
-            <h3>{browser.name}</h3>
-            <p>{statusOf(browser)}</p>
-          </div>
-          <div className="browser-actions">
-            {browser.setUp && (
-              <button
-                className="button button-quiet"
-                aria-label={t('Disconnect {0}', browser.name)}
-                onClick={() => void run(() => backend.disconnectBrowser(browser.id)).then(look)}
-              >
-                {t('Disconnect')}
-              </button>
-            )}
-            <button
-              className="button"
-              aria-label={
-                browser.setUp ? t('Show the steps for {0}', browser.name) : t('Set up {0}', browser.name)
-              }
-              onClick={() => (browser.setUp ? setHelping(browser.id) : setUp(browser.id))}
-            >
-              {browser.setUp ? t('Show steps') : t('Set up')}
-            </button>
-          </div>
-        </div>
-      ))}
-      {browsers?.length === 0 && (
-        <p className="settings-none">
-          {t(
-            'Cosmic found no browser it can work with. It knows Chrome, Edge, Firefox, Opera, Opera GX, Brave, Vivaldi, Chromium, LibreWolf, Waterfox, Zen and Floorp.',
+      {browsers && (
+        <>
+          {browsers.map((browser) => (
+            <div key={browser.id} className="browser">
+              {browser.icon ? <img src={browser.icon} alt="" /> : <Globe aria-hidden />}
+              <div>
+                <h3>{browser.name}</h3>
+                <p>{statusOf(browser)}</p>
+              </div>
+              <div className="browser-actions">
+                {browser.setUp && (
+                  <button
+                    className="button button-quiet"
+                    aria-label={t('Disconnect {0}', browser.name)}
+                    onClick={() => void run(() => backend.disconnectBrowser(browser.id)).then(look)}
+                  >
+                    {t('Disconnect')}
+                  </button>
+                )}
+                <button
+                  className="button"
+                  aria-label={
+                    browser.setUp ? t('Show the steps for {0}', browser.name) : t('Set up {0}', browser.name)
+                  }
+                  onClick={() => (browser.setUp ? setHelping(browser.id) : setUp(browser.id))}
+                >
+                  {browser.setUp ? t('Show steps') : t('Set up')}
+                </button>
+              </div>
+            </div>
+          ))}
+          {browsers.length === 0 && (
+            <p className="settings-none">
+              {t(
+                'Cosmic found no browser it can work with. It knows Chrome, Edge, Firefox, Opera, Opera GX, Brave, Vivaldi, Chromium, LibreWolf, Waterfox, Zen and Floorp.',
+              )}
+            </p>
           )}
-        </p>
+          <Setting
+            title={t('Ask before downloading')}
+            note={t(
+              'Shows the new download first, so you can choose its name, folder and time. Without it, files start at once.',
+            )}
+          >
+            <Switch
+              label={t('Ask before downloading from a browser')}
+              checked={settings.askBrowserLinks}
+              onChange={(askBrowserLinks) => save({ askBrowserLinks })}
+            />
+          </Setting>
+          <Setting
+            title={t('Small window')}
+            note={t(
+              'Shows a download from a browser in a window of its own, from the first question to the finished file.',
+            )}
+          >
+            <Switch
+              label={t('Small window for downloads from a browser')}
+              checked={settings.smallWindow}
+              onChange={(smallWindow) => save({ smallWindow })}
+            />
+          </Setting>
+          <p className="settings-none">
+            {t(
+              'With a link, the extension sends the cookies of its website, so files that need your sign-in work too. Cosmic keeps them locked on this computer, shows them only to that website, and deletes them when the download is finished.',
+            )}
+          </p>
+        </>
       )}
-      <Setting
-        title={t('Ask before downloading')}
-        note={t(
-          'Shows the new download first, so you can choose its name, folder and time. Without it, files start at once.',
-        )}
-      >
-        <Switch
-          label={t('Ask before downloading from a browser')}
-          checked={settings.askBrowserLinks}
-          onChange={(askBrowserLinks) => save({ askBrowserLinks })}
-        />
-      </Setting>
-      <Setting
-        title={t('Small window')}
-        note={t(
-          'Shows a download from a browser in a window of its own, from the first question to the finished file.',
-        )}
-      >
-        <Switch
-          label={t('Small window for downloads from a browser')}
-          checked={settings.smallWindow}
-          onChange={(smallWindow) => save({ smallWindow })}
-        />
-      </Setting>
-      <p className="settings-none">
-        {t(
-          'With a link, the extension sends the cookies of its website, so files that need your sign-in work too. Cosmic keeps them locked on this computer, shows them only to that website, and deletes them when the download is finished.',
-        )}
-      </p>
       {helped && <BrowserSteps browser={helped} onClose={() => setHelping(undefined)} />}
     </>
   )

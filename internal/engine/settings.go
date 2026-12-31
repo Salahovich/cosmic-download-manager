@@ -26,6 +26,21 @@ func (e *Engine) UpdateSettings(changes map[string]json.RawMessage) error {
 	next.Connections = clampConnections(next.Connections)
 	next.Tries = min(max(next.Tries, 1), 100)
 	next.SpeedLimit, next.UploadLimit = max(next.SpeedLimit, 0), max(next.UploadLimit, 0)
+	_, modeGiven := changes["speedMode"]
+	_, slowGiven := changes["slowSpeed"]
+	_, moderateGiven := changes["moderateSpeed"]
+	_, limitGiven := changes["speedLimit"]
+	if limitGiven && !modeGiven && !slowGiven && !moderateGiven {
+		if next.SpeedLimit == 0 {
+			next.SpeedMode = model.SpeedUnlimited
+		} else if next.SpeedMode == model.SpeedSlow {
+			next.SlowSpeed = next.SpeedLimit
+		} else {
+			next.SpeedMode = model.SpeedModerate
+			next.ModerateSpeed = next.SpeedLimit
+		}
+	}
+	next.NormalizeSpeed()
 	if err := proxyOf(next).Check(); err != nil {
 		e.mu.Unlock()
 		return err

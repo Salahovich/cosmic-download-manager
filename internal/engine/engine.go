@@ -129,6 +129,11 @@ func open(database, downloadsFolder string, events Events, box toolbox) (*Engine
 		db.Close()
 		return nil, err
 	}
+	if e.settings.SpeedMode == model.SpeedUnlimited && e.settings.SpeedLimit > 0 {
+		e.settings.SpeedMode = model.SpeedModerate
+		e.settings.ModerateSpeed = e.settings.SpeedLimit
+	}
+	e.settings.NormalizeSpeed()
 	e.global = fetch.NewLimiter(e.settings.SpeedLimit)
 	e.client.SetProxy(e.Proxy)
 	e.client.SetOffline(func() bool { return e.outage.known() })

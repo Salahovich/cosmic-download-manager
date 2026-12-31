@@ -4,12 +4,21 @@ import type { UpdateStatus } from '../backend/types'
 import { formatBytes, formatWhen } from '../lib/format'
 import { say, t } from '../lib/lang'
 
-/** What is known about a newer Cosmic. Undefined for a moment at first. */
+let lastStatus: UpdateStatus | undefined
+
+/** What is known about a newer Cosmic. Keeps the last known value across tab switches. */
 export function useUpdates(): UpdateStatus | undefined {
-  const [status, setStatus] = useState<UpdateStatus>()
+  const [status, setStatus] = useState<UpdateStatus | undefined>(lastStatus)
   useEffect(() => {
-    const stop = backend.onUpdates(setStatus)
-    void backend.updates().then((now) => setStatus((newer) => newer ?? now))
+    const remember = (next: UpdateStatus): void => {
+      lastStatus = next
+      setStatus(next)
+    }
+    const stop = backend.onUpdates(remember)
+    void backend.updates().then((now) => {
+      lastStatus ??= now
+      setStatus((newer) => newer ?? now)
+    })
     return stop
   }, [])
   return status

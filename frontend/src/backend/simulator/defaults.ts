@@ -11,6 +11,9 @@ export const DEFAULTS: Settings = {
   connections: 0,
   tries: 5,
   speedLimit: 0,
+  speedMode: 'unlimited',
+  slowSpeed: MB,
+  moderateSpeed: 5 * MB,
   theme: 'system',
   palette: 'cosmic',
   // The page begins again in another language, and the simulator begins with it.
@@ -58,3 +61,28 @@ export const browser = (id: string, name: string, page: string, folder: string):
 })
 
 export const TOOLS: ToolsStatus = { ready: false, installing: false, received: 0, size: 163 * MB }
+
+const MIN_MODE_SPEED = 10 * 1024
+
+/** Keeps speedMode, slowSpeed, moderateSpeed and speedLimit aligned like the Go engine. */
+export function applySpeedSettings(current: Settings, changes: Partial<Settings>): Settings {
+  const next: Settings = { ...current, ...changes }
+  const modeGiven = changes.speedMode !== undefined
+  const slowGiven = changes.slowSpeed !== undefined
+  const moderateGiven = changes.moderateSpeed !== undefined
+  const limitGiven = changes.speedLimit !== undefined
+  if (limitGiven && !modeGiven && !slowGiven && !moderateGiven) {
+    if (!next.speedLimit) next.speedMode = 'unlimited'
+    else if (next.speedMode === 'slow') next.slowSpeed = next.speedLimit
+    else {
+      next.speedMode = 'moderate'
+      next.moderateSpeed = next.speedLimit
+    }
+  }
+  next.slowSpeed = next.slowSpeed > 0 ? Math.max(MIN_MODE_SPEED, next.slowSpeed) : MB
+  next.moderateSpeed = next.moderateSpeed > 0 ? Math.max(MIN_MODE_SPEED, next.moderateSpeed) : 5 * MB
+  if (next.speedMode !== 'slow' && next.speedMode !== 'moderate') next.speedMode = 'unlimited'
+  next.speedLimit =
+    next.speedMode === 'slow' ? next.slowSpeed : next.speedMode === 'moderate' ? next.moderateSpeed : 0
+  return next
+}

@@ -20,6 +20,10 @@ type Settings struct {
 	Connections  int    `json:"connections"`
 	Tries        int    `json:"tries"`
 	SpeedLimit   int64  `json:"speedLimit"`
+	// SpeedMode is "slow", "moderate" or "unlimited".
+	SpeedMode     string `json:"speedMode"`
+	SlowSpeed     int64  `json:"slowSpeed"`
+	ModerateSpeed int64  `json:"moderateSpeed"`
 	// Theme is "system", "light" or "dark".
 	Theme string `json:"theme"`
 	// Palette is one of the coloured themes, see frontend/src/styles/themes.css.
@@ -79,6 +83,9 @@ func DefaultSettings(folder string) Settings {
 		Folder:             folder,
 		Simultaneous:       3,
 		Tries:              5,
+		SpeedMode:          SpeedUnlimited,
+		SlowSpeed:          DefaultSlowSpeed,
+		ModerateSpeed:      DefaultModerateSpeed,
 		Theme:              "system",
 		Palette:            "cosmic",
 		Language:           "system",
@@ -112,3 +119,45 @@ const (
 	ShareAlways = "always"
 	ShareNever  = "never"
 )
+
+const (
+	SpeedSlow      = "slow"
+	SpeedModerate  = "moderate"
+	SpeedUnlimited = "unlimited"
+
+	DefaultSlowSpeed     int64 = 1 << 20
+	DefaultModerateSpeed int64 = 5 << 20
+	MinModeSpeed         int64 = 10 << 10
+)
+
+// EffectiveSpeedLimit returns the active global cap in bytes per second.
+func (s Settings) EffectiveSpeedLimit() int64 {
+	switch s.SpeedMode {
+	case SpeedSlow:
+		return s.SlowSpeed
+	case SpeedModerate:
+		return s.ModerateSpeed
+	default:
+		return 0
+	}
+}
+
+// NormalizeSpeed keeps speed modes valid and synchronizes SpeedLimit with the active mode.
+func (s *Settings) NormalizeSpeed() {
+	if s.SlowSpeed <= 0 {
+		s.SlowSpeed = DefaultSlowSpeed
+	} else if s.SlowSpeed < MinModeSpeed {
+		s.SlowSpeed = MinModeSpeed
+	}
+	if s.ModerateSpeed <= 0 {
+		s.ModerateSpeed = DefaultModerateSpeed
+	} else if s.ModerateSpeed < MinModeSpeed {
+		s.ModerateSpeed = MinModeSpeed
+	}
+	switch s.SpeedMode {
+	case SpeedSlow, SpeedModerate, SpeedUnlimited:
+	default:
+		s.SpeedMode = SpeedUnlimited
+	}
+	s.SpeedLimit = s.EffectiveSpeedLimit()
+}

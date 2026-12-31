@@ -9,6 +9,8 @@ export type Density = 'comfortable' | 'compact'
 export type Layout = 'list' | 'cards'
 /** How an opened download shows its parts. */
 export type PartsView = 'blocks' | 'line'
+/** The bandwidth mode shared by downloads without their own limit. */
+export type SpeedMode = 'slow' | 'moderate' | 'unlimited'
 
 export interface Settings {
   folder: string
@@ -22,6 +24,11 @@ export interface Settings {
   tries: number
   /** Bytes per second, shared by all downloads without their own limit. 0 means no limit. */
   speedLimit: number
+  speedMode: SpeedMode
+  /** Bytes per second used when speedMode is 'slow'. */
+  slowSpeed: number
+  /** Bytes per second used when speedMode is 'moderate'. */
+  moderateSpeed: number
   theme: Theme
   palette: Palette
   language: Language

@@ -124,6 +124,10 @@ export function App() {
           downloads={downloads}
           page={page}
           onPage={place.setPage}
+          speedMode={settings.speedMode}
+          slowSpeed={settings.slowSpeed}
+          moderateSpeed={settings.moderateSpeed}
+          onSpeedMode={(speedMode) => void run(() => backend.updateSettings({ speedMode }))}
           update={update?.ready ? update.version : undefined}
           onUpdate={() => setUpdating(true)}
         />
@@ -156,6 +160,7 @@ export function App() {
                 {settings.showSpeed && downloads.length > 0 && (
                   <SpeedCard
                     speed={downloads.reduce((total, { speed }) => total + speed, 0)}
+                    mode={settings.speedMode}
                     limit={settings.speedLimit}
                     onLimit={() => {
                       place.setSection('speed')

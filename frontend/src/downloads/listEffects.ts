@@ -21,7 +21,8 @@ const STEPS = 20
 export function uncover({ element, height }: Place, top: number, reach: number): void {
   const frames = Array.from({ length: STEPS + 1 }, (_, step) => {
     const hidden = Math.max(0, Math.min(height + 4, top + height - reach * ease(step / STEPS)))
-    return { clipPath: `inset(-2px 0 ${step === STEPS ? -2 : hidden}px)`, opacity: step / STEPS }
+    // -4px keeps the row's -3px top divider line visible as soon as the row uncovers.
+    return { clipPath: `inset(-4px 0 ${step === STEPS ? -4 : hidden}px)`, opacity: step / STEPS }
   })
   element.animate(frames, { duration: MOVE.duration })
 }

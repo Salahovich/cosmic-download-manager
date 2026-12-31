@@ -1,37 +1,56 @@
 import { useState } from 'react'
 import { backend } from '../backend'
-import type { Download, OwnLimit } from '../backend/types'
+import type { Download, OwnLimit, SpeedMode } from '../backend/types'
 import { LimitField, MB, SpeedInput } from '../fields/LimitField'
 import { FileIcon } from '../icons/FileIcon'
 import { formatLimit } from '../lib/format'
-import { type SectionProps, Setting, Switch } from './parts'
-import { run } from '../ui/run'
 import { t } from '../lib/lang'
+import { run } from '../ui/run'
+import { type SectionProps, Segments, Setting } from './parts'
+
+const MODES: Record<SpeedMode, string> = {
+  slow: t('Slow'),
+  moderate: t('Moderate'),
+  unlimited: t('Unlimited'),
+}
 
 export function SpeedSection({ settings, downloads, save }: SectionProps) {
-  /** Empty for a moment while the person types another one. */
-  const [limit, setLimit] = useState<OwnLimit>(settings.speedLimit || 5 * MB)
+  const [slow, setSlow] = useState<OwnLimit>(settings.slowSpeed || MB)
+  const [moderate, setModerate] = useState<OwnLimit>(settings.moderateSpeed || 5 * MB)
   const limited = settings.speedLimit > 0
   const own = downloads.filter((download) => download.speedLimit !== null && download.status !== 'finished')
 
   return (
     <>
-      <Setting title={t('Global limit')} note={t('Shared by all downloads that have no limit of their own.')}>
-        <div className="limit" onBlur={() => limit || setLimit(settings.speedLimit || 5 * MB)}>
-          {limited && (
-            <SpeedInput
-              label={t('Global speed limit')}
-              value={limit}
-              onChange={(next) => {
-                setLimit(next)
-                if (next) save({ speedLimit: next })
-              }}
-            />
-          )}
-          <Switch
-            label={t('Global limit')}
-            checked={limited}
-            onChange={(checked) => save({ speedLimit: checked ? limit || 5 * MB : 0 })}
+      <Setting title={t('Speed mode')} note={t('Shared by all downloads that have no limit of their own.')}>
+        <Segments
+          label={t('Speed mode')}
+          options={MODES}
+          value={settings.speedMode}
+          onChange={(speedMode) => save({ speedMode })}
+        />
+      </Setting>
+      <Setting title={t('Slow mode')} note={t('Used when Cosmic is set to Slow.')}>
+        <div className="limit" onBlur={() => slow || setSlow(settings.slowSpeed || MB)}>
+          <SpeedInput
+            label={t('Slow mode')}
+            value={slow}
+            onChange={(next) => {
+              setSlow(next)
+              if (next) save({ slowSpeed: next })
+            }}
+          />
+        </div>
+      </Setting>
+      <Setting title={t('Moderate mode')} note={t('Used when Cosmic is set to Moderate.')}>
+        <div className="limit" onBlur={() => moderate || setModerate(settings.moderateSpeed || 5 * MB)}>
+          <SpeedInput
+            label={t('Moderate mode')}
+            value={moderate}
+            onChange={(next) => {
+              setModerate(next)
+              if (next) save({ moderateSpeed: next })
+            }}
           />
         </div>
       </Setting>

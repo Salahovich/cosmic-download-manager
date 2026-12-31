@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
+import type { SpeedMode } from '../backend/types'
 import { formatLimit, formatSpeed } from '../lib/format'
 import { MOVE, still } from '../lib/motion'
 import { HISTORY_SECONDS, useSpeedHistory } from './useSpeedHistory'
@@ -12,13 +13,14 @@ const STEP = WIDTH / (HISTORY_SECONDS - 2)
 
 interface Props {
   speed: number
+  mode: SpeedMode
   limit: number
   onLimit: () => void
   onHide: () => void
 }
 
 /** The speed of all downloads together, over the last minute. */
-export function SpeedCard({ speed, limit, onLimit, onHide }: Props) {
+export function SpeedCard({ speed, mode, limit, onLimit, onHide }: Props) {
   const history = useSpeedHistory()
   const peak = Math.max(1, speed, ...history)
   const points = history
@@ -50,7 +52,7 @@ export function SpeedCard({ speed, limit, onLimit, onHide }: Props) {
         <span className="speed-now">{speed ? formatSpeed(speed) : t('Idle')}</span>
         {limit > 0 ? (
           <button className="speed-note" title={t('Change the global speed limit')} onClick={onLimit}>
-            {t('Limit {0}', formatLimit(limit))}
+            {mode === 'slow' ? t('Slow · {0}', formatLimit(limit)) : t('Moderate · {0}', formatLimit(limit))}
           </button>
         ) : (
           <span className="speed-note">{peak > 1 ? t('Best {0}', formatSpeed(peak)) : t('Total speed')}</span>
