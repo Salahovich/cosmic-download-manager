@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import type { Download, Settings, ToolsStatus } from '../backend/types'
+import { useSlidingMark } from '../ui/useSlidingMark'
 
 export interface SectionProps {
   settings: Settings
@@ -47,18 +48,20 @@ export function Segments<Key extends string>(props: {
   value: Key
   onChange: (value: Key) => void
 }) {
+  const root = useRef<HTMLDivElement>(null)
+  useSlidingMark(root, props.value)
   return (
-    <div className="segments" role="radiogroup" aria-label={props.label}>
+    <div ref={root} className="segments" role="radiogroup" aria-label={props.label}>
       {(Object.keys(props.options) as Key[]).map((key) => (
-        <label key={key}>
-          <input
-            type="radio"
-            name={props.label}
-            checked={props.value === key}
-            onChange={() => props.onChange(key)}
-          />
+        <button
+          key={key}
+          type="button"
+          role="radio"
+          aria-checked={props.value === key}
+          onClick={() => props.value !== key && props.onChange(key)}
+        >
           {props.options[key]}
-        </label>
+        </button>
       ))}
     </div>
   )

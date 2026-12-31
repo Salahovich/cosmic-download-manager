@@ -20,11 +20,11 @@
 }
 
 :is(.wordmark, .view-name, .view-count) {
-  transition: opacity 120ms 100ms;
+  transition: opacity 140ms var(--out);
 }
 
 .views-heading {
-  transition: color 120ms;
+  transition: color 140ms var(--out);
 }
 
 .view-name {
@@ -35,7 +35,7 @@
 
 [data-narrow] :is(.wordmark, .view-name, .view-count) {
   opacity: 0;
-  transition-delay: 0ms;
+  transition: opacity 90ms;
 }
 
 /* The names of the icons. The entry itself is the anchor. */

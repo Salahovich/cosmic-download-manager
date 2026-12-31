@@ -14,11 +14,12 @@ import {
   Router,
   SlidersHorizontal,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { backend } from '../backend'
 import type { AppState } from '../backend/types'
 import { run } from '../ui/run'
 import { Titlebar } from '../ui/Titlebar'
+import { useSlidingMark } from '../ui/useSlidingMark'
 import { AboutSection } from './AboutSection'
 import { AgentsSection } from './AgentsSection'
 import { AppearanceSection } from './AppearanceSection'
@@ -73,6 +74,8 @@ interface PageProps {
 }
 
 export function SettingsPage({ state, section, onSection }: PageProps) {
+  const nav = useRef<HTMLElement>(null)
+  useSlidingMark(nav, section)
   const props: SectionProps = {
     settings: state.settings,
     tools: state.tools,
@@ -85,7 +88,7 @@ export function SettingsPage({ state, section, onSection }: PageProps) {
       <Titlebar title={t('Settings')} />
       <div className="list">
         <div className="settings">
-          <nav className="settings-nav" aria-label={t('Settings')}>
+          <nav ref={nav} className="settings-nav" aria-label={t('Settings')} data-marks>
             {(Object.keys(SECTIONS) as Section[]).map((key) => {
               const { name, icon: Icon } = SECTIONS[key]
               return (

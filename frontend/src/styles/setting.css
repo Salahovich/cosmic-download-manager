@@ -91,28 +91,33 @@
 .segments {
   display: flex;
   flex: none;
+  gap: 2px;
   padding: 3px;
   border-radius: 10px;
   background: var(--raised);
 }
 
-.segments label {
+.segments button {
+  position: relative;
+  isolation: isolate;
   padding: 4px 12px;
   border-radius: 7px;
   color: var(--muted);
+  white-space: nowrap;
+  transition: color 140ms;
 }
 
-.segments label:has(:checked) {
-  background: light-dark(#fff, color-mix(in oklab, var(--control), white 4%));
+.segments button:hover,
+.segments button[aria-checked='true'] {
   color: var(--text);
 }
 
-.segments label:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-}
-
-.segments input {
+.segments button[aria-checked='true']::before {
+  content: '';
   position: absolute;
-  opacity: 0;
-  pointer-events: none;
+  inset: 0;
+  z-index: -1;
+  border-radius: 7px;
+  background: light-dark(#fff, color-mix(in oklab, var(--control), white 4%));
+  box-shadow: light-dark(0 1px 2px rgb(0 0 0 / 8%), none);
 }

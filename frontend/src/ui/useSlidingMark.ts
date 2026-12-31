@@ -19,9 +19,14 @@ export function useSlidingMark(root: RefObject<HTMLElement | null>, current: str
     }
     const [from, to] = [before.getBoundingClientRect(), entry.getBoundingClientRect()]
     const [x, y] = [from.x - to.x, from.y - to.y]
-    if (!x && !y) return
+    const sx = to.width ? from.width / to.width : 1
+    const sy = to.height ? from.height / to.height : 1
+    if (!x && !y && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return
     entry.animate(
-      { transform: [`translate(${x}px, ${y}px)`, 'none'] },
+      {
+        transformOrigin: ['top left', 'top left'],
+        transform: [`translate(${x}px, ${y}px) scale(${sx}, ${sy})`, 'none'],
+      },
       { ...MOVE, pseudoElement: '::before' },
     )
   }, [root, current])
