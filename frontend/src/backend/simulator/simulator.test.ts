@@ -69,6 +69,27 @@ test('stays under the speed limit', async () => {
   expect(total).toBeLessThanOrEqual(1_000_001)
 })
 
+test('switches bandwidth modes between slow, moderate and unlimited', async () => {
+  const simulator = new Simulator([], { slowSpeed: 500_000, moderateSpeed: 2_000_000 })
+  await simulator.add([link('a.zip'), link('b.zip')])
+  await simulator.updateSettings({ speedMode: 'slow' })
+  for (let step = 0; step < 4; step++) simulator.tick(0.25)
+  const slow = (await simulator.getState()).downloads.reduce((sum, d) => sum + d.speed, 0)
+  expect(slow).toBeGreaterThan(0)
+  expect(slow).toBeLessThanOrEqual(500_001)
+
+  await simulator.updateSettings({ speedMode: 'moderate' })
+  for (let step = 0; step < 4; step++) simulator.tick(0.25)
+  const moderate = (await simulator.getState()).downloads.reduce((sum, d) => sum + d.speed, 0)
+  expect(moderate).toBeGreaterThan(slow)
+  expect(moderate).toBeLessThanOrEqual(2_000_001)
+
+  await simulator.updateSettings({ speedMode: 'unlimited' })
+  for (let step = 0; step < 4; step++) simulator.tick(0.25)
+  const unlimited = (await simulator.getState()).downloads.reduce((sum, d) => sum + d.speed, 0)
+  expect(unlimited).toBeGreaterThan(moderate)
+})
+
 test('a limit of its own replaces the global limit, in both directions', async () => {
   const simulator = new Simulator([], { speedLimit: 1_000_000 })
   await simulator.add([

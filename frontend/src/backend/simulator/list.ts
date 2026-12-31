@@ -4,7 +4,7 @@ import { kindOf } from '../../lib/links'
 import { isSnoozed } from '../../lib/waiting'
 import type { AppState, DoneAction, Download, DownloadChanges, Group, NewDownload, Settings } from '../types'
 import { downloadOf } from './adding'
-import { DEFAULTS, TOOLS } from './defaults'
+import { applySpeedSettings, DEFAULTS, TOOLS } from './defaults'
 import { newGroup, tidy } from './groups'
 import { Past } from './past'
 import { CHECK, judge } from './security'
@@ -30,7 +30,7 @@ export class DownloadList {
     this.state = {
       downloads,
       groups: [],
-      settings: { ...DEFAULTS, ...settings },
+      settings: applySpeedSettings(DEFAULTS, settings),
       tools: TOOLS,
       whenDone: { action: '' },
     }

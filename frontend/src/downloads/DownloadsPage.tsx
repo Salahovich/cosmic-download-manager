@@ -17,6 +17,7 @@ import { PartsViewControl, usePartsView } from './partsView'
 import { Row } from './Row'
 import { SearchField } from './SearchField'
 import { SectionHeading } from './SectionHeading'
+import { SpeedModeSwitch } from './SpeedModeSwitch'
 import { TaskDialog } from './TaskDialog'
 import { Toolbar } from './Toolbar'
 import { useDialogs } from './useDialogs'
@@ -151,6 +152,12 @@ export function DownloadsPage(props: Props) {
             <Activity size={16} />
           </button>
         )}
+        <SpeedModeSwitch
+          mode={settings.speedMode}
+          slowSpeed={settings.slowSpeed}
+          moderateSpeed={settings.moderateSpeed}
+          onChange={(speedMode) => run(() => backend.updateSettings({ speedMode }))}
+        />
         <SearchField value={arrangement.search} onChange={(search) => onArrange({ search })} />
       </Titlebar>
       <div className="top" data-alone={downloads.length === 0 || undefined}>

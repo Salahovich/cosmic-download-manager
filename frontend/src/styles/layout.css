@@ -28,6 +28,7 @@
   height: 48px;
   padding-block: 0;
   padding-inline: 16px 12px;
+  container-type: inline-size;
   --wails-draggable: drag;
 }
 

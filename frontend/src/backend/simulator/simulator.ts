@@ -23,7 +23,7 @@ import type {
 import { Agents } from './agents'
 import { Browsers } from './browsers'
 import { pause } from './chance'
-import { TOOLS } from './defaults'
+import { applySpeedSettings, TOOLS } from './defaults'
 import { DownloadList } from './list'
 import { samples } from './samples'
 import { magnet, swarmOf } from './torrents'
@@ -117,7 +117,7 @@ export class Simulator extends DownloadList implements Backend {
   }
 
   async updateSettings(changes: Partial<Settings>): Promise<void> {
-    this.publish({ settings: { ...this.state.settings, ...changes } })
+    this.publish({ settings: applySpeedSettings(this.state.settings, changes) })
   }
 
   async installTools(): Promise<void> {

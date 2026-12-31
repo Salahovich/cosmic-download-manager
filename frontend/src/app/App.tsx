@@ -156,6 +156,7 @@ export function App() {
                 {settings.showSpeed && downloads.length > 0 && (
                   <SpeedCard
                     speed={downloads.reduce((total, { speed }) => total + speed, 0)}
+                    mode={settings.speedMode}
                     limit={settings.speedLimit}
                     onLimit={() => {
                       place.setSection('speed')
