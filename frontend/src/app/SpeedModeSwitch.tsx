@@ -18,7 +18,7 @@ const MODES: { id: SpeedMode; name: string; icon: LucideIcon }[] = [
   { id: 'unlimited', name: t('Unlimited'), icon: Zap },
 ]
 
-/** Three-way bandwidth limit toggle in the title bar. */
+/** Three-way bandwidth limit toggle in the sidebar, above Statistics and Settings. */
 export function SpeedModeSwitch({ mode, slowSpeed, moderateSpeed, onChange }: Props) {
   const root = useRef<HTMLDivElement>(null)
   useSlidingMark(root, mode)
@@ -43,7 +43,7 @@ export function SpeedModeSwitch({ mode, slowSpeed, moderateSpeed, onChange }: Pr
             title={hint}
             onClick={() => id !== mode && onChange(id)}
           >
-            <Icon size={14} aria-hidden />
+            <Icon size={15} aria-hidden />
             <span className="speed-mode-label">{name}</span>
           </button>
         )

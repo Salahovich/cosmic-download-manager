@@ -1,22 +1,37 @@
 import { ArrowDownToLine, ChartLine, CircleAlert, CircleCheck, List, Settings, Sparkles } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'
-import type { Download } from '../backend/types'
+import type { Download, SpeedMode } from '../backend/types'
 import { KindIcon } from '../icons/KindIcon'
 import { Logo } from '../ui/Logo'
 import { useSlidingMark } from '../ui/useSlidingMark'
 import { inView, KINDS, type Page, type View, VIEW_NAMES } from '../lib/views'
 import { t } from '../lib/lang'
+import { SpeedModeSwitch } from './SpeedModeSwitch'
 
 interface Props {
   downloads: Download[]
   page: Page
   onPage: (page: Page) => void
+  speedMode: SpeedMode
+  slowSpeed: number
+  moderateSpeed: number
+  onSpeedMode: (mode: SpeedMode) => void
   /** A newer Cosmic that is ready to be installed. */
   update?: string
   onUpdate: () => void
 }
 
-export function Sidebar({ downloads, page, onPage, update, onUpdate }: Props) {
+export function Sidebar({
+  downloads,
+  page,
+  onPage,
+  speedMode,
+  slowSpeed,
+  moderateSpeed,
+  onSpeedMode,
+  update,
+  onUpdate,
+}: Props) {
   const sidebar = useRef<HTMLElement>(null)
   useSlidingMark(sidebar, page)
   const count = (of: View): number =>
@@ -55,6 +70,14 @@ export function Sidebar({ downloads, page, onPage, update, onUpdate }: Props) {
           <h2 className="views-heading">{t('Categories')}</h2>
           <div data-marks>{KINDS.map((kind) => view(kind, <KindIcon kind={kind} />))}</div>
         </nav>
+        <div className="sidebar-modes">
+          <SpeedModeSwitch
+            mode={speedMode}
+            slowSpeed={slowSpeed}
+            moderateSpeed={moderateSpeed}
+            onChange={onSpeedMode}
+          />
+        </div>
         <nav className="sidebar-end" aria-label={t('Application')} data-marks>
           {update && (
             <button className="view view-update" data-name="Update ready" onClick={onUpdate}>
