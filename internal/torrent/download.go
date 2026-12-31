@@ -100,6 +100,7 @@ func (d *Download) Run(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	d.count()
 	if err := d.Save(); err != nil {
 		return "", &fetch.WriteError{Err: err}
 	}
@@ -175,7 +176,8 @@ func (d *Download) count() {
 	if s != nil {
 		for index, file := range s.t.Files() {
 			if l.wanted(index) {
-				received += file.BytesCompleted()
+				// file.BytesCompleted can lag behind d.have right after the last piece verifies.
+				received += max(file.BytesCompleted(), l.received(have, index))
 			}
 		}
 	} else {
