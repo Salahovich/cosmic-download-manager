@@ -1,6 +1,4 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
-
-# Cosmic
+<img src="assets/icon.svg" width="64" height="64" alt=""> # Cosmic
 
 A fast download manager for Windows, written in Go with [Wails](https://wails.io) and React.
 
