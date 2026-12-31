@@ -14,7 +14,7 @@ import {
   Router,
   SlidersHorizontal,
 } from 'lucide-react'
-import { type ReactNode, useRef } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { backend } from '../backend'
 import type { AppState } from '../backend/types'
 import { run } from '../ui/run'
@@ -24,6 +24,7 @@ import { AboutSection } from './AboutSection'
 import { AgentsSection } from './AgentsSection'
 import { AppearanceSection } from './AppearanceSection'
 import { BrowsersSection } from './BrowsersSection'
+import { prefetchSettings } from './cache'
 import { DownloadsSection } from './DownloadsSection'
 import { FilesSection } from './FilesSection'
 import { GeneralSection } from './GeneralSection'
@@ -75,7 +76,14 @@ interface PageProps {
 
 export function SettingsPage({ state, section, onSection }: PageProps) {
   const nav = useRef<HTMLElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   useSlidingMark(nav, section)
+  useEffect(() => {
+    prefetchSettings()
+  }, [])
+  useEffect(() => {
+    list.current?.scrollTo(0, 0)
+  }, [section])
   const props: SectionProps = {
     settings: state.settings,
     tools: state.tools,
@@ -86,7 +94,7 @@ export function SettingsPage({ state, section, onSection }: PageProps) {
   return (
     <>
       <Titlebar title={t('Settings')} />
-      <div className="list">
+      <div ref={list} className="list">
         <div className="settings">
           <nav ref={nav} className="settings-nav" aria-label={t('Settings')} data-marks>
             {(Object.keys(SECTIONS) as Section[]).map((key) => {
@@ -105,7 +113,7 @@ export function SettingsPage({ state, section, onSection }: PageProps) {
             })}
           </nav>
           <div className="settings-content">
-            <div className="settings-column">
+            <div key={section} className="settings-column">
               <h2>{SECTIONS[section].name}</h2>
               <Content {...props} />
             </div>

@@ -13,6 +13,10 @@ type Words = Record<string, string | Forms>
 
 const KEPT = 'language'
 
+const system = globalThis.navigator?.language ?? 'en'
+const isArabic = (language: Language): boolean =>
+  language === 'ar' || (language === 'system' && system.startsWith('ar'))
+
 /** The choice of the last time, because the engine answers later than the page begins. */
 export function keptLanguage(): Language {
   try {
@@ -22,18 +26,16 @@ export function keptLanguage(): Language {
   }
 }
 
-const shown = keptLanguage()
+let shown = keptLanguage()
 
-/** Begins the page again when the settings have another language than it. */
+/** Begins the page again only when the displayed language actually changes. */
 export function followLanguage(language: Language): void {
   if (language === shown) return
   localStorage.setItem(KEPT, language)
-  location.reload()
+  const same = isArabic(language) === isArabic(shown)
+  shown = language
+  if (!same) location.reload()
 }
-
-const system = globalThis.navigator?.language ?? 'en'
-const isArabic = (language: Language): boolean =>
-  language === 'ar' || (language === 'system' && system.startsWith('ar'))
 
 export const rtl = isArabic(shown)
 

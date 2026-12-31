@@ -7,13 +7,21 @@ import { formatWhen } from '../lib/format'
 import { CopyLine } from '../ui/CopyLine'
 import { Dialog } from '../ui/Dialog'
 import { run } from '../ui/run'
+import { settingsCache } from './cache'
 import { type SectionProps, Segments, Setting, Switch } from './parts'
 import { say, t } from '../lib/lang'
 
 /** What is known about AI agents, up to date while they do something. */
 function useAgents(): { state?: AgentsState; look: () => void } {
-  const [state, setState] = useState<AgentsState>()
-  const look = useCallback(() => void backend.agents().then(setState), [])
+  const [state, setState] = useState<AgentsState | undefined>(settingsCache.agents)
+  const look = useCallback(
+    () =>
+      void backend.agents().then((found) => {
+        settingsCache.agents = found
+        setState(found)
+      }),
+    [],
+  )
   useEffect(() => {
     look()
     // Another program may have changed the settings of an app.
@@ -56,96 +64,98 @@ export function AgentsSection({ settings, save }: SectionProps) {
           'Agents in these apps can download files with Cosmic for you. You see each of their downloads in the list, with the name of the agent.',
         )}
       </p>
-      {state?.apps.map((app) => (
-        <div key={app.id} className="browser">
-          <AgentIcon name={app.name} size={28} />
-          <div>
-            <h3>{app.name}</h3>
-            <p>{statusOf(app)}</p>
-          </div>
-          <div className="browser-actions">
-            {app.setUp ? (
-              <button
-                className="button button-quiet"
-                aria-label={t('Disconnect {0}', app.name)}
-                disabled={busy !== undefined}
-                onClick={() => change(app.id, () => backend.disconnectAgent(app.id))}
-              >
-                {t('Disconnect')}
-              </button>
-            ) : (
-              <button
-                className="button"
-                aria-label={t('Set up {0}', app.name)}
-                disabled={busy !== undefined}
-                onClick={() => change(app.id, () => backend.setUpAgent(app.id))}
-              >
-                {busy === app.id ? t('Setting up…') : t('Set up')}
-              </button>
-            )}
-          </div>
-        </div>
-      ))}
       {state && (
-        <div className="browser">
-          <Plug aria-hidden />
-          <div>
-            <h3>{t('Another app')}</h3>
-            <p>{t('Any app that can use MCP servers.')}</p>
+        <>
+          {state.apps.map((app) => (
+            <div key={app.id} className="browser">
+              <AgentIcon name={app.name} size={28} />
+              <div>
+                <h3>{app.name}</h3>
+                <p>{statusOf(app)}</p>
+              </div>
+              <div className="browser-actions">
+                {app.setUp ? (
+                  <button
+                    className="button button-quiet"
+                    aria-label={t('Disconnect {0}', app.name)}
+                    disabled={busy !== undefined}
+                    onClick={() => change(app.id, () => backend.disconnectAgent(app.id))}
+                  >
+                    {t('Disconnect')}
+                  </button>
+                ) : (
+                  <button
+                    className="button"
+                    aria-label={t('Set up {0}', app.name)}
+                    disabled={busy !== undefined}
+                    onClick={() => change(app.id, () => backend.setUpAgent(app.id))}
+                  >
+                    {busy === app.id ? t('Setting up…') : t('Set up')}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+          <div className="browser">
+            <Plug aria-hidden />
+            <div>
+              <h3>{t('Another app')}</h3>
+              <p>{t('Any app that can use MCP servers.')}</p>
+            </div>
+            <div className="browser-actions">
+              <button className="button" onClick={() => setHelping(true)}>
+                {t('Show steps')}
+              </button>
+            </div>
           </div>
-          <div className="browser-actions">
-            <button className="button" onClick={() => setHelping(true)}>
-              {t('Show steps')}
-            </button>
-          </div>
-        </div>
+          <Setting
+            title={t('When an agent wants a download')}
+            note={t(
+              'Even with “Start it”, Cosmic asks you about another folder than yours, and about your first torrent.',
+            )}
+          >
+            <Segments
+              label={t('When an agent wants a download')}
+              options={CHOICES}
+              value={settings.agents}
+              onChange={(agents) => save({ agents })}
+            />
+          </Setting>
+          <Setting
+            title={t('Show agents all downloads')}
+            note={t('Without it, they only see and change those that an agent has asked for.')}
+          >
+            <Switch
+              label={t('Show agents all downloads')}
+              checked={settings.agentsSeeAll}
+              onChange={(agentsSeeAll) => save({ agentsSeeAll })}
+            />
+          </Setting>
+          <section className="settings-group">
+            <h3>{t('What agents did')}</h3>
+            {state.activity.length ? (
+              <ul className="agent-log">
+                {state.activity.map(({ at, agent, text }) => (
+                  <li key={`${at} ${text}`}>
+                    <AgentIcon name={agent} size={16} />
+                    <span title={say(text)}>
+                      <strong>{agent}</strong> {say(text)}
+                    </span>
+                    <time>{formatWhen(at)}</time>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="note">{t('Nothing since Cosmic was opened.')}</p>
+            )}
+          </section>
+          <p className="settings-none">
+            {t(
+              'An agent cannot open files, delete finished ones, or see your sign-ins. It gets no file that the security check calls dangerous.',
+            )}
+          </p>
+        </>
       )}
-      <Setting
-        title={t('When an agent wants a download')}
-        note={t(
-          'Even with “Start it”, Cosmic asks you about another folder than yours, and about your first torrent.',
-        )}
-      >
-        <Segments
-          label={t('When an agent wants a download')}
-          options={CHOICES}
-          value={settings.agents}
-          onChange={(agents) => save({ agents })}
-        />
-      </Setting>
-      <Setting
-        title={t('Show agents all downloads')}
-        note={t('Without it, they only see and change those that an agent has asked for.')}
-      >
-        <Switch
-          label={t('Show agents all downloads')}
-          checked={settings.agentsSeeAll}
-          onChange={(agentsSeeAll) => save({ agentsSeeAll })}
-        />
-      </Setting>
-      <section className="settings-group">
-        <h3>{t('What agents did')}</h3>
-        {state?.activity.length ? (
-          <ul className="agent-log">
-            {state.activity.map(({ at, agent, text }) => (
-              <li key={`${at} ${text}`}>
-                <AgentIcon name={agent} size={16} />
-                <span title={say(text)}>
-                  <strong>{agent}</strong> {say(text)}
-                </span>
-                <time>{formatWhen(at)}</time>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="note">{t('Nothing since Cosmic was opened.')}</p>
-        )}
-      </section>
-      <p className="settings-none">
-        {t(
-          'An agent cannot open files, delete finished ones, or see your sign-ins. It gets no file that the security check calls dangerous.',
-        )}
-      </p>
       {helping && state && <OtherSteps state={state} onClose={() => setHelping(false)} />}
     </>
   )
